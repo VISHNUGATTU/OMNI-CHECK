@@ -31,6 +31,17 @@ app.use('/api', assessmentRoutes);
 app.use('/api/compliance', complianceRoutes);
 app.use('/api/hr', hrRoutes);
 
+app.get('/', (req, res) => {
+  res.json({
+    status: 'ok',
+    service: 'OMNI-CHECK Backend Server',
+    health: '/health',
+    api: '/api',
+    websocket: '/ws',
+    timestamp: new Date().toISOString()
+  });
+});
+
 app.get('/health', (req, res) => {
   res.json({
     status: 'ok',
