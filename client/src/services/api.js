@@ -1,18 +1,29 @@
 import axios from 'axios';
 
-const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
+const rawEnvUrl = (import.meta.env.VITE_API_URL || '').trim().replace(/\/+$/, '');
+
+// Normalize so VITE_API_URL works whether passed as "https://api.example.com" or "https://api.example.com/api"
+export const API_ORIGIN = rawEnvUrl
+  ? rawEnvUrl.replace(/\/api$/i, '')
+  : 'http://localhost:5000';
+
+export const API_BASE_URL = `${API_ORIGIN}/api`;
+
+export const WS_BASE_URL = `${API_ORIGIN.replace(/^http/i, (m) =>
+  m.toLowerCase() === 'https' ? 'wss' : 'ws'
+)}/ws`;
 
 const api = axios.create({
-  baseURL: API_BASE_URL
+  baseURL: API_BASE_URL,
 });
 
 // Health check
-export const checkHealth = () => axios.get('http://localhost:5000/health');
+export const checkHealth = () => axios.get(`${API_ORIGIN}/health`);
 
 // --- Module 1: Compliance & Investigation APIs ---
-export const startInvestigation = (formData) => 
+export const startInvestigation = (formData) =>
   api.post('/compliance/investigate', formData, {
-    headers: { 'Content-Type': 'multipart/form-data' }
+    headers: { 'Content-Type': 'multipart/form-data' },
   });
 
 export const getInvestigations = () => api.get('/compliance/investigations');
@@ -22,31 +33,31 @@ export const evaluateRules = (payload) => api.post('/compliance/evaluate-rules',
 
 // --- Module 2: HR Intelligence & Interview APIs ---
 export const getJobs = () => api.get('/hr/jobs');
-export const createJob = (formData) => 
+export const createJob = (formData) =>
   api.post('/hr/jobs', formData, {
-    headers: { 'Content-Type': 'multipart/form-data' }
+    headers: { 'Content-Type': 'multipart/form-data' },
   });
 
 export const enrollCandidate = (data) => api.post('/hr/enroll', data);
-export const uploadResume = (candidateId, formData) => 
+export const uploadResume = (candidateId, formData) =>
   api.post(`/hr/candidates/${candidateId}/resume`, formData, {
-    headers: { 'Content-Type': 'multipart/form-data' }
+    headers: { 'Content-Type': 'multipart/form-data' },
   });
 
 export const getCandidates = () => api.get('/hr/candidates');
 export const getCandidate = (id) => api.get(`/hr/candidates/${id}`);
-export const sendInterviewMessage = (candidateId, userMessage) => 
+export const sendInterviewMessage = (candidateId, userMessage) =>
   api.post(`/hr/candidates/${candidateId}/message`, { userMessage });
 
-export const sendProctorAlert = (candidateId, alertData) => 
+export const sendProctorAlert = (candidateId, alertData) =>
   api.post(`/hr/candidates/${candidateId}/proctor-alert`, alertData);
 
-export const evaluateInterview = (candidateId) => 
+export const evaluateInterview = (candidateId) =>
   api.post(`/hr/candidates/${candidateId}/evaluate`);
 
 export const getMilestones = () => api.get('/hr/milestones');
 
-// --- Module 3: NEX_AI Assessment APIs ---
+// --- Module 3: OMNI-CHECK Adaptive Assessment APIs ---
 export const getActiveMode = () => api.get('/settings/mode');
 export const setActiveMode = (activeMode) => api.post('/settings/mode', { activeMode });
 export const getRoles = () => api.get('/roles');

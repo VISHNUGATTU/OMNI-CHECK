@@ -1,5 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import axios from 'axios';
+import { API_BASE_URL } from '../services/api';
 import { ROLES_DATA, getSkillsForRole } from '../data/rolesData';
 import { getClientModeTheme } from '../data/modeThemes';
 import ModeIcon from '../components/ui/ModeIcon';
@@ -108,7 +109,7 @@ export default function EmployeeInput({ activeMode = 'retention', onStartAssessm
     if (!selectedRole || selectedRole.trim().length < 2) return;
     setMcqCacheStatus('caching');
     try {
-      const res = await axios.post('http://localhost:5000/api/employee/prewarm-mcqs', {
+      const res = await axios.post(`${API_BASE_URL}/employee/prewarm-mcqs`, {
         prewarmKey,
         role: selectedRole,
         roleSkills: skillsList,
@@ -130,7 +131,7 @@ export default function EmployeeInput({ activeMode = 'retention', onStartAssessm
     if (!extractedResume || extractedResume.trim().length < 10) return;
     setQuestionCacheStatus('caching');
     try {
-      const res = await axios.post('http://localhost:5000/api/employee/prewarm-questions', {
+      const res = await axios.post(`${API_BASE_URL}/employee/prewarm-questions`, {
         prewarmKey,
         employeeId: employeeId || 'CANDIDATE',
         name: name || 'Candidate',
@@ -195,7 +196,7 @@ export default function EmployeeInput({ activeMode = 'retention', onStartAssessm
     formData.append('resume', file);
 
     try {
-      const res = await axios.post('http://localhost:5000/api/employee/parse-resume', formData, {
+      const res = await axios.post(`${API_BASE_URL}/employee/parse-resume`, formData, {
         headers: { 'Content-Type': 'multipart/form-data' }
       });
       const extracted = res.data.extractedText || '';
@@ -246,7 +247,7 @@ export default function EmployeeInput({ activeMode = 'retention', onStartAssessm
     setIsStarting(true);
     setIsStreaming(true);
     try {
-      const res = await axios.post('http://localhost:5000/api/employee/start', {
+      const res = await axios.post(`${API_BASE_URL}/employee/start`, {
         prewarmKey,
         employeeId,
         name,
@@ -307,7 +308,7 @@ export default function EmployeeInput({ activeMode = 'retention', onStartAssessm
       <section className="relative min-h-[calc(100vh-5rem)] w-full bg-[#0a0a0a] text-white overflow-hidden flex flex-col justify-between py-12 sm:py-16 px-4 sm:px-6 lg:px-8">
         {/* Mode-Colored Ambient Radial Backdrops */}
         <div
-          className="pointer-events-none/0 pointer-events-none absolute -top-32 left-1/2 -translate-x-1/2 w-[56rem] h-[32rem] rounded-full blur-3xl opacity-75 transition-all duration-700"
+          className="pointer-events-none absolute -top-32 left-1/2 -translate-x-1/2 w-[56rem] h-[32rem] rounded-full blur-3xl opacity-75 transition-all duration-700"
           style={{
             background: `radial-gradient(ellipse at center, ${dark.glowStrong || 'rgba(168,85,247,0.24)'} 0%, ${dark.glow || 'rgba(168,85,247,0.08)'} 45%, transparent 75%)`
           }}
@@ -717,7 +718,7 @@ export default function EmployeeInput({ activeMode = 'retention', onStartAssessm
                 Upload Candidate / Employee Resume
               </h2>
               <p className="text-slate-400 text-sm mt-1">
-                Upload your PDF resume. As soon as your resume is updated, NEX AI immediately begins generating and caching personalized interview questions in the background.
+                Upload your PDF resume. As soon as your resume is updated, OMNI-CHECK immediately begins generating and caching personalized interview questions in the background.
               </p>
             </div>
 

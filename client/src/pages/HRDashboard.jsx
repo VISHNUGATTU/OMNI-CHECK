@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import axios from 'axios';
+import { API_BASE_URL, API_ORIGIN } from '../services/api';
 import { MODE_THEMES, getClientModeTheme } from '../data/modeThemes';
 import ModeIcon from '../components/ui/ModeIcon';
 import TopicIcon from '../components/ui/TopicIcon';
@@ -230,7 +231,7 @@ export default function HRDashboard() {
   // Fetch full mode & topic configuration
   const fetchModeConfig = async () => {
     try {
-      const res = await axios.get('http://localhost:5000/api/settings/mode-config');
+      const res = await axios.get(`${API_BASE_URL}/settings/mode-config`);
       if (res.data) {
         if (res.data.activeMode) {
           setActiveMode(res.data.activeMode);
@@ -253,7 +254,7 @@ export default function HRDashboard() {
     if (isChangingMode) return;
     setIsChangingMode(true);
     try {
-      const res = await axios.post('http://localhost:5000/api/settings/mode', { mode: modeKey });
+      const res = await axios.post(`${API_BASE_URL}/settings/mode`, { mode: modeKey });
       if (res.data.activeMode) {
         setActiveMode(res.data.activeMode);
         setCustomizingMode(modeKey);
@@ -344,7 +345,7 @@ export default function HRDashboard() {
         return;
       }
 
-      const res = await axios.post('http://localhost:5000/api/settings/mode-config', {
+      const res = await axios.post(`${API_BASE_URL}/settings/mode-config`, {
         modeKey,
         topicsConfig: modeData.topicsConfig
       });
@@ -380,7 +381,7 @@ export default function HRDashboard() {
     }
     setIsSavingTopics(true);
     try {
-      const res = await axios.post('http://localhost:5000/api/settings/mode-config/reset', { modeKey });
+      const res = await axios.post(`${API_BASE_URL}/settings/mode-config/reset`, { modeKey });
       if (res.data.success) {
         showToast(`${MODE_THEMES[modeKey]?.name || modeKey} reset to default question flow.`);
         setModeTopicsData((prev) => ({
@@ -415,7 +416,7 @@ export default function HRDashboard() {
   const fetchEmployees = async () => {
     setIsLoadingDirectory(true);
     try {
-      const res = await axios.get('http://localhost:5000/api/hr/employees');
+      const res = await axios.get(`${API_BASE_URL}/hr/employees`);
       setEmployees(res.data.employees || []);
     } catch (err) {
       console.error('Failed to fetch employees:', err);
@@ -428,7 +429,7 @@ export default function HRDashboard() {
   const fetchReports = async () => {
     setIsLoadingReports(true);
     try {
-      const res = await axios.get('http://localhost:5000/api/reports');
+      const res = await axios.get(`${API_BASE_URL}/reports`);
       setReports(res.data.reports || []);
     } catch (err) {
       console.error('Failed to fetch reports:', err);
@@ -485,7 +486,7 @@ export default function HRDashboard() {
     data.append('file', selectedFile);
 
     try {
-      const res = await axios.post('http://localhost:5000/api/hr/upload-excel', data, {
+      const res = await axios.post(`${API_BASE_URL}/hr/upload-excel`, data, {
         headers: { 'Content-Type': 'multipart/form-data' }
       });
       setUploadResult({
@@ -512,7 +513,7 @@ export default function HRDashboard() {
     e.preventDefault();
     setManualStatus('Saving...');
     try {
-      await axios.post('http://localhost:5000/api/hr/update', formData);
+      await axios.post(`${API_BASE_URL}/hr/update`, formData);
       setManualStatus('Saved!');
       setFormData({ employeeId: '', name: '', role: '', hrWorkHistory: '', hrFeedback: '' });
       fetchEmployees();
@@ -1262,7 +1263,7 @@ export default function HRDashboard() {
                             <td className="px-4 py-3.5 text-right">
                               {empReport ? (
                                 <a
-                                  href={`http://localhost:5000${empReport.downloadUrl}`}
+                                  href={`${API_ORIGIN}${empReport.downloadUrl}`}
                                   target="_blank"
                                   rel="noreferrer"
                                   className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold bg-white/[0.06] hover:bg-white/[0.12] text-white border border-white/10 transition-colors"
@@ -1432,7 +1433,7 @@ export default function HRDashboard() {
                             <td className="px-4 py-3.5 text-right">
                               <div className="flex items-center justify-end gap-2">
                                 <a
-                                  href={`http://localhost:5000${rep.downloadUrl}`}
+                                  href={`${API_ORIGIN}${rep.downloadUrl}`}
                                   target="_blank"
                                   rel="noreferrer"
                                   className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
@@ -1442,7 +1443,7 @@ export default function HRDashboard() {
                                   <FiEye className="w-3.5 h-3.5" /> View
                                 </a>
                                 <a
-                                  href={`http://localhost:5000${rep.downloadUrl}`}
+                                  href={`${API_ORIGIN}${rep.downloadUrl}`}
                                   download={rep.filename}
                                   className="inline-flex items-center gap-1.5 px-2.5 py-1.5 bg-white/[0.05] hover:bg-white/[0.1] text-slate-200 border border-white/10 rounded-lg text-xs font-semibold transition-colors"
                                   title="Download PDF"
@@ -1518,7 +1519,7 @@ export default function HRDashboard() {
 
               <div className="flex items-center justify-between text-xs">
                 <a
-                  href="http://localhost:5000/api/hr/template"
+                  href={`${API_BASE_URL}/hr/template`}
                   download="Employee_HR_Import_Template.xlsx"
                   className="inline-flex items-center gap-1.5 text-slate-300 hover:text-white underline"
                 >

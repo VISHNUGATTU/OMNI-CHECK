@@ -98,7 +98,7 @@ export default function CandidateReportView() {
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 pb-6 border-b border-white/10">
           <div>
             <div className="text-[11px] font-mono text-purple-400 uppercase tracking-wider mb-1">
-              OMNICheck AI Verification & HR Audit Report
+              OMNI-CHECK AI Verification &amp; HR Audit Report
             </div>
             <h1 className="text-3xl font-extrabold text-slate-100 tracking-tight">
               {candidate.employeeName}

@@ -4,7 +4,7 @@ import {
   Video, Mic, MicOff, Send, ShieldAlert, Sparkles, 
   CheckCircle2, AlertCircle, ArrowLeft, RefreshCw, Volume2, ShieldCheck, User
 } from 'lucide-react';
-import { getCandidate, sendInterviewMessage, sendProctorAlert, evaluateInterview, getMilestones } from '../services/api';
+import { getCandidate, sendInterviewMessage, sendProctorAlert, evaluateInterview, getMilestones, WS_BASE_URL } from '../services/api';
 
 export default function LiveInterviewRoom() {
   const { id: candidateId } = useParams();
@@ -75,7 +75,7 @@ export default function LiveInterviewRoom() {
     }
 
     // Connect WebSocket
-    const wsUrl = `ws://localhost:5000/ws?candidateId=${candidateId}`;
+    const wsUrl = `${WS_BASE_URL}?candidateId=${candidateId}`;
     const ws = new WebSocket(wsUrl);
 
     ws.onmessage = (event) => {
@@ -377,7 +377,7 @@ export default function LiveInterviewRoom() {
                     }`}
                   >
                     <div className="flex items-center justify-between text-[10px] opacity-75">
-                      <span>{isAssistant ? 'OMNICheck Senior Interviewer' : candidate?.employeeName || 'Candidate'}</span>
+                      <span>{isAssistant ? 'OMNI-CHECK Senior Interviewer' : candidate?.employeeName || 'Candidate'}</span>
                     </div>
                     <p className="text-sm">{msg.content}</p>
                   </div>

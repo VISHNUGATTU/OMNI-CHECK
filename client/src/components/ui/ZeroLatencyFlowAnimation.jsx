@@ -6,7 +6,7 @@ const FLOW_STAGES = [
     stepLabel: 'Stage 01 • Resume Upload',
     title: 'Resume Uploaded → First 2 Topics Cached Immediately',
     subtitle:
-      'As soon as the candidate uploads their PDF resume, NEX AI generates the First Question of Topic 1 and Topic 2 in parallel (using zero prior answer context) and stores both in the Ready Cache Queue.',
+      'As soon as the candidate uploads their PDF resume, OMNI-CHECK generates the First Question of Topic 1 and Topic 2 in parallel (using zero prior answer context) and stores both in the Ready Cache Queue.',
     activePaths: ['resume_to_cache'],
     uiShowing: 'Candidate on Resume & Skills Onboarding',
     uiSub: 'Interview has not started yet — pre-caching in background',
@@ -22,7 +22,7 @@ const FLOW_STAGES = [
     stepLabel: 'Stage 02 • Skills Rated',
     title: 'Skills Selected → Coding MCQs Cached Without Follow-Up Context',
     subtitle:
-      'When the candidate rates their skill competencies (1–10), NEX AI generates Coding MCQ #1 and MCQ #2 using distinct code archetypes and pushes them into the Ready Cache Queue.',
+      'When the candidate rates their skill competencies (1–10), OMNI-CHECK generates Coding MCQ #1 and MCQ #2 using distinct code archetypes and pushes them into the Ready Cache Queue.',
     activePaths: ['skills_to_cache'],
     uiShowing: 'Candidate Rating Skills (1–10)',
     uiSub: '4 questions are now ready in cache before Turn 1 begins',
@@ -131,18 +131,18 @@ export default function ZeroLatencyFlowAnimation() {
     <div className="w-full rounded-3xl bg-[#000000] border border-white/[0.1] p-5 sm:p-8 shadow-[0_30px_90px_rgba(0,0,0,0.95)] relative overflow-hidden">
       {/* Inline Keyframes for Flowing Glowing SVG Lines */}
       <style>{`
-        @keyframes nexFlowDash {
+        @keyframes omniFlowDash {
           to {
             stroke-dashoffset: -48;
           }
         }
-        .nex-flowing-beam {
+        .omni-flowing-beam {
           stroke-dasharray: 10 14;
-          animation: nexFlowDash 1.1s linear infinite;
+          animation: omniFlowDash 1.1s linear infinite;
         }
-        .nex-flowing-beam-fast {
+        .omni-flowing-beam-fast {
           stroke-dasharray: 12 12;
-          animation: nexFlowDash 0.75s linear infinite;
+          animation: omniFlowDash 0.75s linear infinite;
         }
       `}</style>
 
@@ -273,7 +273,7 @@ export default function ZeroLatencyFlowAnimation() {
               strokeWidth={isPathActive('resume_to_cache') ? '3.5' : '1.8'}
               fill="none"
               filter={isPathActive('resume_to_cache') ? 'url(#glowWhite)' : undefined}
-              className="nex-flowing-beam"
+              className="omni-flowing-beam"
             />
             {isPathActive('resume_to_cache') && (
               <>
@@ -297,7 +297,7 @@ export default function ZeroLatencyFlowAnimation() {
               strokeWidth={isPathActive('skills_to_cache') ? '3.5' : '1.8'}
               fill="none"
               filter={isPathActive('skills_to_cache') ? 'url(#glowWhite)' : undefined}
-              className="nex-flowing-beam"
+              className="omni-flowing-beam"
             />
             {isPathActive('skills_to_cache') && (
               <>
@@ -321,7 +321,7 @@ export default function ZeroLatencyFlowAnimation() {
               strokeWidth={isPathActive('cache_to_ui') ? '4' : '1.8'}
               fill="none"
               filter={isPathActive('cache_to_ui') ? 'url(#glowWhite)' : undefined}
-              className="nex-flowing-beam-fast"
+              className="omni-flowing-beam-fast"
             />
             {isPathActive('cache_to_ui') && (
               <>
@@ -345,7 +345,7 @@ export default function ZeroLatencyFlowAnimation() {
               strokeWidth={isPathActive('ui_to_worker') ? '3.2' : '1.6'}
               fill="none"
               filter={isPathActive('ui_to_worker') ? 'url(#glowWhite)' : undefined}
-              className="nex-flowing-beam"
+              className="omni-flowing-beam"
             />
             {isPathActive('ui_to_worker') && (
               <circle r="5" fill="#ffffff" filter="url(#glowStrong)">
@@ -362,7 +362,7 @@ export default function ZeroLatencyFlowAnimation() {
               strokeWidth={isPathActive('worker_to_cache') ? '3.5' : '1.8'}
               fill="none"
               filter={isPathActive('worker_to_cache') ? 'url(#glowWhite)' : undefined}
-              className="nex-flowing-beam"
+              className="omni-flowing-beam"
             />
             {isPathActive('worker_to_cache') && (
               <>

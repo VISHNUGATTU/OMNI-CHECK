@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import axios from 'axios';
+import { API_BASE_URL } from '../services/api';
 import EmployeeInput from './EmployeeInput';
 import AdaptiveAssessment from './AdaptiveAssessment';
 import { MODE_THEMES, DEFAULT_CLIENT_MODE, getClientModeTheme } from '../data/modeThemes';
@@ -19,7 +20,7 @@ export default function EmployeePortal() {
     if (validUrlMode) return undefined;
     let mounted = true;
     axios
-      .get('http://localhost:5000/api/settings/mode')
+      .get(`${API_BASE_URL}/settings/mode`)
       .then((res) => {
         if (mounted && res.data.activeMode && MODE_THEMES[res.data.activeMode]) {
           setServerMode(res.data.activeMode);

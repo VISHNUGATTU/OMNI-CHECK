@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import axios from 'axios';
+import { API_BASE_URL } from '../services/api';
 import { getClientModeTheme } from '../data/modeThemes';
 import ModeIcon from '../components/ui/ModeIcon';
 import ThoughtLine from './ThoughtLine';
@@ -96,7 +97,7 @@ export default function AdaptiveAssessment({
     // Up to 2 automatic attempts in case of transient network / burst delay
     for (let attempt = 1; attempt <= 2; attempt++) {
       try {
-        const evalRes = await axios.post('http://localhost:5000/api/assessment/evaluate', {
+        const evalRes = await axios.post(`${API_BASE_URL}/assessment/evaluate`, {
           assessmentId,
           mode
         });
@@ -150,7 +151,7 @@ export default function AdaptiveAssessment({
         mode
       };
 
-      const res = await axios.post('http://localhost:5000/api/assessment/next-question', payload);
+      const res = await axios.post(`${API_BASE_URL}/assessment/next-question`, payload);
 
       if (res.data.status === 'complete') {
         await runEvaluationReport();
@@ -239,7 +240,7 @@ export default function AdaptiveAssessment({
             </h2>
             <p className="text-slate-400 text-xs sm:text-sm max-w-md">
               {status === 'evaluating'
-                ? `All ${progress.total} responses for ${name} have been recorded. Please wait a few seconds while NEX AI compiles your verified scorecard.`
+                ? `All ${progress.total} responses for ${name} have been recorded. Please wait a few seconds while OMNI-CHECK compiles your verified scorecard.`
                 : evalErrorMsg}
             </p>
           </div>
@@ -422,7 +423,7 @@ export default function AdaptiveAssessment({
                 <span className="truncate">{reportFile}</span>
               </span>
               <a
-                href={`http://localhost:5000/api/reports/${encodeURIComponent(reportFile)}`}
+                href={`${API_BASE_URL}/reports/${encodeURIComponent(reportFile)}`}
                 target="_blank"
                 rel="noreferrer"
                 className={`font-semibold underline ${dark.textAccent}`}

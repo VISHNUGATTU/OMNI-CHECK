@@ -95,7 +95,7 @@ export default function HomePage({ activeMode = 'retention' }) {
     };
   }, []);
 
-  // Unique NEX AI architectural differentiators
+  // Unique OMNI-CHECK architectural differentiators
   const uniqueFeatures = [
     {
       tag: '01 / Pre-Assessment Prewarm',
@@ -108,7 +108,7 @@ export default function HomePage({ activeMode = 'retention' }) {
       tag: '02 / Dual-Track Pipeline',
       title: 'Zero-Wait Ready-Cache Queue (readyQueue)',
       description:
-        'During every turn, NEX AI runs a dual-track background pipeline: creating the next unseen topic’s opening question while simultaneously processing the previous answer into a deep follow-up. If ANY question is in cache, the UI serves it in 0ms.',
+        'During every turn, OMNI-CHECK runs a dual-track background pipeline: creating the next unseen topic’s opening question while simultaneously processing the previous answer into a deep follow-up. If ANY question is in cache, the UI serves it in 0ms.',
       metric: '0.0s Perceived Turn Latency'
     },
     {
@@ -129,7 +129,7 @@ export default function HomePage({ activeMode = 'retention' }) {
       tag: '05 / Calibration Matrix',
       title: '1–10 Self-Rating vs. Evidence Verification',
       description:
-        'Candidates optionally rate their own skill competencies from 1–10 prior to launch. NEX AI cross-examines self-reported confidence against actual resume project depth and live code execution accuracy.',
+        'Candidates optionally rate their own skill competencies from 1–10 prior to launch. OMNI-CHECK cross-examines self-reported confidence against actual resume project depth and live code execution accuracy.',
       metric: 'Evidence-Backed Calibration'
     },
     {
@@ -142,7 +142,7 @@ export default function HomePage({ activeMode = 'retention' }) {
   ];
 
   return (
-    <div className="min-h-screen bg-[#0a0a0a] text-slate-100 selection:bg-brand-500/30 selection:text-brand-200 relative overflow-hidden font-sans">
+    <div ref={pageRef} className="min-h-screen bg-[#0a0a0a] text-slate-100 selection:bg-brand-500/30 selection:text-brand-200 relative overflow-hidden font-sans">
       {/* ========================================================= */}
       {/* HERO SECTION WITH "CONTOUR TIDE" PARTICLE OCEAN           */}
       {/* ========================================================= */}
@@ -182,7 +182,7 @@ export default function HomePage({ activeMode = 'retention' }) {
           <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-white/[0.04] border border-white/10 backdrop-blur-md mb-5 animate-fadeIn">
             <span className="flex h-1.5 w-1.5 rounded-full bg-white animate-pulse" />
             <span className="text-[11px] font-medium tracking-wider uppercase text-slate-300">
-              NEX AI • Autonomous Talent Intelligence
+              OMNI-CHECK • Autonomous Compliance &amp; Talent Intelligence
             </span>
           </div>
 
@@ -478,10 +478,10 @@ export default function HomePage({ activeMode = 'retention' }) {
               <span>Zero-Latency Engine Architecture</span>
             </div>
             <h2 className="text-3xl sm:text-4xl font-extrabold font-display text-white tracking-tight mb-4">
-              How NEX AI Eliminates Candidate Wait Times
+              How OMNI-CHECK Eliminates Candidate Wait Times
             </h2>
             <p className="text-zinc-400 text-base leading-relaxed">
-              Traditional AI interviewers force candidates to stare at a loading spinner for 8–13 seconds after every answer. Watch how NEX AI combines <strong className="text-zinc-200">Resume &amp; Skill Pre-Warming</strong>, a <strong className="text-zinc-200">Ready-Cache Queue (<code className="font-mono text-xs">readyQueue</code>)</strong>, and <strong className="text-zinc-200">Dual-Track Background Generation</strong> to serve every question in <strong className="text-white">0.0s</strong>.
+              Traditional AI interviewers force candidates to stare at a loading spinner for 8–13 seconds after every answer. Watch how OMNI-CHECK combines <strong className="text-zinc-200">Resume &amp; Skill Pre-Warming</strong>, a <strong className="text-zinc-200">Ready-Cache Queue (<code className="font-mono text-xs">readyQueue</code>)</strong>, and <strong className="text-zinc-200">Dual-Track Background Generation</strong> to serve every question in <strong className="text-white">0.0s</strong>.
             </p>
           </div>
 
@@ -520,7 +520,7 @@ export default function HomePage({ activeMode = 'retention' }) {
       </section>
 
       {/* ========================================================= */}
-      {/* WHAT MAKES NEX AI UNIQUE (6 CORE DIFFERENTIATORS)         */}
+      {/* WHAT MAKES OMNI-CHECK UNIQUE (6 CORE DIFFERENTIATORS)     */}
       {/* ========================================================= */}
       <section className="py-24 px-4 sm:px-6 lg:px-8 border-t border-white/[0.06] bg-[#0a0a0a] relative">
         <div className="max-w-6xl mx-auto">
@@ -530,13 +530,13 @@ export default function HomePage({ activeMode = 'retention' }) {
           >
             <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/[0.04] border border-white/10 text-zinc-300 text-xs font-mono uppercase tracking-wider mb-3">
               <IconBrain className="h-3.5 w-3.5 text-white" />
-              <span>Why NEX AI Stands Apart</span>
+              <span>Why OMNI-CHECK Stands Apart</span>
             </div>
             <h2 className="text-3xl sm:text-4xl font-extrabold font-display text-white tracking-tight mb-4">
-              Six Architectural Innovations Built Into NEX AI
+              Six Architectural Innovations Built Into OMNI-CHECK
             </h2>
             <p className="text-zinc-400 text-base leading-relaxed">
-              Every layer of NEX AI—from pre-assessment resume caching and topic-isolated follow-ups to anti-duplicate coding challenges—is engineered for zero latency and forensic evaluation accuracy.
+              Every layer of OMNI-CHECK—from pre-assessment resume caching and topic-isolated follow-ups to anti-duplicate coding challenges—is engineered for zero latency and forensic evaluation accuracy.
             </p>
           </div>
 
@@ -747,7 +747,7 @@ export default function HomePage({ activeMode = 'retention' }) {
                 Beyond Verbal Answers: Interactive Code Output Challenges
               </h2>
               <p className="text-zinc-400 text-base leading-relaxed mb-6">
-                Anyone can rehearse memorized conversational answers. NEX AI interleaves two practical code comprehension challenges directly into the interview flow. Candidates read syntax-highlighted code snippets and deduce the exact runtime output.
+                Anyone can rehearse memorized conversational answers. OMNI-CHECK interleaves two practical code comprehension challenges directly into the interview flow. Candidates read syntax-highlighted code snippets and deduce the exact runtime output.
               </p>
 
               <div className="space-y-3.5 text-sm text-zinc-300">
@@ -859,7 +859,7 @@ console.log('Sync:', queue.length);`}</code>
               Pre-Calibrated Role Competencies
             </h2>
             <p className="text-zinc-400 text-base leading-relaxed">
-              NEX AI comes bundled with calibrated skill benchmarks across engineering, data, cloud infrastructure, and product management.
+              OMNI-CHECK comes bundled with calibrated skill benchmarks across engineering, data, cloud infrastructure, and product management.
             </p>
           </div>
 
@@ -943,13 +943,14 @@ console.log('Sync:', queue.length);`}</code>
       <footer className="py-10 px-4 sm:px-6 lg:px-8 border-t border-white/[0.06] bg-[#070709] text-zinc-500 text-xs">
         <div className="max-w-6xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4">
           <div className="flex items-center gap-3">
-            <Logo variant="dark" to="/" className="opacity-90 hover:opacity-100 transition-opacity" />
+            <Logo variant="dark" to="/platform" className="opacity-90 hover:opacity-100 transition-opacity" />
             <span className="text-zinc-700">—</span>
-            <span>Autonomous Adaptive Assessment System</span>
+            <span>Autonomous Compliance &amp; Adaptive Assessment System</span>
           </div>
 
           <div className="flex items-center gap-6">
-            <Link to="/" className="hover:text-white transition-colors">Home</Link>
+            <Link to="/platform" className="hover:text-white transition-colors">Platform Home</Link>
+            <Link to="/" className="hover:text-white transition-colors">SaaS Site</Link>
             <Link to="/employee" className="hover:text-white transition-colors">Employee Portal</Link>
             <Link to="/hr" className="hover:text-white transition-colors">HR Dashboard</Link>
           </div>

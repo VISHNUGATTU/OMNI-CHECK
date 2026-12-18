@@ -3,11 +3,11 @@ import { Link, useLocation } from 'react-router-dom';
 import Logo from '../brand/Logo';
 import { getClientModeTheme } from '../../data/modeThemes';
 import ModeIcon from '../ui/ModeIcon';
-import { FiHome, FiUser, FiSliders, FiShield, FiUsers } from 'react-icons/fi';
+import { FiHome, FiUser, FiSliders, FiShield, FiUsers, FiGlobe } from 'react-icons/fi';
 
 export default function Navbar({ activeMode = 'retention' }) {
   const location = useLocation();
-  const isHome = location.pathname === '/';
+  const isHome = location.pathname === '/platform';
   const modeTheme = getClientModeTheme(activeMode);
   const darkTheme = modeTheme.dark || {};
   const [scrolled, setScrolled] = useState(false);
@@ -36,7 +36,7 @@ export default function Navbar({ activeMode = 'retention' }) {
           <div className="flex items-center gap-6">
             <Logo
               variant="dark"
-              to="/"
+              to="/platform"
               subtitle="Universal AI & Compliance Kernel"
               className="py-1"
             />
@@ -44,9 +44,9 @@ export default function Navbar({ activeMode = 'retention' }) {
             {/* Navigation Tabs */}
             <nav className="hidden lg:flex items-center gap-1.5" aria-label="Main Navigation">
               <Link
-                to="/"
+                to="/platform"
                 className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium transition-all duration-200 ${
-                  location.pathname === '/'
+                  location.pathname === '/platform'
                     ? 'bg-white/[0.08] text-white border border-white/15'
                     : 'text-slate-400 hover:text-white hover:bg-white/[0.04]'
                 }`}
@@ -109,7 +109,17 @@ export default function Navbar({ activeMode = 'retention' }) {
           </div>
 
           {/* Right Action & System Status */}
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2.5">
+            {/* Back to Business SaaS Marketing Site */}
+            <Link
+              to="/"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium text-slate-300 hover:text-white bg-white/[0.04] hover:bg-white/[0.09] border border-white/10 transition-all"
+              title="Back to OMNI-CHECK SaaS Overview"
+            >
+              <FiGlobe className="w-3.5 h-3.5 text-cyan-400" />
+              <span className="hidden sm:inline">SaaS Site</span>
+            </Link>
+
             {/* Active Platform Mode Badge */}
             <Link
               to="/hr"
