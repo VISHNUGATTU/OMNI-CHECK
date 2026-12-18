@@ -38,6 +38,7 @@ class EvaluateRequest(BaseModel):
     facts: Dict[str, Any]
     evidence: Optional[List[Dict[str, Any]]] = None
 
+@app.get("/")
 @app.get("/health")
 def health_check():
     return {
