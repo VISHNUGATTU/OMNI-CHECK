@@ -13,7 +13,7 @@ from dotenv import load_dotenv
 load_dotenv()
 
 from app.compliance.policy_compiler import compile_policy, CompilationError
-from app.compliance.rule_engine import evaluate_rules
+from app.compliance.rule_engine import evaluate_policy
 from app.compliance.policy_schema import CompileResult, CompiledRule
 
 app = FastAPI(
@@ -61,7 +61,7 @@ def evaluate_endpoint(req: EvaluateRequest):
     try:
         # Reconstruct CompiledRule objects
         compiled_rules = [CompiledRule.model_validate(r) for r in req.rules]
-        decision = evaluate_rules(compiled_rules, req.facts, req.evidence)
+        decision = evaluate_policy(compiled_rules, req.facts, req.evidence)
         return decision
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))

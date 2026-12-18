@@ -569,3 +569,7 @@ def evaluate_policy(rules: List[Any], facts: Dict[str, Any], evidence: Optional[
         "note": ("Decision derived by evaluating structured rules against the supplied facts and evidence. INDETERMINATE means required facts/evidence/units "
                  "were missing or the rule needs review: it is neither a pass nor a fail."),
     }
+
+
+# Backward-compatible alias
+evaluate_rules = evaluate_policy
