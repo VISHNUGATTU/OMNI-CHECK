@@ -100,9 +100,10 @@ class ResilientCollection {
   }
 
   async create(data) {
+    const generatedId = data._id || data.id || `doc_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`;
     const record = {
-      _id: data._id || data.id || `doc_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`,
-      id: data._id || data.id || `doc_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`,
+      _id: generatedId,
+      id: generatedId,
       ...data,
       createdAt: data.createdAt || new Date().toISOString(),
       updatedAt: new Date().toISOString()

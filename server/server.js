@@ -59,7 +59,7 @@ wss.on('connection', async (ws, req) => {
   }
 
   // Welcome message
-  const welcomeText = `Hello ${candidate.employeeName}. I am your OMNICheck AI Senior Technical Interviewer for the ${candidate.jobRoleTitle} role. Let us begin with your career background and flagship projects.`;
+  const welcomeText = `Hello ${candidate.employeeName}. I am your OMNI-CHECK AI Senior Technical Interviewer for the ${candidate.jobRoleTitle} role. Let us begin with your career background and flagship projects.`;
   ws.send(JSON.stringify({ type: 'text', content: welcomeText, turn: 1 }));
 
   ws.on('message', async (messageRaw) => {

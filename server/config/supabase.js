@@ -60,6 +60,7 @@ if (!client) {
       this.isSingle = false;
       this.orderCol = null;
       this.orderAsc = true;
+      this.pendingUpdate = null;
     }
 
     select(cols = '*') {
@@ -82,9 +83,35 @@ if (!client) {
       return this;
     }
 
+    update(updateData) {
+      this.pendingUpdate = updateData;
+      return this;
+    }
+
     async then(resolve, reject) {
       try {
         const db = readData();
+        if (this.pendingUpdate) {
+          if (!db[this.tableName]) db[this.tableName] = [];
+          let updatedRows = [];
+          db[this.tableName] = db[this.tableName].map(row => {
+            let match = true;
+            for (const f of this.filters) {
+              if (String(row[f.field]) !== String(f.val)) match = false;
+            }
+            if (match) {
+              const merged = { ...row, ...this.pendingUpdate };
+              updatedRows.push(merged);
+              return merged;
+            }
+            return row;
+          });
+          writeData(db);
+          const data = this.isSingle ? (updatedRows[0] || null) : updatedRows;
+          resolve({ data, error: null });
+          return;
+        }
+
         let rows = [...(db[this.tableName] || [])];
         for (const f of this.filters) {
           rows = rows.filter(r => String(r[f.field]) === String(f.val));
@@ -123,26 +150,6 @@ if (!client) {
 
     async insert(records) {
       return this.upsert(records);
-    }
-
-    async update(updateData) {
-      const db = readData();
-      if (!db[this.tableName]) db[this.tableName] = [];
-      let updatedRows = [];
-      db[this.tableName] = db[this.tableName].map(row => {
-        let match = true;
-        for (const f of this.filters) {
-          if (String(row[f.field]) !== String(f.val)) match = false;
-        }
-        if (match) {
-          const merged = { ...row, ...updateData };
-          updatedRows.push(merged);
-          return merged;
-        }
-        return row;
-      });
-      writeData(db);
-      return { data: updatedRows, error: null };
     }
   }
 

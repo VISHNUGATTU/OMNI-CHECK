@@ -88,7 +88,7 @@ router.post('/enroll', async (req, res) => {
       chatHistory: [
         {
           role: 'assistant',
-          content: `Hello ${employeeName}. I am your OMNICheck AI Senior Technical Interviewer for the ${jobRoleTitle} position. Please ensure your microphone and camera are active. Whenever you are ready, say hello to begin our evaluation.`
+          content: `Hello ${employeeName}. I am your OMNI-CHECK AI Senior Technical Interviewer for the ${jobRoleTitle} position. Please ensure your microphone and camera are active. Whenever you are ready, say hello to begin our evaluation.`
         }
       ]
     });
