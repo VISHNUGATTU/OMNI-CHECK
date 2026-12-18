@@ -614,8 +614,8 @@ export default function MarketingLanding() {
               className="group inline-flex items-center gap-3 focus-visible:outline-none"
               aria-label="OMNI-CHECK Home"
             >
-              <div className="h-9 w-9 rounded-xl bg-slate-900 text-white flex items-center justify-center p-1.5 shadow-xs group-hover:bg-indigo-600 transition-colors">
-                <LogoMark className="h-full w-full" />
+              <div className="h-9 w-9 flex items-center justify-center transition-transform duration-200 group-hover:scale-105">
+                <LogoMark className="h-9 w-9" />
               </div>
               <div className="flex flex-col">
                 <div className="flex items-center gap-2">
@@ -1750,8 +1750,8 @@ export default function MarketingLanding() {
         <div className="max-w-7xl mx-auto grid grid-cols-1 md:grid-cols-4 gap-10 pb-10 border-b border-slate-200">
           <div className="md:col-span-2 space-y-3">
             <div className="flex items-center gap-2.5">
-              <div className="h-8 w-8 rounded-lg bg-slate-900 text-white p-1.5 flex items-center justify-center">
-                <LogoMark className="h-full w-full" />
+              <div className="h-8 w-8 flex items-center justify-center">
+                <LogoMark className="h-8 w-8" />
               </div>
               <span className="font-display font-bold text-lg text-slate-900">OMNI-CHECK</span>
             </div>
