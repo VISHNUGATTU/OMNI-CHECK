@@ -1,15 +1,24 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState, lazy, Suspense } from 'react';
 import { Link } from 'react-router-dom';
 import axios from 'axios';
 import { API_BASE_URL } from '../services/api';
 import { OmniCheckWordmark, KineticLogoCenterpiece } from '../components/brand/OmniCheckBrand';
-import { RevealSection, AnimatedPanel } from '../components/ui/MotionPrimitives';
+import {
+  RevealSection,
+  AnimatedPanel,
+  ScrollProgressBar,
+  TiltSpotlightCard,
+  CountUpMetric,
+  KineticWordCycler,
+  SmoothScrollEngine,
+} from '../components/ui/MotionPrimitives';
+import KineticHeroCanvas from '../components/ui/KineticHeroCanvas';
+import HeroVisualStage from '../components/ui/HeroVisualStage';
+import VisualModuleShowcase from '../components/ui/VisualModuleShowcase';
 import OmniCheckLiveCircuit from '../components/ui/OmniCheckLiveCircuit';
 import {
   ArrowRight,
   ArrowUpRight,
-  ShieldCheck,
-  Zap,
   Cpu,
   CheckCircle2,
   Layers,
@@ -31,13 +40,13 @@ import {
   Award,
   MapPin,
   Radar,
-  ScanEye,
   SlidersHorizontal,
-  GitBranch,
   FileCheck2,
   KeyRound,
 } from 'lucide-react';
 import { FiGithub, FiLinkedin } from 'react-icons/fi';
+
+const OmniCheck3DCore = lazy(() => import('../components/ui/OmniCheck3DCore'));
 
 const NAV_LINKS = [
   { label: 'Engine', href: '#live-circuit' },
@@ -153,58 +162,11 @@ const FOUNDER_INFO = {
   ],
 };
 
-const HERO_HUD_MODES = [
-  {
-    id: 'audit',
-    label: 'Policy Audit',
-    score: '98.4%',
-    ringDash: '154 164',
-    scoreLabel: 'DETERMINISTIC MATCH',
-    verdict: 'KLEENE TRUE',
-    verdictColor: 'text-emerald-800 bg-emerald-50 border-emerald-200',
-    checks: [
-      { label: 'GDPR.Art17 Data Retention (<=90d)', value: '100%', status: 'PASS', tone: 'bg-emerald-500' },
-      { label: 'SOC2 Encryption-at-Rest Clause', value: '99.2%', status: 'PASS', tone: 'bg-emerald-600' },
-      { label: 'W3C PROV-O Span Lineage (14 Nodes)', value: '100%', status: 'LINKED', tone: 'bg-amber-500' },
-      { label: 'Cross-Document Conflict Scan', value: '0 Gaps', status: 'CLEAN', tone: 'bg-stone-800' },
-    ],
-    footerLeft: 'RULE ENGINE: 3-VALUED KLEENE',
-    footerRight: 'LATENCY: 14ms',
-  },
-  {
-    id: 'proctor',
-    label: 'Proctor Live',
-    score: '94.6%',
-    ringDash: '148 164',
-    scoreLabel: 'INTEGRITY INDEX',
-    verdict: 'VERIFIED CANDIDATE',
-    verdictColor: 'text-amber-800 bg-amber-50 border-amber-200',
-    checks: [
-      { label: 'Edge Gaze & Single-Face Telemetry', value: '99.4%', status: 'NOMINAL', tone: 'bg-emerald-500' },
-      { label: 'Milestone 7 Honeypot Bluff Probe', value: 'Passed', status: 'HONEST', tone: 'bg-amber-500' },
-      { label: 'Technical Depth (Distributed Systems)', value: '92/100', status: 'STRONG', tone: 'bg-emerald-700' },
-      { label: 'Window Focus & Clipboard Guard', value: '0 Flags', status: 'CLEAN', tone: 'bg-stone-800' },
-    ],
-    footerLeft: 'INTERVIEW ENGINE: 15 MILESTONES',
-    footerRight: 'STREAM: 30 FPS WS',
-  },
-  {
-    id: 'queue',
-    label: '0ms Queue',
-    score: '0.0s',
-    ringDash: '163 164',
-    scoreLabel: 'UI TURN WAIT',
-    verdict: 'READYQUEUE LOCKED',
-    verdictColor: 'text-emerald-900 bg-emerald-50 border-emerald-300',
-    checks: [
-      { label: 'Pre-Warmed Resume Opening Topics', value: '2 / 2', status: 'CACHED', tone: 'bg-emerald-500' },
-      { label: 'Distinct-Archetype Coding MCQs', value: '2 / 2', status: 'CACHED', tone: 'bg-amber-500' },
-      { label: 'Dual-Track Follow-Up Synthesizer', value: 'Active', status: 'PARALLEL', tone: 'bg-emerald-700' },
-      { label: 'Per-Topic Context Isolation', value: '100%', status: '0 BLEED', tone: 'bg-stone-800' },
-    ],
-    footerLeft: 'MODE: HIRING / APPRAISAL / RETENTION',
-    footerRight: 'CACHE HIT: 100%',
-  },
+const HERO_ROTATING_PHRASES = [
+  'Zero Hallucinations.',
+  'Instant Proof.',
+  'Verified Talent.',
+  '0.0s Latency.',
 ];
 
 const SCENARIO_TABS = [
@@ -316,6 +278,8 @@ const ROLLOUT_STEPS = [
     badge: 'INGESTION LAYER',
     duration: '< 1.2s Parse',
     progress: 34,
+    image: '/images/module-compliance.jpg',
+    imageAlt: 'Policy documents and contracts being compiled into formal rules',
     visualTitle: 'Structured Rule & Competency Extraction',
     items: [
       { key: 'Policy Input', val: 'GDPR, SOC2 & Procurement Rulebooks (PDF/DOCX)', tone: 'text-emerald-800' },
@@ -332,6 +296,8 @@ const ROLLOUT_STEPS = [
     badge: 'EXECUTION KERNEL',
     duration: '0.0s UI Wait',
     progress: 68,
+    image: '/images/module-proctor.jpg',
+    imageAlt: 'Live proctored AI interview and deterministic parallel verification',
     visualTitle: 'Parallel Verification & Proctoring Engine',
     items: [
       { key: 'Kleene Logic', val: 'Evaluates TRUE / FALSE / INDETERMINATE with zero guesses', tone: 'text-emerald-800' },
@@ -348,6 +314,8 @@ const ROLLOUT_STEPS = [
     badge: 'AUDIT & REPORTING',
     duration: '100% Traceable',
     progress: 100,
+    image: '/images/founder-studio.jpg',
+    imageAlt: 'Executive analytics desk reviewing W3C PROV-O scorecards and reports',
     visualTitle: 'Board-Ready Evidence Bundles & Analytics',
     items: [
       { key: 'W3C PROV-O', val: 'Interactive Document → Policy → Claim lineage graph', tone: 'text-emerald-800' },
@@ -435,7 +403,6 @@ function formatTime(date) {
 
 export default function MarketingLanding() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [heroHudIdx, setHeroHudIdx] = useState(0);
   const [activeScenario, setActiveScenario] = useState('compliance');
   const [activeRollout, setActiveRollout] = useState(0);
   const [annualBilling, setAnnualBilling] = useState(true);
@@ -474,14 +441,6 @@ export default function MarketingLanding() {
     teamSize: '50-250',
     focus: 'Full Operating System (Compliance & HR)',
   });
-
-  // Auto-cycle Hero HUD subtly every 6s
-  useEffect(() => {
-    const id = setInterval(() => {
-      setHeroHudIdx((prev) => (prev + 1) % HERO_HUD_MODES.length);
-    }, 6000);
-    return () => clearInterval(id);
-  }, []);
 
   // IP-based currency detection
   useEffect(() => {
@@ -612,7 +571,6 @@ export default function MarketingLanding() {
     if (dialog && dialog.open) dialog.close();
   };
 
-  const currentHud = HERO_HUD_MODES[heroHudIdx] || HERO_HUD_MODES[0];
   const currentScenario = SCENARIO_TABS.find((t) => t.id === activeScenario) || SCENARIO_TABS[0];
   const scenarioEvents = LIVE_EVENT_TEMPLATES[activeScenario] || LIVE_EVENT_TEMPLATES.compliance;
   const visibleEvents = [0, 1, 2].map((idx) => ({
@@ -627,6 +585,8 @@ export default function MarketingLanding() {
 
   return (
     <div className="min-h-screen bg-[#FAF9F6] text-stone-800 font-sans antialiased overflow-x-clip">
+      <SmoothScrollEngine />
+      <ScrollProgressBar />
       {/* ========================================================= */}
       {/* CRISP SINGLE-LINE LIGHT STICKY NAVBAR                     */}
       {/* ========================================================= */}
@@ -729,48 +689,50 @@ export default function MarketingLanding() {
 
       <main id="top">
         {/* ========================================================= */}
-        {/* LUMINOUS LIGHT ABOVE-THE-FOLD HERO WITH KINETIC STUDIO    */}
+        {/* FLAGSHIP VISUAL HERO: LIVE CANVAS + INTERACTIVE STUDIO    */}
         {/* ========================================================= */}
-        <section className="relative light-hero pt-28 pb-20 sm:pt-36 sm:pb-24 px-4 sm:px-6 lg:px-8 overflow-hidden border-b border-[#E7E4DC]">
-          {/* Subtle Architectural Dot Matrix */}
-          <div className="absolute inset-0 dot-grid-light opacity-55 pointer-events-none" />
+        <section className="relative light-hero pt-28 pb-20 sm:pt-32 sm:pb-24 px-4 sm:px-6 lg:px-8 overflow-hidden border-b border-[#E7E4DC]">
+          {/* Interactive 60fps Warm-Ivory Multi-Agent Constellation Canvas */}
+          <KineticHeroCanvas className="absolute inset-0 w-full h-full opacity-90" />
 
           {/* Floating Soft Ambient Mint & Warm Champagne Blobs */}
           <div
-            className="pointer-events-none absolute -top-20 left-8 h-96 w-96 rounded-full blur-3xl animate-floatSlow"
+            className="pointer-events-none absolute -top-24 left-6 h-[28rem] w-[28rem] rounded-full blur-3xl animate-floatSlow"
             style={{
               background: 'radial-gradient(circle, rgba(16, 185, 129, 0.16) 0%, transparent 72%)',
             }}
           />
           <div
-            className="pointer-events-none absolute top-24 right-4 h-96 w-96 rounded-full blur-3xl animate-floatSlow"
+            className="pointer-events-none absolute top-20 right-4 h-[26rem] w-[26rem] rounded-full blur-3xl animate-floatSlow"
             style={{
               animationDelay: '4s',
-              background: 'radial-gradient(circle, rgba(245, 158, 11, 0.14) 0%, transparent 72%)',
+              background: 'radial-gradient(circle, rgba(245, 158, 11, 0.15) 0%, transparent 72%)',
             }}
           />
 
           <div className="max-w-7xl mx-auto relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-10 items-center">
-            {/* LEFT: Executive Headline, Value Prop & CTAs */}
+            {/* LEFT: Executive Headline with Live Kinetic Word Cycler & Count-Up KPIs */}
             <div className="lg:col-span-6 space-y-6">
-              <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white border border-emerald-200 shadow-2xs">
+              <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/95 backdrop-blur-md border border-emerald-200 shadow-2xs">
                 <Radar className="h-3.5 w-3.5 text-emerald-700" />
                 <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-emerald-800">
                   IEEE IC4-2027 Published • Patented Enterprise OS
                 </span>
               </div>
 
-              <h1 className="text-4xl sm:text-5xl xl:text-[3.75rem] font-extrabold font-display tracking-tight text-[#141311] leading-[1.06]">
-                Verify Every Policy.{' '}
-                <span className="gradient-text">Evaluate Every Talent.</span>{' '}
-                Zero Hallucinations.
+              <h1 className="text-4xl sm:text-5xl xl:text-[3.65rem] font-extrabold font-display tracking-tight text-[#141311] leading-[1.06]">
+                Verify Every Policy.
+                <br />
+                Evaluate Every Talent.
+                <br />
+                <KineticWordCycler words={HERO_ROTATING_PHRASES} />
               </h1>
 
               <p className="text-base sm:text-lg text-stone-600 leading-relaxed max-w-xl">
-                The unified enterprise operating system combining{' '}
+                The visual enterprise operating system uniting{' '}
                 <strong className="text-[#141311] font-semibold">3-valued Kleene compliance auditing</strong>,{' '}
                 <strong className="text-[#141311] font-semibold">proctored AI interviews with honeypot traps</strong>, and{' '}
-                <strong className="text-[#141311] font-semibold">0.0s-latency adaptive assessments</strong>—engineered for verifiable truth.
+                <strong className="text-[#141311] font-semibold">0.0s-latency adaptive assessments</strong>.
               </p>
 
               {/* CTA Row */}
@@ -799,177 +761,38 @@ export default function MarketingLanding() {
                 </button>
               </div>
 
-              {/* Verified KPI Strip */}
+              {/* Animated Count-Up Executive Metrics Strip */}
               <div className="pt-5 grid grid-cols-3 gap-4 border-t border-[#E7E4DC] max-w-lg">
                 <div>
-                  <div className="font-display font-extrabold text-2xl sm:text-3xl text-[#141311]">0.0s</div>
+                  <div className="font-display font-extrabold text-2xl sm:text-3xl text-[#141311]">
+                    <CountUpMetric end={99.98} decimals={2} suffix="%" />
+                  </div>
+                  <div className="font-mono text-[10px] uppercase tracking-wider text-stone-500 mt-0.5">
+                    Kleene Determinism
+                  </div>
+                </div>
+                <div>
+                  <div className="font-display font-extrabold text-2xl sm:text-3xl text-emerald-700">
+                    0.0s
+                  </div>
                   <div className="font-mono text-[10px] uppercase tracking-wider text-stone-500 mt-0.5">
                     Candidate Turn Wait
                   </div>
                 </div>
                 <div>
-                  <div className="font-display font-extrabold text-2xl sm:text-3xl text-emerald-700">3-Valued</div>
-                  <div className="font-mono text-[10px] uppercase tracking-wider text-stone-500 mt-0.5">
-                    Kleene Rule Logic
+                  <div className="font-display font-extrabold text-2xl sm:text-3xl text-amber-600">
+                    <CountUpMetric end={14820} suffix="+" />
                   </div>
-                </div>
-                <div>
-                  <div className="font-display font-extrabold text-2xl sm:text-3xl text-amber-600">100%</div>
                   <div className="font-mono text-[10px] uppercase tracking-wider text-stone-500 mt-0.5">
-                    W3C PROV-O Lineage
+                    PROV-O Audits Run
                   </div>
                 </div>
               </div>
             </div>
 
-            {/* RIGHT: Bespoke Luminous Animated Verification Studio */}
-            <div className="lg:col-span-6 relative">
-              {/* Floating Top-Right Verification Chip */}
-              <div className="hidden sm:flex items-center gap-2 px-3.5 py-2 rounded-2xl bg-white border border-emerald-200 shadow-soft absolute -top-5 -right-3 z-20 animate-float">
-                <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
-                <span className="font-mono text-[10.5px] font-bold text-[#141311]">
-                  {liveCounters.auditsCompleted.toLocaleString()} AUDITS VERIFIED
-                </span>
-              </div>
-
-              <div className="relative rounded-3xl glass-light border border-[#E7E4DC] overflow-hidden p-5 sm:p-6">
-                {/* Soft Emerald Scanning Laser Sweep */}
-                <div
-                  className="pointer-events-none absolute inset-x-0 top-0 h-16 bg-gradient-to-b from-emerald-500/[0.14] via-amber-400/[0.06] to-transparent animate-scanSweep"
-                  aria-hidden="true"
-                />
-
-                {/* HUD Header + Interactive Mode Switcher */}
-                <div className="relative z-10 flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-[#E7E4DC]">
-                  <div className="flex items-center gap-2">
-                    <span className="h-2.5 w-2.5 rounded-full bg-emerald-500 animate-pulse" />
-                    <span className="font-mono text-[11px] font-bold uppercase tracking-wider text-[#141311]">
-                      LIVE VERIFICATION STUDIO
-                    </span>
-                  </div>
-
-                  <div className="flex items-center gap-1 p-1 rounded-xl bg-[#F4F1EA] border border-[#E7E4DC]">
-                    {HERO_HUD_MODES.map((m, i) => (
-                      <button
-                        key={m.id}
-                        type="button"
-                        onClick={() => setHeroHudIdx(i)}
-                        className={`px-2.5 py-1 rounded-lg font-mono text-[10px] font-bold transition-all cursor-pointer ${
-                          heroHudIdx === i
-                            ? 'bg-[#141311] text-white shadow-2xs'
-                            : 'text-stone-600 hover:text-[#141311]'
-                        }`}
-                      >
-                        {m.label}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                {/* Animated HUD Body */}
-                <AnimatedPanel panelKey={currentHud.id} className="relative z-10 mt-5 space-y-4">
-                  {/* Top Score & Morphing Ring Row */}
-                  <div className="flex items-center justify-between gap-4 p-4 rounded-2xl bg-[#FAF9F6] border border-[#E7E4DC]">
-                    <div className="flex items-center gap-4">
-                      <div className="relative h-16 w-16 shrink-0">
-                        <svg viewBox="0 0 64 64" className="w-full h-full -rotate-90">
-                          <circle cx="32" cy="32" r="26" stroke="#E7E4DC" strokeWidth="5" fill="none" />
-                          <circle
-                            cx="32"
-                            cy="32"
-                            r="26"
-                            stroke="url(#ocLightRingGrad)"
-                            strokeWidth="5"
-                            strokeDasharray={currentHud.ringDash}
-                            strokeLinecap="round"
-                            fill="none"
-                          />
-                          <defs>
-                            <linearGradient id="ocLightRingGrad" x1="0" y1="0" x2="64" y2="64">
-                              <stop offset="0%" stopColor="#065F46" />
-                              <stop offset="55%" stopColor="#059669" />
-                              <stop offset="100%" stopColor="#D97706" />
-                            </linearGradient>
-                          </defs>
-                        </svg>
-                        <div className="absolute inset-0 flex items-center justify-center font-mono text-xs font-bold text-[#141311]">
-                          {currentHud.score}
-                        </div>
-                      </div>
-                      <div>
-                        <div className="font-mono text-[10px] uppercase tracking-widest text-stone-500">
-                          {currentHud.scoreLabel}
-                        </div>
-                        <div className="font-display font-bold text-lg text-[#141311] mt-0.5">
-                          Multi-Agent Verification Passed
-                        </div>
-                      </div>
-                    </div>
-
-                    <span
-                      className={`px-2.5 py-1 rounded-full font-mono text-[10px] font-bold uppercase tracking-wider border shrink-0 ${currentHud.verdictColor}`}
-                    >
-                      {currentHud.verdict}
-                    </span>
-                  </div>
-
-                  {/* Live Animated Signal Conduit Ribbon */}
-                  <div className="rounded-xl bg-white border border-[#E7E4DC] px-3 py-2">
-                    <svg viewBox="0 0 420 26" className="w-full h-6 block" aria-hidden="true">
-                      <path
-                        id="hero-sig-path"
-                        d="M 6 13 L 96 13 L 114 4 L 130 22 L 146 8 L 160 13 L 266 13 L 282 5 L 298 21 L 314 13 L 414 13"
-                        fill="none"
-                        stroke="#E7E4DC"
-                        strokeWidth="2"
-                      />
-                      <use
-                        href="#hero-sig-path"
-                        stroke="#059669"
-                        strokeWidth="2.2"
-                        fill="none"
-                        className="omni-beam-flow-fast"
-                      />
-                      <circle r="3.8" fill="#D97706">
-                        <animateMotion dur="2.2s" repeatCount="indefinite">
-                          <mpath href="#hero-sig-path" />
-                        </animateMotion>
-                      </circle>
-                    </svg>
-                  </div>
-
-                  {/* Telemetry Verification Checks */}
-                  <div className="space-y-2">
-                    {currentHud.checks.map((chk) => (
-                      <div
-                        key={chk.label}
-                        className="p-3 rounded-xl bg-white border border-[#E7E4DC] flex items-center justify-between gap-3 hover:border-emerald-300 transition-colors"
-                      >
-                        <div className="flex items-center gap-2.5 min-w-0">
-                          <span className={`h-2 w-2 rounded-full shrink-0 ${chk.tone}`} />
-                          <span className="text-xs font-medium text-stone-700 truncate">
-                            {chk.label}
-                          </span>
-                        </div>
-                        <div className="flex items-center gap-2.5 shrink-0 font-mono text-[11px]">
-                          <span className="text-[#141311] font-bold">{chk.value}</span>
-                          <span className="px-2 py-0.5 rounded-md bg-[#FAF9F6] border border-[#E7E4DC] text-emerald-800 text-[10px] font-bold">
-                            {chk.status}
-                          </span>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-
-                  {/* HUD Footer Telemetry */}
-                  <div className="pt-3 border-t border-[#E7E4DC] flex flex-wrap items-center justify-between gap-2 font-mono text-[10px] text-stone-500">
-                    <span>{currentHud.footerLeft}</span>
-                    <span className="text-emerald-700 font-bold">
-                      {currentHud.footerRight} • {clock}
-                    </span>
-                  </div>
-                </AnimatedPanel>
-              </div>
+            {/* RIGHT: Interactive Photographic + Laser-Scan Multi-Scene Product Studio */}
+            <div className="lg:col-span-6">
+              <HeroVisualStage clock={clock} />
             </div>
           </div>
         </section>
@@ -979,7 +802,7 @@ export default function MarketingLanding() {
         {/* ========================================================= */}
         <section
           aria-label="Core Platform Highlights"
-          className="py-3.5 bg-[#F4F1EA] border-b border-[#E7E4DC] overflow-hidden select-none"
+          className="py-3.5 bg-[#F4F1EA] border-b border-[#E7E4DC] overflow-hidden select-none marquee-pause"
         >
           <div className="flex w-max animate-marquee">
             {[...MARQUEE_ITEMS, ...MARQUEE_ITEMS].map((item, idx) => (
@@ -995,33 +818,88 @@ export default function MarketingLanding() {
         </section>
 
         {/* ========================================================= */}
-        {/* ENTERPRISE TRUST & INDUSTRY VERTICALS STRIP               */}
+        {/* FLAGSHIP 3D ARCHITECTURE & ENTERPRISE STUDIO PANORAMA     */}
         {/* ========================================================= */}
-        <section className="py-10 px-4 sm:px-6 lg:px-8 bg-white border-b border-[#E7E4DC]">
-          <div className="max-w-7xl mx-auto">
-            <div className="flex flex-col md:flex-row items-center justify-between gap-5">
-              <span className="eyebrow text-stone-500">
-                Engineered for High-Stakes Regulated Verticals
-              </span>
-              <div className="flex flex-wrap items-center justify-center gap-2.5">
-                {[
-                  'FinTech & Banking',
-                  'Enterprise Legal & GRC',
-                  'Healthcare & Pharma',
-                  'Global Tech Hiring',
-                  'GovTech & Defense',
-                ].map((industry) => (
-                  <span
-                    key={industry}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#FAF9F6] border border-[#E7E4DC] text-xs font-semibold text-stone-700 hover:border-emerald-300 transition-colors"
-                  >
-                    <Building2 className="h-3.5 w-3.5 text-emerald-700" />
-                    <span>{industry}</span>
+        <section className="py-20 px-4 sm:px-6 lg:px-8 bg-white border-b border-[#E7E4DC]">
+          <RevealSection className="max-w-7xl mx-auto">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+              {/* Left: Live Interactive Three.js 3D Control Kernel */}
+              <div className="lg:col-span-5 rounded-3xl light-hero border border-[#E7E4DC] p-6 shadow-soft relative overflow-hidden">
+                <div className="absolute inset-0 dot-grid-light opacity-50 pointer-events-none" />
+                <div className="relative z-10 flex items-center justify-between mb-2">
+                  <span className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white border border-emerald-200 font-mono text-[10px] font-bold uppercase tracking-wider text-emerald-800 shadow-2xs">
+                    <span className="h-1.5 w-1.5 rounded-full bg-emerald-600 animate-pulse" />
+                    INTERACTIVE 3D KERNEL
                   </span>
-                ))}
+                  <span className="font-mono text-[10px] text-stone-500">MOVE CURSOR</span>
+                </div>
+
+                <Suspense
+                  fallback={
+                    <div className="w-full h-[290px] sm:h-[320px] flex items-center justify-center relative z-10">
+                      <KineticLogoCenterpiece size="md" accent="emerald" />
+                    </div>
+                  }
+                >
+                  <OmniCheck3DCore className="w-full h-[290px] sm:h-[320px] relative z-10" />
+                </Suspense>
+
+                <div className="relative z-10 pt-3 border-t border-[#E7E4DC] flex items-center justify-between text-xs">
+                  <span className="font-display font-bold text-[#141311]">Multi-Agent Provenance Core</span>
+                  <span className="font-mono text-[10px] font-bold text-amber-700">KLEENE {`{T, F, U}`}</span>
+                </div>
+              </div>
+
+              {/* Right: Sunlit Enterprise Visual Panorama + Live Proof Metrics */}
+              <div className="lg:col-span-7 space-y-6">
+                <div className="relative rounded-3xl overflow-hidden border border-[#E7E4DC] shadow-soft aspect-[16/9] group">
+                  <img
+                    src="/images/hero-enterprise.jpg"
+                    alt="Enterprise engineering, legal, and HR teams working in unison on OMNI-CHECK"
+                    loading="lazy"
+                    className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
+                  />
+                  <div className="absolute inset-0 bg-gradient-to-t from-[#141311]/80 via-[#141311]/15 to-transparent" />
+                  <div className="absolute bottom-5 inset-x-5 flex flex-wrap items-end justify-between gap-4">
+                    <div className="max-w-md">
+                      <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/95 font-mono text-[10px] font-bold uppercase tracking-wider text-emerald-800 mb-2">
+                        <Building2 className="h-3 w-3" /> BUILT FOR REGULATED ENTERPRISES
+                      </span>
+                      <h2 className="font-display font-extrabold text-2xl sm:text-3xl text-white leading-tight">
+                        One Unified Workspace for Legal, Security &amp; People Leaders.
+                      </h2>
+                    </div>
+                    <Link
+                      to="/platform"
+                      className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-white hover:bg-emerald-50 text-[#141311] font-semibold text-xs shadow-md transition-colors shrink-0"
+                    >
+                      <span>Explore Live OS</span>
+                      <ArrowRight className="h-3.5 w-3.5 text-emerald-700" />
+                    </Link>
+                  </div>
+                </div>
+
+                {/* Regulated Verticals Strip */}
+                <div className="flex flex-wrap items-center gap-2">
+                  {[
+                    'FinTech & Banking',
+                    'Enterprise Legal & GRC',
+                    'Healthcare & Pharma',
+                    'Global Tech Hiring',
+                    'GovTech & Defense',
+                  ].map((industry) => (
+                    <span
+                      key={industry}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#FAF9F6] border border-[#E7E4DC] text-xs font-semibold text-stone-700 hover:border-emerald-400 transition-colors"
+                    >
+                      <Building2 className="h-3.5 w-3.5 text-emerald-700" />
+                      <span>{industry}</span>
+                    </span>
+                  ))}
+                </div>
               </div>
             </div>
-          </div>
+          </RevealSection>
         </section>
 
         {/* ========================================================= */}
@@ -1232,219 +1110,7 @@ export default function MarketingLanding() {
               </p>
             </div>
 
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-              {/* Capability 1: Document Compliance + Light PROV-O Graph */}
-              <article className="card card-hover p-7 flex flex-col justify-between gap-6">
-                <div className="space-y-4">
-                  <div className="flex items-center justify-between">
-                    <span className="h-11 w-11 rounded-2xl bg-emerald-50 border border-emerald-200 flex items-center justify-center text-emerald-700">
-                      <ShieldCheck className="h-5 w-5" />
-                    </span>
-                    <span className="font-mono text-[11px] font-semibold text-emerald-800 px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200">
-                      MODULE 01 • COMPLIANCE
-                    </span>
-                  </div>
-                  <div>
-                    <h3 className="text-2xl font-bold font-display text-[#141311] mb-2">
-                      Deterministic Document Compliance Kernel
-                    </h3>
-                    <p className="text-sm text-stone-600 leading-relaxed">
-                      Translates natural-language policies into formal rules and proves compliance or violations with W3C PROV-O lineage graphs.
-                    </p>
-                  </div>
-
-                  {/* Pure Light Architectural Preview */}
-                  <div className="p-4 rounded-2xl bg-[#FAF9F6] border border-[#E7E4DC] space-y-3">
-                    <div className="flex items-center justify-between font-mono text-[10px] text-emerald-800 font-semibold">
-                      <span className="inline-flex items-center gap-1.5">
-                        <GitBranch className="h-3.5 w-3.5" /> W3C PROV-O GRAPH PREVIEW
-                      </span>
-                      <span className="text-amber-700">3-VALUED KLEENE</span>
-                    </div>
-                    <div className="grid grid-cols-3 gap-2 text-center font-mono text-[10px]">
-                      <div className="p-2.5 rounded-xl bg-white border border-[#E7E4DC] text-[#141311]">
-                        <div className="font-bold">DOC_DPA</div>
-                        <div className="text-[9px] text-stone-500 mt-0.5">Document</div>
-                      </div>
-                      <div className="p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-900">
-                        <div className="font-bold">RULE_402</div>
-                        <div className="text-[9px] text-amber-700 mt-0.5">Policy Node</div>
-                      </div>
-                      <div className="p-2.5 rounded-xl bg-emerald-50 border border-emerald-300 text-emerald-900">
-                        <div className="font-bold">TRUE</div>
-                        <div className="text-[9px] text-emerald-700 mt-0.5">0 Conflicts</div>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                <Link
-                  to="/compliance"
-                  className="inline-flex items-center gap-2 text-sm font-bold text-emerald-800 hover:text-[#141311] transition-colors"
-                >
-                  <span>Launch Compliance Kernel</span>
-                  <ArrowRight className="h-4 w-4" />
-                </Link>
-              </article>
-
-              {/* Capability 2: Live HR Interviews + Light Proctor HUD */}
-              <article className="card card-hover p-7 flex flex-col justify-between gap-6">
-                <div className="space-y-4">
-                  <div className="flex items-center justify-between">
-                    <span className="h-11 w-11 rounded-2xl bg-amber-50 border border-amber-200 flex items-center justify-center text-amber-700">
-                      <ScanEye className="h-5 w-5" />
-                    </span>
-                    <span className="font-mono text-[11px] font-semibold text-amber-800 px-3 py-1 rounded-full bg-amber-50 border border-amber-200">
-                      MODULE 02 • PROCTORING
-                    </span>
-                  </div>
-                  <div>
-                    <h3 className="text-2xl font-bold font-display text-[#141311] mb-2">
-                      Live AI Interviews &amp; Honeypot Surveillance
-                    </h3>
-                    <p className="text-sm text-stone-600 leading-relaxed">
-                      15-milestone structured voice/video interviews with browser proctoring telemetry, Milestone 7 Honeypot Traps, and 4-competency hiring dossiers.
-                    </p>
-                  </div>
-
-                  {/* Pure Light Proctor HUD Preview */}
-                  <div className="p-4 rounded-2xl bg-[#FAF9F6] border border-[#E7E4DC] space-y-3">
-                    <div className="flex items-center justify-between font-mono text-[10px]">
-                      <span className="text-emerald-800 font-semibold inline-flex items-center gap-1.5">
-                        <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                        PROCTOR: SECURE • 1 FACE
-                      </span>
-                      <span className="px-2 py-0.5 rounded bg-amber-100 text-amber-900 border border-amber-200 font-bold">
-                        HONEYPOT M7
-                      </span>
-                    </div>
-                    <div className="grid grid-cols-4 gap-2 font-mono text-[10px]">
-                      {[
-                        { k: 'COMM', v: '91' },
-                        { k: 'TECH', v: '94' },
-                        { k: 'SOLVE', v: '89' },
-                        { k: 'ETHICS', v: '98' },
-                      ].map((s) => (
-                        <div key={s.k} className="p-2 rounded-xl bg-white border border-[#E7E4DC] text-center">
-                          <div className="text-stone-400 text-[9px]">{s.k}</div>
-                          <div className="text-sm font-bold text-[#141311] mt-0.5">{s.v}</div>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                </div>
-
-                <Link
-                  to="/hr-suite"
-                  className="inline-flex items-center gap-2 text-sm font-bold text-amber-800 hover:text-[#141311] transition-colors"
-                >
-                  <span>Open HR Interview Suite</span>
-                  <ArrowRight className="h-4 w-4" />
-                </Link>
-              </article>
-
-              {/* Capability 3: Zero-Latency Adaptive Assessments */}
-              <article className="card card-hover p-7 flex flex-col justify-between gap-6">
-                <div className="space-y-4">
-                  <div className="flex items-center justify-between">
-                    <span className="h-11 w-11 rounded-2xl bg-[#F4F1EA] border border-[#E7E4DC] flex items-center justify-center text-[#141311]">
-                      <Zap className="h-5 w-5 text-emerald-700" />
-                    </span>
-                    <span className="font-mono text-[11px] font-semibold text-stone-800 px-3 py-1 rounded-full bg-[#F4F1EA] border border-[#E7E4DC]">
-                      MODULE 03 • 0.0s QUEUE
-                    </span>
-                  </div>
-                  <div>
-                    <h3 className="text-2xl font-bold font-display text-[#141311] mb-2">
-                      Zero-Latency Adaptive Assessments
-                    </h3>
-                    <p className="text-sm text-stone-600 leading-relaxed">
-                      Pre-warms resume-grounded questions and distinct-archetype coding MCQs into a dual-track readyQueue so every turn serves in 0ms.
-                    </p>
-                  </div>
-
-                  {/* Pure Light Queue Preview */}
-                  <div className="p-4 rounded-2xl bg-[#FAF9F6] border border-[#E7E4DC] space-y-2.5">
-                    <div className="flex items-center justify-between font-mono text-[10px] text-stone-600">
-                      <span className="font-bold text-[#141311]">READYQUEUE CACHE SLOTS</span>
-                      <span className="text-emerald-700 font-bold">0.0s SERVE</span>
-                    </div>
-                    <div className="grid grid-cols-4 gap-2 font-mono text-[10px]">
-                      {['T1-Q1', 'T2-Q1', 'MCQ-1', 'T1-FU'].map((slot, i) => (
-                        <div
-                          key={slot}
-                          className={`p-2 rounded-lg text-center font-bold border ${
-                            i === 3
-                              ? 'bg-[#141311] text-white border-[#141311]'
-                              : 'bg-white text-stone-800 border-[#E7E4DC]'
-                          }`}
-                        >
-                          {slot}
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                </div>
-
-                <Link
-                  to="/employee"
-                  className="inline-flex items-center gap-2 text-sm font-bold text-[#141311] hover:text-emerald-700 transition-colors"
-                >
-                  <span>Start Adaptive Assessment</span>
-                  <ArrowRight className="h-4 w-4" />
-                </Link>
-              </article>
-
-              {/* Capability 4: HR Strategy Console */}
-              <article className="card card-hover p-7 flex flex-col justify-between gap-6">
-                <div className="space-y-4">
-                  <div className="flex items-center justify-between">
-                    <span className="h-11 w-11 rounded-2xl bg-emerald-50 border border-emerald-200 flex items-center justify-center text-emerald-800">
-                      <Cpu className="h-5 w-5" />
-                    </span>
-                    <span className="font-mono text-[11px] font-semibold text-emerald-800 px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200">
-                      COMMAND CENTER • 4 MODES
-                    </span>
-                  </div>
-                  <div>
-                    <h3 className="text-2xl font-bold font-display text-[#141311] mb-2">
-                      Enterprise HR Console &amp; Analytics OS
-                    </h3>
-                    <p className="text-sm text-stone-600 leading-relaxed">
-                      Reconfigure global rubrics, topic dispersion sequences, Excel employee directories, and automated executive PDF scorecards in one click.
-                    </p>
-                  </div>
-
-                  {/* Pure Light 4-Mode Switcher Preview */}
-                  <div className="p-4 rounded-2xl bg-[#FAF9F6] border border-[#E7E4DC] space-y-2.5">
-                    <div className="flex items-center justify-between font-mono text-[10px] text-stone-600">
-                      <span className="font-bold text-[#141311]">GLOBAL MODE ORCHESTRATOR</span>
-                      <span className="text-emerald-700 font-bold uppercase">{serverStatus.activeMode}</span>
-                    </div>
-                    <div className="grid grid-cols-4 gap-2 text-center font-mono text-[10px]">
-                      {[
-                        { label: 'HIRING', tone: 'bg-emerald-50 text-emerald-800 border-emerald-200' },
-                        { label: 'APPRAISAL', tone: 'bg-teal-50 text-teal-800 border-teal-200' },
-                        { label: 'RETENTION', tone: 'bg-amber-50 text-amber-800 border-amber-200' },
-                        { label: 'IMPACT', tone: 'bg-rose-50 text-rose-800 border-rose-200' },
-                      ].map((m) => (
-                        <div key={m.label} className={`py-2 px-1 rounded-lg border font-bold ${m.tone}`}>
-                          {m.label}
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                </div>
-
-                <Link
-                  to="/hr"
-                  className="inline-flex items-center gap-2 text-sm font-bold text-emerald-800 hover:text-[#141311] transition-colors"
-                >
-                  <span>Open HR Command Console</span>
-                  <ArrowRight className="h-4 w-4" />
-                </Link>
-              </article>
-            </div>
+            <VisualModuleShowcase activeServerMode={serverStatus.activeMode} />
           </RevealSection>
         </section>
 
@@ -1505,23 +1171,37 @@ export default function MarketingLanding() {
                 })}
               </div>
 
-              {/* Right: Synced Interactive Light Execution Preview */}
+              {/* Right: Synced Interactive Light Execution Preview with Curated Stage Visual */}
               <div className="lg:col-span-7">
                 <AnimatedPanel
                   panelKey={currentRollout.step}
-                  className="rounded-3xl light-hero p-7 sm:p-9 border border-[#E7E4DC] shadow-soft relative overflow-hidden"
+                  className="rounded-3xl bg-white border border-[#E7E4DC] shadow-lift relative overflow-hidden"
                 >
-                  <div className="absolute inset-0 dot-grid-light opacity-45 pointer-events-none" />
-                  <div className="relative z-10 space-y-6">
-                    <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-[#E7E4DC]">
-                      <span className="px-3 py-1 rounded-full font-mono text-[11px] font-bold uppercase tracking-wider bg-emerald-50 text-emerald-800 border border-emerald-200">
+                  {/* Visual Photographic Header Banner for Each Rollout Step */}
+                  <div className="relative h-48 sm:h-56 w-full overflow-hidden border-b border-[#E7E4DC]">
+                    <img
+                      src={currentRollout.image}
+                      alt={currentRollout.imageAlt}
+                      loading="lazy"
+                      className="w-full h-full object-cover animate-kenBurns"
+                    />
+                    <div className="absolute inset-0 bg-gradient-to-t from-[#141311]/75 via-[#141311]/15 to-transparent" />
+                    <div className="absolute top-4 left-5 right-5 flex items-center justify-between gap-3">
+                      <span className="px-3 py-1 rounded-full font-mono text-[10px] font-bold uppercase tracking-wider bg-white/95 text-emerald-800 border border-emerald-200 shadow-sm">
                         {currentRollout.badge}
                       </span>
-                      <span className="font-mono text-xs text-amber-700 font-bold">
+                      <span className="px-3 py-1 rounded-full font-mono text-[10px] font-bold bg-[#141311]/90 text-amber-300 shadow-sm">
                         STAGE {currentRollout.step} / 03 • {currentRollout.duration}
                       </span>
                     </div>
+                    <div className="absolute bottom-4 left-5 right-5">
+                      <h3 className="font-display text-2xl sm:text-3xl font-bold text-white leading-tight">
+                        {currentRollout.visualTitle}
+                      </h3>
+                    </div>
+                  </div>
 
+                  <div className="p-6 sm:p-8 space-y-5 bg-[#FAF9F6]/60">
                     {/* Smooth Stage Progress Bar */}
                     <div className="w-full h-1.5 rounded-full bg-[#E7E4DC] overflow-hidden">
                       <div
@@ -1530,20 +1210,11 @@ export default function MarketingLanding() {
                       />
                     </div>
 
-                    <div>
-                      <h3 className="font-display text-2xl sm:text-3xl font-bold text-[#141311] mb-2">
-                        {currentRollout.visualTitle}
-                      </h3>
-                      <p className="text-sm text-stone-600 leading-relaxed">
-                        {currentRollout.subtitle}
-                      </p>
-                    </div>
-
-                    <div className="space-y-3">
+                    <div className="space-y-2.5">
                       {currentRollout.items.map((row) => (
                         <div
                           key={row.key}
-                          className="p-4 rounded-2xl bg-white border border-[#E7E4DC] shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-2"
+                          className="p-3.5 rounded-2xl bg-white border border-[#E7E4DC] shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-2"
                         >
                           <span className="font-mono text-[11px] font-bold uppercase tracking-wider text-stone-500">
                             {row.key}
@@ -1757,8 +1428,10 @@ export default function MarketingLanding() {
               {PRICING_TIERS.map((tier) => {
                 const usdPrice = annualBilling ? tier.annualUsd : tier.monthlyUsd;
                 return (
-                  <div
+                  <TiltSpotlightCard
                     key={tier.name}
+                    maxTilt={3}
+                    spotlightColor={tier.popular ? 'rgba(5, 150, 105, 0.14)' : 'rgba(217, 119, 6, 0.09)'}
                     className={`relative rounded-3xl p-7 sm:p-8 flex flex-col justify-between transition-all ${
                       tier.popular
                         ? 'bg-white border-2 border-emerald-600 shadow-lift'
@@ -1832,7 +1505,7 @@ export default function MarketingLanding() {
                         <ArrowUpRight className="h-4 w-4" />
                       </button>
                     )}
-                  </div>
+                  </TiltSpotlightCard>
                 );
               })}
             </div>
@@ -1845,21 +1518,32 @@ export default function MarketingLanding() {
         <section id="contact" className="py-24 px-4 sm:px-6 lg:px-8 bg-[#FAF9F6] border-t border-[#E7E4DC]">
           <RevealSection className="max-w-6xl mx-auto">
             <div className="card shadow-soft overflow-hidden">
-              <div className="grid grid-cols-1 lg:grid-cols-12">
-                <div className="lg:col-span-7 p-8 sm:p-10 space-y-6">
-                  <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-50 border border-amber-200 text-amber-800 eyebrow">
-                    <Award className="h-3.5 w-3.5" />
-                    <span>Founder &amp; Lead Architect</span>
-                  </div>
+              {/* Architectural Studio Banner */}
+              <div className="relative h-44 sm:h-52 w-full overflow-hidden border-b border-[#E7E4DC]">
+                <img
+                  src="/images/founder-studio.jpg"
+                  alt="Modern sunlit architectural engineering studio"
+                  loading="lazy"
+                  className="w-full h-full object-cover"
+                />
+                <div className="absolute inset-0 bg-gradient-to-r from-[#141311]/75 via-[#141311]/35 to-transparent" />
+                <div className="absolute inset-y-0 left-6 sm:left-10 flex flex-col justify-center">
+                  <span className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/95 text-amber-800 font-mono text-[10px] font-bold uppercase tracking-wider w-fit mb-2">
+                    <Award className="h-3.5 w-3.5" /> Founder &amp; Lead Architect
+                  </span>
+                  <h2 className="text-3xl sm:text-4xl font-extrabold font-display text-white tracking-tight">
+                    {FOUNDER_INFO.name}
+                  </h2>
+                  <p className="text-xs sm:text-sm font-medium text-emerald-200 mt-1">
+                    {FOUNDER_INFO.role}
+                  </p>
+                </div>
+              </div>
 
+              <div className="grid grid-cols-1 lg:grid-cols-12">
+                <div className="lg:col-span-7 p-8 sm:p-10 space-y-5">
                   <div>
-                    <h2 className="text-3xl sm:text-4xl font-extrabold font-display text-[#141311] tracking-tight">
-                      {FOUNDER_INFO.name}
-                    </h2>
-                    <p className="text-sm sm:text-base font-semibold text-emerald-800 mt-1">
-                      {FOUNDER_INFO.role}
-                    </p>
-                    <p className="text-xs sm:text-sm text-stone-500 mt-1">
+                    <p className="text-xs sm:text-sm font-semibold text-emerald-800">
                       {FOUNDER_INFO.institution} • {FOUNDER_INFO.location}
                     </p>
                   </div>

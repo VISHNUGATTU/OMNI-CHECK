@@ -6,7 +6,8 @@ import {
   OmniCheckLoader,
 } from '../components/brand/OmniCheckBrand';
 import OmniCheckVisualScenes from '../components/brand/OmniCheckVisualScenes';
-import { AnimatedPanel } from '../components/ui/MotionPrimitives';
+import KineticHeroCanvas from '../components/ui/KineticHeroCanvas';
+import { AnimatedPanel, TiltSpotlightCard } from '../components/ui/MotionPrimitives';
 import {
   ArrowRight,
   ArrowLeft,
@@ -31,6 +32,9 @@ const AUTH_ROLES = [
     visualTab: 'Unified OS',
     accent: 'emerald',
     targetRoute: '/platform',
+    image: '/images/hero-enterprise.jpg',
+    imageAlt: 'Enterprise teams collaborating across OMNI-CHECK HR and Compliance',
+    photoTag: 'UNIFIED ENTERPRISE WORKSPACE',
     title: 'One Control Kernel for Compliance & Talent.',
     highlights: [
       { label: 'Kleene Policy Audits', icon: ShieldCheck },
@@ -47,6 +51,9 @@ const AUTH_ROLES = [
     visualTab: 'Compliance Graph',
     accent: 'amber',
     targetRoute: '/compliance',
+    image: '/images/module-compliance.jpg',
+    imageAlt: 'Policy contract compliance review and deterministic rule audit',
+    photoTag: '3-VALUED KLEENE AUDIT LAB',
     title: 'Policies Compiled Into Provable Evidence Graphs.',
     highlights: [
       { label: '3-Valued Logic {T, F, U}', icon: ShieldCheck },
@@ -63,6 +70,9 @@ const AUTH_ROLES = [
     visualTab: 'Zero-Wait Talent',
     accent: 'forest',
     targetRoute: '/employee',
+    image: '/images/module-assessment.jpg',
+    imageAlt: 'Minimalist bright engineering desk running zero-wait coding assessments',
+    photoTag: '0.0s READYQUEUE CODING STUDIO',
     title: 'Resume-Grounded Assessments at Zero Latency.',
     highlights: [
       { label: '4 Questions Pre-Warmed', icon: Terminal },
@@ -139,7 +149,8 @@ export default function LoginPage() {
       {/* LEFT STAGE: INTERACTIVE VISUAL ARCHITECTURE SHOWCASE      */}
       {/* ========================================================= */}
       <section className="lg:col-span-7 xl:col-span-7 light-hero border-b lg:border-b-0 lg:border-r border-[#E7E4DC] relative overflow-hidden flex flex-col justify-between p-6 sm:p-8 lg:p-10 xl:p-12">
-        <div className="absolute inset-0 dot-grid-light opacity-50 pointer-events-none" />
+        <KineticHeroCanvas className="absolute inset-0 w-full h-full opacity-80" density={24} />
+        <div className="absolute inset-0 dot-grid-light opacity-40 pointer-events-none" />
         <div
           className="pointer-events-none absolute -top-24 -left-24 h-80 w-80 rounded-full blur-3xl animate-floatSlow"
           style={{
@@ -193,12 +204,50 @@ export default function LoginPage() {
             </span>
           </div>
 
-          {/* Elevated Architectural SVG Illustration Frame */}
-          <div className="rounded-3xl bg-white border border-[#E7E4DC] p-3 sm:p-4 shadow-lift">
-            <AnimatedPanel panelKey={activeRole.id}>
-              <OmniCheckVisualScenes scene={activeRole.id} />
-            </AnimatedPanel>
-          </div>
+          {/* Elevated 3D Tilt Visual Stage: Real Editorial Studio Photo + Live Animated Architecture */}
+          <TiltSpotlightCard
+            maxTilt={3}
+            className="rounded-3xl bg-white border border-[#E7E4DC] shadow-lift overflow-hidden"
+          >
+            {/* Photographic Editorial Preview Header */}
+            <div className="relative h-36 sm:h-40 w-full overflow-hidden border-b border-[#E7E4DC]">
+              {AUTH_ROLES.map((r, idx) => (
+                <img
+                  key={r.id}
+                  src={r.image}
+                  alt={r.imageAlt}
+                  className={`absolute inset-0 w-full h-full object-cover transition-all duration-700 ${
+                    idx === roleIdx ? 'opacity-100 scale-100 animate-kenBurns' : 'opacity-0 scale-105'
+                  }`}
+                />
+              ))}
+              <div className="absolute inset-0 bg-gradient-to-t from-[#141311]/70 via-[#141311]/15 to-transparent" />
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-x-0 h-10 animate-laserScan"
+                style={{
+                  background: 'linear-gradient(180deg, rgba(16,185,129,0) 0%, rgba(16,185,129,0.28) 100%)',
+                  borderBottom: '2px solid rgba(16,185,129,0.85)',
+                }}
+              />
+              <div className="absolute bottom-3 left-4 right-4 flex items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/95 backdrop-blur-md font-mono text-[9.5px] font-bold uppercase tracking-wider text-emerald-800 shadow-sm">
+                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-600 animate-pulse" />
+                  {activeRole.photoTag}
+                </span>
+                <span className="px-2.5 py-1 rounded-full bg-[#141311]/85 text-amber-300 font-mono text-[9.5px] font-bold">
+                  LIVE TELEMETRY
+                </span>
+              </div>
+            </div>
+
+            {/* Interactive Animated Vector Architecture Diagram */}
+            <div className="p-3 sm:p-4 bg-white">
+              <AnimatedPanel panelKey={activeRole.id}>
+                <OmniCheckVisualScenes scene={activeRole.id} />
+              </AnimatedPanel>
+            </div>
+          </TiltSpotlightCard>
 
           {/* Concise Visual Caption + 3 Crisp Feature Chips (No Wall of Text) */}
           <AnimatedPanel panelKey={`cap-${activeRole.id}`} className="space-y-3">
