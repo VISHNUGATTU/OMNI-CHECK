@@ -2,7 +2,7 @@
 title: OMNI-CHECK AI Engine
 emoji: 🛡️
 colorFrom: indigo
-colorTo: cyan
+colorTo: blue
 sdk: gradio
 sdk_version: "5.23.0"
 app_file: space_app.py
