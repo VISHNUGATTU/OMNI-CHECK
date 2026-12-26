@@ -16,6 +16,7 @@ import KineticHeroCanvas from '../components/ui/KineticHeroCanvas';
 import HeroVisualStage from '../components/ui/HeroVisualStage';
 import VisualModuleShowcase from '../components/ui/VisualModuleShowcase';
 import TelemetryVisualShowcase from '../components/ui/TelemetryVisualShowcase';
+import FounderContactHub from '../components/ui/FounderContactHub';
 import OmniCheckLiveCircuit from '../components/ui/OmniCheckLiveCircuit';
 import {
   ArrowRight,
@@ -32,13 +33,11 @@ import {
   Globe,
   Mail,
   Phone,
-  Award,
   MapPin,
   Radar,
   FileCheck2,
   KeyRound,
 } from 'lucide-react';
-import { FiGithub, FiLinkedin } from 'react-icons/fi';
 
 const OmniCheck3DCore = lazy(() => import('../components/ui/OmniCheck3DCore'));
 
@@ -55,7 +54,7 @@ const MARQUEE_ITEMS = [
   '0.0s CANDIDATE TURN LATENCY',
   'W3C PROV-O EVIDENCE GRAPHS',
   'MILESTONE 7 HONEYPOT ANTI-BLUFF',
-  'INDIAN PATENT APP. NO. 202641036876',
+  'INDIAN PATENT APP. NO. 202641016876',
   'IEEE IC4-2027 PUBLISHED ARCHITECTURE',
   'DUAL-TRACK READYQUEUE PRE-WARMING',
   '4 GLOBAL HR EVALUATION MODES',
@@ -149,10 +148,10 @@ const FOUNDER_INFO = {
   institution: 'B.Tech CSE (Data Science), VNR VJIET (9.33 CGPA)',
   location: 'Hyderabad, India • Available Worldwide',
   credentials: [
-    'Inventor — OMNI-CHECK (Indian Patent App. No. 202641036876)',
+    'Inventor — OMNI-CHECK (Indian Patent App. No. 202641016876, published 21 Jan 2027)',
     'Published IEEE Author — IC4-2027 (Paper ID 1131, IEEE Xplore & Scopus)',
-    'Oracle Cloud Infrastructure 2025 Certified Data Science Professional',
-    '5 Published Patents across Enterprise AI, Healthcare & Computer Vision',
+    'Oracle Cloud Infrastructure 2025 Certified Data Science Professional & NPTEL Safe AI',
+    '5 Published Indian Patents (OMNI-CHECK, BioSync AI, VisOra, DripSense, Culinary AI)',
   ],
 };
 
@@ -807,29 +806,28 @@ export default function MarketingLanding() {
         </section>
 
         {/* ========================================================= */}
-        {/* IMAGE-FIRST VISUAL TELEMETRY EXPLAINER (MINIMAL TEXT)     */}
+        {/* OPEN ALTERNATING VISUAL TELEMETRY STORYBOARD              */}
         {/* ========================================================= */}
         <section id="platform" className="py-24 px-4 sm:px-6 lg:px-8 bg-white border-t border-[#E7E4DC]">
-          <RevealSection className="max-w-6xl mx-auto">
-            <div className="max-w-2xl mx-auto text-center mb-10">
+          <div className="max-w-7xl mx-auto">
+            <RevealSection className="max-w-2xl mx-auto text-center mb-10">
               <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#FAF9F6] border border-[#E7E4DC] text-emerald-800 eyebrow mb-3 shadow-2xs">
                 <Activity className="h-3.5 w-3.5" />
                 <span>Visual OS Telemetry</span>
               </div>
               <h2 className="text-3xl sm:text-5xl font-extrabold font-display text-[#141311] tracking-tight mb-3">
-                See Every Signal in Action
+                How Every Signal Flows
               </h2>
               <p className="text-stone-600 text-sm sm:text-base">
-                Pick a workflow below to see how inputs become verified outputs.
+                Every workflow, visualized end-to-end—click any diagram to expand.
               </p>
-            </div>
+            </RevealSection>
 
             <TelemetryVisualShowcase
-              clock={clock}
               auditsCompleted={liveCounters.auditsCompleted}
               avgTurnLatencyMs={liveCounters.avgTurnLatencyMs}
             />
-          </RevealSection>
+          </div>
         </section>
 
         {/* ========================================================= */}
@@ -1256,125 +1254,9 @@ export default function MarketingLanding() {
         {/* CONTACT FOUNDER & ARCHITECT (VISHNU PHANI GATTU)          */}
         {/* ========================================================= */}
         <section id="contact" className="py-24 px-4 sm:px-6 lg:px-8 bg-[#FAF9F6] border-t border-[#E7E4DC]">
-          <RevealSection className="max-w-6xl mx-auto">
-            <div className="card shadow-soft overflow-hidden">
-              {/* Architectural Studio Banner */}
-              <div className="relative h-44 sm:h-52 w-full overflow-hidden border-b border-[#E7E4DC]">
-                <img
-                  src="/images/founder-studio.jpg"
-                  alt="Modern sunlit architectural engineering studio"
-                  loading="lazy"
-                  className="w-full h-full object-cover"
-                />
-                <div className="absolute inset-0 bg-gradient-to-r from-[#141311]/75 via-[#141311]/35 to-transparent" />
-                <div className="absolute inset-y-0 left-6 sm:left-10 flex flex-col justify-center">
-                  <span className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/95 text-amber-800 font-mono text-[10px] font-bold uppercase tracking-wider w-fit mb-2">
-                    <Award className="h-3.5 w-3.5" /> Founder &amp; Lead Architect
-                  </span>
-                  <h2 className="text-3xl sm:text-4xl font-extrabold font-display text-white tracking-tight">
-                    {FOUNDER_INFO.name}
-                  </h2>
-                  <p className="text-xs sm:text-sm font-medium text-emerald-200 mt-1">
-                    {FOUNDER_INFO.role}
-                  </p>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 lg:grid-cols-12">
-                <div className="lg:col-span-7 p-8 sm:p-10 space-y-5">
-                  <div>
-                    <p className="text-xs sm:text-sm font-semibold text-emerald-800">
-                      {FOUNDER_INFO.institution} • {FOUNDER_INFO.location}
-                    </p>
-                  </div>
-
-                  <p className="text-sm text-stone-600 leading-relaxed">
-                    Deploying OMNI-CHECK for enterprise compliance, HR evaluation, or research collaboration? Contact the architect directly—no sales gatekeepers.
-                  </p>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
-                    {FOUNDER_INFO.credentials.map((cred) => (
-                      <div
-                        key={cred}
-                        className="p-3 rounded-xl bg-[#FAF9F6] border border-[#E7E4DC] flex items-start gap-2.5 text-xs text-stone-700 font-medium"
-                      >
-                        <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0 mt-0.5" />
-                        <span>{cred}</span>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-
-                <div className="lg:col-span-5 bg-[#F4F1EA] border-t lg:border-t-0 lg:border-l border-[#E7E4DC] p-8 sm:p-10 flex flex-col justify-between gap-5">
-                  <div className="space-y-3.5">
-                    <h3 className="eyebrow text-stone-500">Direct Channels</h3>
-
-                    <a
-                      href={`mailto:${FOUNDER_INFO.email}?subject=OMNI-CHECK%20Enterprise%20Inquiry`}
-                      className="group flex items-center gap-3.5 p-4 rounded-2xl bg-white border border-[#E7E4DC] hover:border-emerald-300 hover:shadow-card transition-all"
-                    >
-                      <span className="h-10 w-10 rounded-xl bg-emerald-50 border border-emerald-100 text-emerald-700 flex items-center justify-center shrink-0">
-                        <Mail className="h-5 w-5" />
-                      </span>
-                      <div className="min-w-0 flex-1">
-                        <div className="font-mono text-[10px] uppercase text-stone-500">Email</div>
-                        <div className="text-sm font-bold text-[#141311] truncate group-hover:text-emerald-800">
-                          {FOUNDER_INFO.email}
-                        </div>
-                      </div>
-                      <ArrowUpRight className="h-4 w-4 text-stone-400 group-hover:text-emerald-700" />
-                    </a>
-
-                    <a
-                      href={`tel:${FOUNDER_INFO.phoneHref}`}
-                      className="group flex items-center gap-3.5 p-4 rounded-2xl bg-white border border-[#E7E4DC] hover:border-amber-300 hover:shadow-card transition-all"
-                    >
-                      <span className="h-10 w-10 rounded-xl bg-amber-50 border border-amber-100 text-amber-700 flex items-center justify-center shrink-0">
-                        <Phone className="h-5 w-5" />
-                      </span>
-                      <div className="min-w-0 flex-1">
-                        <div className="font-mono text-[10px] uppercase text-stone-500">Phone / WhatsApp</div>
-                        <div className="text-sm font-bold text-[#141311] group-hover:text-amber-800">
-                          {FOUNDER_INFO.phoneDisplay}
-                        </div>
-                      </div>
-                      <ArrowUpRight className="h-4 w-4 text-stone-400 group-hover:text-amber-700" />
-                    </a>
-
-                    <div className="grid grid-cols-2 gap-3 pt-1">
-                      <a
-                        href={FOUNDER_INFO.linkedinUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="flex items-center justify-center gap-2 py-3 px-4 rounded-xl bg-white border border-[#E7E4DC] hover:border-emerald-300 text-xs font-bold text-stone-800 hover:text-emerald-800 transition-all shadow-2xs"
-                      >
-                        <FiLinkedin className="h-4 w-4 text-emerald-700" />
-                        <span>LinkedIn</span>
-                      </a>
-                      <a
-                        href={FOUNDER_INFO.githubUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="flex items-center justify-center gap-2 py-3 px-4 rounded-xl bg-white border border-[#E7E4DC] hover:border-stone-400 text-xs font-bold text-stone-800 hover:text-[#141311] transition-all shadow-2xs"
-                      >
-                        <FiGithub className="h-4 w-4 text-[#141311]" />
-                        <span>GitHub</span>
-                      </a>
-                    </div>
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={openDemoModal}
-                    className="btn-primary btn-primary-shimmer w-full py-3.5"
-                  >
-                    <span>Schedule Walkthrough with Vishnu</span>
-                    <ArrowRight className="h-4 w-4" />
-                  </button>
-                </div>
-              </div>
-            </div>
-          </RevealSection>
+          <div className="max-w-7xl mx-auto">
+            <FounderContactHub founder={FOUNDER_INFO} onOpenDemo={openDemoModal} />
+          </div>
         </section>
 
         {/* ========================================================= */}
