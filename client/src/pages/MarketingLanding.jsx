@@ -15,6 +15,7 @@ import {
 import KineticHeroCanvas from '../components/ui/KineticHeroCanvas';
 import HeroVisualStage from '../components/ui/HeroVisualStage';
 import VisualModuleShowcase from '../components/ui/VisualModuleShowcase';
+import TelemetryVisualShowcase from '../components/ui/TelemetryVisualShowcase';
 import OmniCheckLiveCircuit from '../components/ui/OmniCheckLiveCircuit';
 import {
   ArrowRight,
@@ -23,16 +24,10 @@ import {
   CheckCircle2,
   Layers,
   Activity,
-  FileSearch,
-  Video,
-  Terminal,
   Building2,
   Menu,
   X,
   ChevronDown,
-  Play,
-  Pause,
-  Radio,
   Calculator,
   Globe,
   Mail,
@@ -40,7 +35,6 @@ import {
   Award,
   MapPin,
   Radar,
-  SlidersHorizontal,
   FileCheck2,
   KeyRound,
 } from 'lucide-react';
@@ -168,107 +162,6 @@ const HERO_ROTATING_PHRASES = [
   'Verified Talent.',
   '0.0s Latency.',
 ];
-
-const SCENARIO_TABS = [
-  {
-    id: 'compliance',
-    label: 'Regulatory Audit',
-    badge: '3-Valued Kleene Logic',
-    icon: FileSearch,
-    accentPill: 'bg-emerald-50 text-emerald-800 border-emerald-200',
-    title: 'Deterministic Policy & Regulatory Auditing',
-    summary:
-      'Compiles natural-language policies into formal structured rules r = (t, e, c, τ, q, x, a, γ, s) and evaluates multi-document claims with W3C PROV-O evidence graphs—eliminating LLM hallucinations.',
-    metrics: [
-      { label: 'Verdict Determinism', value: '100%', tone: 'text-emerald-700' },
-      { label: 'Contradictions Caught', value: '14 / 14', tone: 'text-amber-700' },
-      { label: 'Provenance Standard', value: 'W3C PROV-O', tone: 'text-[#141311]' },
-    ],
-    route: '/compliance',
-    cta: 'Open Compliance Kernel',
-  },
-  {
-    id: 'interviews',
-    label: 'Proctored Interview',
-    badge: '15 Milestones • Honeypot',
-    icon: Video,
-    accentPill: 'bg-amber-50 text-amber-800 border-amber-200',
-    title: 'Proctored Live Interviews & Honeypot Verification',
-    summary:
-      'Conducts structured voice/video interviews in the browser with real-time proctoring telemetry, Milestone 7 Honeypot Traps to detect fabricated bluffs, and 4-axis executive scorecards.',
-    metrics: [
-      { label: 'Integrity Telemetry', value: 'Live CV', tone: 'text-amber-700' },
-      { label: 'Honeypot Trap', value: 'Active', tone: 'text-emerald-700' },
-      { label: 'Competency Rubric', value: '4-Axis', tone: 'text-[#141311]' },
-    ],
-    route: '/hr-suite',
-    cta: 'Open HR Interview Suite',
-  },
-  {
-    id: 'adaptive',
-    label: 'Zero-Latency Test',
-    badge: '0.0s Turn Latency',
-    icon: Terminal,
-    accentPill: 'bg-stone-100 text-stone-800 border-stone-300',
-    title: 'Zero-Latency Adaptive Talent Assessments',
-    summary:
-      'Pre-warms resume-grounded opening topics and distinct-archetype coding MCQs into a dual-track readyQueue so candidates never stare at a spinner across 8 conversational turns.',
-    metrics: [
-      { label: 'Turn Wait Time', value: '0.0s', tone: 'text-emerald-700' },
-      { label: 'Context Bleed', value: '0%', tone: 'text-amber-700' },
-      { label: 'HR Modes', value: '4 Modes', tone: 'text-[#141311]' },
-    ],
-    route: '/employee',
-    cta: 'Launch Adaptive Test',
-  },
-  {
-    id: 'hr',
-    label: 'HR Strategy OS',
-    badge: '4 Strategic Modes',
-    icon: SlidersHorizontal,
-    accentPill: 'bg-emerald-50 text-emerald-900 border-emerald-200',
-    title: 'Enterprise HR Command & Analytics Console',
-    summary:
-      'Switch platform-wide evaluation modes in one click—Hiring, Work Skills Appraisal, Retention Risk, or Workforce Restructuring—with Excel roster ingestion and PDF scorecards.',
-    metrics: [
-      { label: 'Global Mode Sync', value: 'Real-Time', tone: 'text-emerald-700' },
-      { label: 'Roster Import', value: 'XLSX / CSV', tone: 'text-amber-700' },
-      { label: 'Scorecards', value: 'Auto PDF', tone: 'text-[#141311]' },
-    ],
-    route: '/hr',
-    cta: 'Open HR Console',
-  },
-];
-
-const LIVE_EVENT_TEMPLATES = {
-  compliance: [
-    { tag: 'RULE', badge: 'bg-emerald-100 text-emerald-900', text: 'Compiled GDPR.Art17 retention rule (<= 90d, AES-256 required)' },
-    { tag: 'PROV-O', badge: 'bg-stone-200 text-stone-900', text: 'Linked 6 evidence spans across Vendor_DPA.pdf & SOC2_Report.pdf' },
-    { tag: 'KLEENE', badge: 'bg-emerald-100 text-emerald-900', text: 'Verdict: TRUE (deterministic, 0 unresolved policy contradictions)' },
-    { tag: 'AUDIT', badge: 'bg-amber-100 text-amber-900', text: 'Flagged INDETERMINATE clause in Annex B — missing sub-processor list' },
-    { tag: 'GRAPH', badge: 'bg-stone-200 text-stone-900', text: 'Exported immutable W3C PROV-O compliance bundle #AUD-9042' },
-  ],
-  interviews: [
-    { tag: 'PROCTOR', badge: 'bg-emerald-100 text-emerald-900', text: 'Live WebSocket stream active • Gaze & window focus nominal (99.4%)' },
-    { tag: 'HONEYPOT', badge: 'bg-amber-100 text-amber-900', text: 'Milestone 7 Honeypot probe injected — evaluating technical honesty' },
-    { tag: 'VERIFIED', badge: 'bg-emerald-100 text-emerald-900', text: 'Candidate acknowledged synthetic protocol cleanly • Integrity gained' },
-    { tag: 'RUBRIC', badge: 'bg-stone-200 text-stone-900', text: '4-axis competency rubric updated: Architecture 92, Debugging 89' },
-    { tag: 'REPORT', badge: 'bg-emerald-100 text-emerald-900', text: 'Executive Hire Scorecard generated & synced to HR Suite' },
-  ],
-  adaptive: [
-    { tag: 'PREWARM', badge: 'bg-amber-100 text-amber-900', text: 'Resume PDF parsed • 2 opening topics & 2 coding MCQs pre-cached' },
-    { tag: 'QUEUE', badge: 'bg-emerald-100 text-emerald-900', text: 'readyQueue.pop() served Turn 4 in 0ms (background follow-up running)' },
-    { tag: 'ISOLATE', badge: 'bg-stone-200 text-stone-900', text: 'Per-topic thread isolated — 0% cross-topic context contamination' },
-    { tag: 'MCQ', badge: 'bg-amber-100 text-amber-900', text: 'Distinct-archetype Async/Event-Loop coding snippet verified' },
-    { tag: 'CALIBRATE', badge: 'bg-emerald-100 text-emerald-900', text: 'Self-rating vs. live code evidence matrix exported to HR Console' },
-  ],
-  hr: [
-    { tag: 'MODE', badge: 'bg-emerald-100 text-emerald-900', text: 'Global assessment mode synchronized across all active portals' },
-    { tag: 'ROSTER', badge: 'bg-amber-100 text-amber-900', text: 'Bulk Excel roster imported • 48 employee profiles indexed cleanly' },
-    { tag: 'FLOW', badge: 'bg-stone-200 text-stone-900', text: 'Topic dispersion sequence optimized for lookahead buffer' },
-    { tag: 'PDF', badge: 'bg-emerald-100 text-emerald-900', text: 'Executive PDF Scorecard archived & linked in Talent Directory' },
-  ],
-};
 
 const ROLLOUT_STEPS = [
   {
@@ -403,7 +296,6 @@ function formatTime(date) {
 
 export default function MarketingLanding() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [activeScenario, setActiveScenario] = useState('compliance');
   const [activeRollout, setActiveRollout] = useState(0);
   const [annualBilling, setAnnualBilling] = useState(true);
   const [scrolled, setScrolled] = useState(false);
@@ -413,7 +305,6 @@ export default function MarketingLanding() {
   const [geoInfo, setGeoInfo] = useState({ country: 'Global', source: 'detecting' });
 
   // Real-Time Live Telemetry State
-  const [streamPaused, setStreamPaused] = useState(false);
   const [clock, setClock] = useState(() => formatTime(new Date()));
   const [serverStatus, setServerStatus] = useState({
     online: false,
@@ -425,7 +316,6 @@ export default function MarketingLanding() {
     interviewsVerified: 6394,
     avgTurnLatencyMs: 12,
   });
-  const [eventOffset, setEventOffset] = useState(0);
 
   // Interactive ROI Calculator
   const [monthlyCandidates, setMonthlyCandidates] = useState(120);
@@ -542,9 +432,7 @@ export default function MarketingLanding() {
   }, []);
 
   useEffect(() => {
-    if (streamPaused) return undefined;
     const ticker = setInterval(() => {
-      setEventOffset((prev) => prev + 1);
       setLiveCounters((prev) => ({
         auditsCompleted: prev.auditsCompleted + Math.floor(Math.random() * 3) + 1,
         interviewsVerified: prev.interviewsVerified + (Math.random() > 0.55 ? 1 : 0),
@@ -552,7 +440,7 @@ export default function MarketingLanding() {
       }));
     }, 2800);
     return () => clearInterval(ticker);
-  }, [streamPaused]);
+  }, []);
 
   const handleManualCurrencyChange = (newCode) => {
     setCurrency(newCode);
@@ -571,12 +459,6 @@ export default function MarketingLanding() {
     if (dialog && dialog.open) dialog.close();
   };
 
-  const currentScenario = SCENARIO_TABS.find((t) => t.id === activeScenario) || SCENARIO_TABS[0];
-  const scenarioEvents = LIVE_EVENT_TEMPLATES[activeScenario] || LIVE_EVENT_TEMPLATES.compliance;
-  const visibleEvents = [0, 1, 2].map((idx) => ({
-    ...scenarioEvents[(eventOffset + idx) % scenarioEvents.length],
-    seq: eventOffset + idx + 1,
-  }));
   const currentRollout = ROLLOUT_STEPS[activeRollout] || ROLLOUT_STEPS[0];
 
   const hoursSavedPerMonth = Math.round(monthlyCandidates * 2.4 + monthlyAudits * 1.15);
@@ -925,170 +807,28 @@ export default function MarketingLanding() {
         </section>
 
         {/* ========================================================= */}
-        {/* INTERACTIVE MULTI-SCENARIO TELEMETRY CONSOLE              */}
+        {/* IMAGE-FIRST VISUAL TELEMETRY EXPLAINER (MINIMAL TEXT)     */}
         {/* ========================================================= */}
         <section id="platform" className="py-24 px-4 sm:px-6 lg:px-8 bg-white border-t border-[#E7E4DC]">
-          <RevealSection className="max-w-7xl mx-auto">
-            <div className="max-w-3xl mx-auto text-center mb-12">
+          <RevealSection className="max-w-6xl mx-auto">
+            <div className="max-w-2xl mx-auto text-center mb-10">
               <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#FAF9F6] border border-[#E7E4DC] text-emerald-800 eyebrow mb-3 shadow-2xs">
                 <Activity className="h-3.5 w-3.5" />
-                <span>Interactive Multi-Scenario Console</span>
+                <span>Visual OS Telemetry</span>
               </div>
-              <h2 className="text-3xl sm:text-5xl font-extrabold font-display text-[#141311] tracking-tight mb-4">
-                Live Operating System Telemetry
+              <h2 className="text-3xl sm:text-5xl font-extrabold font-display text-[#141311] tracking-tight mb-3">
+                See Every Signal in Action
               </h2>
-              <p className="text-stone-600 text-base leading-relaxed">
-                Switch between all four OMNI-CHECK enterprise modules to inspect live kernel traces, deterministic verdicts, and performance metrics in real time.
+              <p className="text-stone-600 text-sm sm:text-base">
+                Pick a workflow below to see how inputs become verified outputs.
               </p>
             </div>
 
-            <div className="card overflow-hidden shadow-soft">
-              {/* Top Console Chrome + Scenario Tabs */}
-              <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 px-5 py-4 border-b border-[#E7E4DC] bg-[#FAF9F6]">
-                <div className="flex items-center gap-2.5">
-                  <span className="h-2.5 w-2.5 rounded-full bg-rose-400" />
-                  <span className="h-2.5 w-2.5 rounded-full bg-amber-400" />
-                  <span className="h-2.5 w-2.5 rounded-full bg-emerald-500" />
-                  <span className="ml-2 font-mono text-xs text-stone-500 hidden sm:inline">
-                    os.omnicheck.ai/kernel-stream
-                  </span>
-                </div>
-
-                <div className="flex flex-wrap items-center gap-1.5" role="tablist" aria-label="Module Scenarios">
-                  {SCENARIO_TABS.map((tab) => {
-                    const Icon = tab.icon;
-                    const active = tab.id === activeScenario;
-                    return (
-                      <button
-                        key={tab.id}
-                        type="button"
-                        role="tab"
-                        aria-selected={active}
-                        onClick={() => setActiveScenario(tab.id)}
-                        className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
-                          active
-                            ? 'bg-[#141311] text-white shadow-xs'
-                            : 'text-stone-600 hover:text-[#141311] hover:bg-[#EFECE4]'
-                        }`}
-                      >
-                        <Icon className="h-3.5 w-3.5" />
-                        <span>{tab.label}</span>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {/* Animated Scenario Body */}
-              <AnimatedPanel
-                panelKey={currentScenario.id}
-                className="p-6 sm:p-8 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center"
-              >
-                <div className="lg:col-span-6 space-y-5">
-                  <div
-                    className={`inline-flex items-center gap-2 px-3 py-1 rounded-full font-mono text-xs font-semibold border ${currentScenario.accentPill}`}
-                  >
-                    <Radio className="h-3.5 w-3.5 animate-pulse" />
-                    <span>{currentScenario.badge}</span>
-                  </div>
-
-                  <div>
-                    <h3 className="text-2xl sm:text-3xl font-bold font-display text-[#141311] mb-2.5">
-                      {currentScenario.title}
-                    </h3>
-                    <p className="text-sm text-stone-600 leading-relaxed">
-                      {currentScenario.summary}
-                    </p>
-                  </div>
-
-                  <div className="grid grid-cols-3 gap-3">
-                    {currentScenario.metrics.map((m) => (
-                      <div
-                        key={m.label}
-                        className="p-3.5 rounded-xl bg-[#FAF9F6] border border-[#E7E4DC]"
-                      >
-                        <div className="font-mono text-[10px] uppercase tracking-wider text-stone-500">
-                          {m.label}
-                        </div>
-                        <div className={`font-display text-base sm:text-lg font-extrabold mt-1 ${m.tone}`}>
-                          {m.value}
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-
-                  <div className="flex flex-wrap items-center gap-3 pt-1">
-                    <Link to={currentScenario.route} className="btn-primary text-xs px-5 py-2.5">
-                      <span>{currentScenario.cta}</span>
-                      <ArrowRight className="h-3.5 w-3.5" />
-                    </Link>
-                    <Link to="/analytics" className="btn-secondary text-xs px-4 py-2.5">
-                      <span>View Live Analytics</span>
-                      <ArrowUpRight className="h-3.5 w-3.5" />
-                    </Link>
-                  </div>
-                </div>
-
-                {/* Streaming Event Feed */}
-                <div className="lg:col-span-6 rounded-2xl bg-[#FAF9F6] border border-[#E7E4DC] p-5 space-y-3.5">
-                  <div className="flex items-center justify-between pb-3 border-b border-[#E7E4DC]">
-                    <div className="flex items-center gap-2 font-mono text-xs font-semibold text-stone-700">
-                      <Activity className="h-4 w-4 text-emerald-600" />
-                      <span>REAL-TIME KERNEL STREAM</span>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full font-mono text-[10px] font-bold bg-emerald-100 text-emerald-800">
-                        <span
-                          className={`h-1.5 w-1.5 rounded-full bg-emerald-600 ${
-                            streamPaused ? '' : 'animate-pulse'
-                          }`}
-                        />
-                        {streamPaused ? 'PAUSED' : 'LIVE'}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => setStreamPaused((p) => !p)}
-                        className="p-1.5 rounded-lg bg-white border border-[#E7E4DC] text-stone-600 hover:text-[#141311] transition-colors"
-                        aria-label={streamPaused ? 'Resume live stream' : 'Pause live stream'}
-                      >
-                        {streamPaused ? <Play className="h-3.5 w-3.5" /> : <Pause className="h-3.5 w-3.5" />}
-                      </button>
-                    </div>
-                  </div>
-
-                  <div className="space-y-2.5">
-                    {visibleEvents.map((ev) => (
-                      <div
-                        key={`${activeScenario}-${ev.seq}`}
-                        className="p-3.5 rounded-xl bg-white border border-[#E7E4DC] shadow-2xs flex items-start gap-3 animate-fadeIn"
-                      >
-                        <span
-                          className={`px-2 py-0.5 rounded-md font-mono text-[10px] font-bold shrink-0 mt-0.5 ${ev.badge}`}
-                        >
-                          {ev.tag}
-                        </span>
-                        <p className="text-xs font-medium text-stone-800 leading-relaxed flex-1 min-w-0">
-                          {ev.text}
-                        </p>
-                        <span className="font-mono text-[10px] text-stone-400 shrink-0">{clock}</span>
-                      </div>
-                    ))}
-                  </div>
-
-                  <div className="pt-1 flex items-center justify-between font-mono text-[11px] text-stone-500">
-                    <span>
-                      Verified Audits:{' '}
-                      <strong className="text-[#141311]">
-                        {liveCounters.auditsCompleted.toLocaleString()}
-                      </strong>
-                    </span>
-                    <span className="text-emerald-700 font-semibold">
-                      UI Wait: 0.0ms ({liveCounters.avgTurnLatencyMs}ms API)
-                    </span>
-                  </div>
-                </div>
-              </AnimatedPanel>
-            </div>
+            <TelemetryVisualShowcase
+              clock={clock}
+              auditsCompleted={liveCounters.auditsCompleted}
+              avgTurnLatencyMs={liveCounters.avgTurnLatencyMs}
+            />
           </RevealSection>
         </section>
 
