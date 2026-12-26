@@ -177,10 +177,10 @@ export default function OmniCheck3DCore({ className = 'w-full h-[320px]' }) {
     window.addEventListener('resize', onResize, { passive: true });
 
     let rafId = null;
-    const clock = new THREE.Clock();
+    const startTime = performance.now();
 
     const animate = () => {
-      const t = clock.getElapsedTime();
+      const t = (performance.now() - startTime) * 0.001;
 
       if (!reducedMotion) {
         root.position.y = Math.sin(t * 1.4) * 0.12;

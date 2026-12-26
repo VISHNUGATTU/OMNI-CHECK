@@ -1,11 +1,20 @@
 import axios from 'axios';
 
+const PRODUCTION_API_ORIGIN = 'https://omnicheck-server.vercel.app';
 const rawEnvUrl = (import.meta.env.VITE_API_URL || '').trim().replace(/\/+$/, '');
+const isRetiredRenderUrl = /^https?:\/\/omnicheck-server\.onrender\.com(?:\/api)?$/i.test(rawEnvUrl);
+const isProductionHost =
+  typeof window !== 'undefined' &&
+  !/^(localhost|127\.0\.0\.1)$/i.test(window.location.hostname);
 
 // Normalize so VITE_API_URL works whether passed as "https://api.example.com" or "https://api.example.com/api"
-export const API_ORIGIN = rawEnvUrl
-  ? rawEnvUrl.replace(/\/api$/i, '')
-  : 'http://localhost:5000';
+// Automatically falls back to the live Vercel backend if a retired Render URL or missing prod env is detected
+export const API_ORIGIN =
+  rawEnvUrl && !isRetiredRenderUrl
+    ? rawEnvUrl.replace(/\/api$/i, '')
+    : isProductionHost
+    ? PRODUCTION_API_ORIGIN
+    : 'http://localhost:5000';
 
 export const API_BASE_URL = `${API_ORIGIN}/api`;
 
