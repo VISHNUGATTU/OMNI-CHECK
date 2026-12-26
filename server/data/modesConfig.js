@@ -1,8 +1,8 @@
-// Unified Assessment Modes Configuration & Topic Dispersion Engine for NEX AI
-const path = require('path');
+// Unified Assessment Modes Configuration & Topic Dispersion Engine for OMNI-CHECK
 const fs = require('fs');
+const { resolveDataFile } = require('../utils/runtimePaths');
 
-const SETTINGS_FILE = path.join(__dirname, 'app_settings.json');
+const SETTINGS_FILE = resolveDataFile('app_settings.json');
 
 // Comprehensive Pool of Evaluation Topics for HR Customization
 const ALL_TOPIC_DEFINITIONS = [
@@ -395,7 +395,7 @@ const MODES = {
       'Hiring Recommendation'
     ],
     themeColor: '#059669', // Emerald
-    headerTitle: 'NEX AI — CANDIDATE HIRING EVALUATION REPORT',
+    headerTitle: 'OMNI-CHECK — CANDIDATE HIRING EVALUATION REPORT',
     headerSubtitle: 'Confidential Pre-Employment Competency & Technical Assessment'
   },
   assessment: {
@@ -415,7 +415,7 @@ const MODES = {
       'Upskilling Roadmap'
     ],
     themeColor: '#2563eb', // Royal Blue
-    headerTitle: 'NEX AI — EMPLOYEE WORK SKILLS & PERFORMANCE REPORT',
+    headerTitle: 'OMNI-CHECK — EMPLOYEE WORK SKILLS & PERFORMANCE REPORT',
     headerSubtitle: 'Confidential Internal Competency & Execution Appraisal'
   },
   retention: {
@@ -435,7 +435,7 @@ const MODES = {
       'Workload Burnout Index'
     ],
     themeColor: '#7c3aed', // Violet
-    headerTitle: 'NEX AI — TALENT RETENTION & ATTRITION REPORT',
+    headerTitle: 'OMNI-CHECK — TALENT RETENTION & ATTRITION REPORT',
     headerSubtitle: 'Confidential HR Competency, Risk & Engagement Assessment'
   },
   layoff: {
@@ -455,7 +455,7 @@ const MODES = {
       'Retention Priority Guidance'
     ],
     themeColor: '#dc2626', // Crimson / Slate
-    headerTitle: 'NEX AI — WORKFORCE RESTRUCTURING & IMPACT EVALUATION REPORT',
+    headerTitle: 'OMNI-CHECK — WORKFORCE RESTRUCTURING & IMPACT EVALUATION REPORT',
     headerSubtitle: 'Confidential Workforce Alignment & Business Impact Review'
   }
 };

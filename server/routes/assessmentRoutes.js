@@ -11,6 +11,7 @@ const { extractTextFromPDF } = require('../utils/pdfParser');
 const { getSkillsForRole, ALL_ROLES } = require('../data/rolesData');
 const { MODES, DEFAULT_MODE, getModeConfig, ALL_TOPIC_DEFINITIONS, getModeTopicsConfig, saveModeTopicsConfig, resetModeTopicsConfig } = require('../data/modesConfig');
 const { generateAssessmentPDF, formatReportFilename, getReportsList, REPORTS_DIR } = require('../utils/reportGenerator');
+const { resolveDataFile } = require('../utils/runtimePaths');
 const {
   buildCodingMcqPrompt,
   getFallbackCodingMcq,
@@ -28,9 +29,9 @@ const GEMINI_MODEL_PREFERENCES = [
   'gemini-3.6-flash'
 ];
 
-// Persistent App Settings (Active Mode)
-const SETTINGS_FILE = path.join(__dirname, '..', 'data', 'app_settings.json');
-const MODES_MAP_FILE = path.join(__dirname, '..', 'data', 'assessment_modes.json');
+// Persistent App Settings (Active Mode) — serverless-safe writable path on Vercel
+const SETTINGS_FILE = resolveDataFile('app_settings.json');
+const MODES_MAP_FILE = resolveDataFile('assessment_modes.json');
 
 function getActiveMode() {
   try {
@@ -49,7 +50,15 @@ function getActiveMode() {
 function setActiveMode(modeKey) {
   const safeMode = MODES[modeKey] ? modeKey : DEFAULT_MODE;
   try {
-    fs.writeFileSync(SETTINGS_FILE, JSON.stringify({ activeMode: safeMode, updatedAt: new Date().toISOString() }, null, 2), 'utf8');
+    let existing = {};
+    if (fs.existsSync(SETTINGS_FILE)) {
+      existing = JSON.parse(fs.readFileSync(SETTINGS_FILE, 'utf8'));
+    }
+    fs.writeFileSync(
+      SETTINGS_FILE,
+      JSON.stringify({ ...existing, activeMode: safeMode, updatedAt: new Date().toISOString() }, null, 2),
+      'utf8'
+    );
   } catch (err) {
     console.warn('Error saving app_settings.json:', err.message);
   }
@@ -2641,6 +2650,10 @@ router.get('/reports/:filename', (req, res) => {
     const filePath = path.join(REPORTS_DIR, safeFilename);
 
     if (!fs.existsSync(filePath)) {
+      const matched = getReportsList().find((r) => r.filename === safeFilename && r.cloudinaryUrl);
+      if (matched?.cloudinaryUrl) {
+        return res.redirect(matched.cloudinaryUrl);
+      }
       return res.status(404).json({ error: 'Report PDF not found.' });
     }
 

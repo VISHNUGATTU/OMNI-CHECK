@@ -12,15 +12,16 @@ const evidenceGraph = require('../services/evidenceGraph');
 const vectorService = require('../services/vectorService');
 const queueService = require('../services/queueService');
 const aiEngineClient = require('../services/aiEngineClient');
+const { UPLOADS_DIR, IS_SERVERLESS, ensureDir } = require('../utils/runtimePaths');
 
-// Multer storage for uploaded compliance documents
-const uploadDir = path.join(__dirname, '..', 'uploads');
-if (!fs.existsSync(uploadDir)) {
-  fs.mkdirSync(uploadDir, { recursive: true });
-}
+// Multer storage for uploaded compliance documents (/tmp/omnicheck/uploads on Vercel, server/uploads locally)
+ensureDir(UPLOADS_DIR);
 
 const storage = multer.diskStorage({
-  destination: (req, file, cb) => cb(null, uploadDir),
+  destination: (req, file, cb) => {
+    ensureDir(UPLOADS_DIR);
+    cb(null, UPLOADS_DIR);
+  },
   filename: (req, file, cb) => {
     const uniqueSuffix = Date.now() + '-' + Math.round(Math.random() * 1E9);
     cb(null, uniqueSuffix + '-' + file.originalname.replace(/[^a-zA-Z0-9.-]/g, '_'));
@@ -175,6 +176,19 @@ router.post('/investigate', upload.fields([
     });
 
     queueService.completeJob(job.id, investigationRecord);
+
+    // Keep /tmp lean on Vercel serverless
+    if (IS_SERVERLESS && req.files) {
+      const allFiles = [
+        ...(req.files.documents || []),
+        ...(req.files.rulebookFile || []),
+      ];
+      for (const f of allFiles) {
+        if (f?.path && fs.existsSync(f.path)) {
+          fs.unlink(f.path, () => {});
+        }
+      }
+    }
 
     return res.json({
       success: true,

@@ -2,14 +2,13 @@ const PDFDocument = require('pdfkit');
 const fs = require('fs');
 const path = require('path');
 const { MODES, DEFAULT_MODE, getModeConfig } = require('../data/modesConfig');
+const { REPORTS_DIR, ensureDir } = require('./runtimePaths');
+const storageService = require('../services/storageService');
 
-const REPORTS_DIR = path.join(__dirname, '..', 'reports');
 const META_FILE = path.join(REPORTS_DIR, 'reports_meta.json');
 
-// Ensure reports directory exists
-if (!fs.existsSync(REPORTS_DIR)) {
-  fs.mkdirSync(REPORTS_DIR, { recursive: true });
-}
+// Ensure writable reports directory exists (/tmp/omnicheck/reports on Vercel, server/reports locally)
+ensureDir(REPORTS_DIR);
 
 // Load metadata cache
 function loadReportsMeta() {
@@ -67,6 +66,7 @@ function generateAssessmentPDF({ employee = {}, assessment = {}, metrics = {}, f
         filename = formatReportFilename(employee.name, employee.id || assessment.employee_id, modeKey);
       }
 
+      ensureDir(REPORTS_DIR);
       const filePath = path.join(REPORTS_DIR, filename);
       const doc = new PDFDocument({ margin: 40, size: 'A4', bufferPages: true });
       const stream = fs.createWriteStream(filePath);
@@ -502,7 +502,7 @@ function generateAssessmentPDF({ employee = {}, assessment = {}, metrics = {}, f
         doc.switchToPage(i);
         doc.rect(40, 785, 515, 1).fill('#e2e8f0');
         doc.fillColor('#94a3b8').fontSize(7.5).font('Helvetica');
-        doc.text(`NEX AI Workforce Intelligence Platform — Confidential HR Document [${modeConfig.name}]`, 45, 792);
+        doc.text(`OMNI-CHECK Workforce Intelligence Platform — Confidential HR Document [${modeConfig.name}]`, 45, 792);
         doc.text(`Page ${i + 1} of ${range.count}`, 490, 792, { align: 'right' });
       }
 
@@ -517,7 +517,22 @@ function generateAssessmentPDF({ employee = {}, assessment = {}, metrics = {}, f
           : metrics.retentionDecision?.decision || 'Retain & Engage');
 
       doc.end();
-      stream.on('finish', () => {
+      stream.on('finish', async () => {
+        let cloudinaryUrl = null;
+        if (storageService.isConfigured()) {
+          try {
+            const uploaded = await storageService.uploadFile(filePath, {
+              folder: 'omnicheck/reports',
+              resourceType: 'raw'
+            });
+            if (uploaded?.storageType === 'cloudinary' && uploaded.url) {
+              cloudinaryUrl = uploaded.url;
+            }
+          } catch (uploadErr) {
+            console.warn('[ReportGenerator] Optional Cloudinary PDF sync skipped:', uploadErr.message);
+          }
+        }
+
         // Save metadata cache
         saveReportMeta(filename, {
           name: employee.name || 'Candidate',
@@ -527,9 +542,10 @@ function generateAssessmentPDF({ employee = {}, assessment = {}, metrics = {}, f
           decision: resolvedDecision,
           codingMcqScore: metrics.codingMcqScore || null,
           summary: metrics.summary || '',
+          cloudinaryUrl,
           createdAt: new Date().toISOString()
         });
-        resolve({ filePath, filename, mode: modeKey, decision: resolvedDecision });
+        resolve({ filePath, filename, mode: modeKey, decision: resolvedDecision, cloudinaryUrl });
       });
       stream.on('error', reject);
     } catch (err) {
@@ -638,6 +654,7 @@ function getReportsList() {
           size: stats.size,
           createdAt: stats.mtime.toISOString(),
           createdAtFormatted: stats.mtime.toLocaleString(),
+          cloudinaryUrl: metaEntry.cloudinaryUrl || null,
           downloadUrl: `/api/reports/${encodeURIComponent(filename)}`
         };
       })

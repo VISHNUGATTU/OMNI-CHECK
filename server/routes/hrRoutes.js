@@ -8,14 +8,15 @@ const { JobRequirement, CandidateAssessment, ActivityLog } = require('../models/
 const interviewEngine = require('../services/interviewEngine');
 const documentParser = require('../services/documentParser');
 const llmService = require('../services/llmService');
+const { UPLOADS_DIR, IS_SERVERLESS, ensureDir } = require('../utils/runtimePaths');
 
-const uploadDir = path.join(__dirname, '..', 'uploads');
-if (!fs.existsSync(uploadDir)) {
-  fs.mkdirSync(uploadDir, { recursive: true });
-}
+ensureDir(UPLOADS_DIR);
 
 const storage = multer.diskStorage({
-  destination: (req, file, cb) => cb(null, uploadDir),
+  destination: (req, file, cb) => {
+    ensureDir(UPLOADS_DIR);
+    cb(null, UPLOADS_DIR);
+  },
   filename: (req, file, cb) => {
     cb(null, `${Date.now()}-${file.originalname.replace(/[^a-zA-Z0-9.-]/g, '_')}`);
   }
@@ -32,6 +33,9 @@ router.post('/jobs', upload.single('jdFile'), async (req, res) => {
     if (req.file) {
       const parsed = await documentParser.parseFile(req.file.path, req.file.originalname);
       finalJdText = parsed.text + '\n' + finalJdText;
+      if (IS_SERVERLESS && fs.existsSync(req.file.path)) {
+        fs.unlink(req.file.path, () => {});
+      }
     }
 
     if (!title || !finalJdText.trim()) {
@@ -108,6 +112,9 @@ router.post('/candidates/:id/resume', upload.single('resumeFile'), async (req, r
     if (req.file) {
       const parsed = await documentParser.parseFile(req.file.path, req.file.originalname);
       finalResumeText = parsed.text + '\n' + finalResumeText;
+      if (IS_SERVERLESS && fs.existsSync(req.file.path)) {
+        fs.unlink(req.file.path, () => {});
+      }
     }
 
     // AI skill extraction from resume

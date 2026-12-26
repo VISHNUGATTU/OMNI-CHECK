@@ -1,14 +1,8 @@
 const mongoose = require('mongoose');
 const fs = require('fs');
-const path = require('path');
+const { resolveDataFile } = require('../utils/runtimePaths');
 
-const LOCAL_DB_PATH = path.join(__dirname, '..', 'data', 'omni_db.json');
-
-// Ensure data directory exists
-const dataDir = path.dirname(LOCAL_DB_PATH);
-if (!fs.existsSync(dataDir)) {
-  fs.mkdirSync(dataDir, { recursive: true });
-}
+const LOCAL_DB_PATH = resolveDataFile('omni_db.json');
 
 // Initial structure for local fallback
 const defaultLocalDb = {
@@ -25,7 +19,7 @@ function readLocalDb() {
       return JSON.parse(fs.readFileSync(LOCAL_DB_PATH, 'utf8'));
     }
   } catch (err) {
-    console.warn('[DB] Failed reading local_db.json, initializing fresh store:', err.message);
+    console.warn('[DB] Failed reading omni_db.json, initializing fresh store:', err.message);
   }
   return { ...defaultLocalDb };
 }
@@ -34,31 +28,48 @@ function writeLocalDb(data) {
   try {
     fs.writeFileSync(LOCAL_DB_PATH, JSON.stringify(data, null, 2), 'utf8');
   } catch (err) {
-    console.error('[DB] Failed writing to local_db.json:', err.message);
+    console.error('[DB] Failed writing to omni_db.json:', err.message);
   }
 }
 
 let isMongoConnected = false;
+let connectPromise = null;
 
 async function connectDB() {
+  if (mongoose.connection.readyState === 1) {
+    isMongoConnected = true;
+    return true;
+  }
+
   const mongoUri = process.env.MONGODB_URI;
   if (!mongoUri) {
-    console.log('[DB] No MONGODB_URI provided. Running in resilient Local JSON Storage mode.');
+    if (!connectPromise) {
+      console.log('[DB] No MONGODB_URI provided. Running in resilient Local JSON Storage mode.');
+    }
     return false;
   }
 
-  try {
-    await mongoose.connect(mongoUri, {
-      serverSelectionTimeoutMS: 5000,
-    });
-    isMongoConnected = true;
-    console.log('[DB] MongoDB Connected successfully.');
-    return true;
-  } catch (err) {
-    console.warn(`[DB] MongoDB connection failed (${err.message}). Falling back to Local JSON Storage.`);
-    isMongoConnected = false;
-    return false;
+  if (connectPromise) {
+    return connectPromise;
   }
+
+  connectPromise = mongoose
+    .connect(mongoUri, {
+      serverSelectionTimeoutMS: 5000,
+    })
+    .then(() => {
+      isMongoConnected = true;
+      console.log('[DB] MongoDB Connected successfully.');
+      return true;
+    })
+    .catch((err) => {
+      console.warn(`[DB] MongoDB connection failed (${err.message}). Falling back to Local JSON Storage.`);
+      isMongoConnected = false;
+      connectPromise = null;
+      return false;
+    });
+
+  return connectPromise;
 }
 
 // Resilient collection wrapper that automatically uses MongoDB when connected or Local JSON when offline
@@ -177,4 +188,3 @@ module.exports = {
   readLocalDb,
   writeLocalDb
 };
-

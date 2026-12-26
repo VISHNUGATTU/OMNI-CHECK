@@ -106,64 +106,142 @@ def _build_user_prompt(policy_text: str) -> str:
     return f"POLICY TEXT:\n<policy>\n{policy_text.strip()}\n</policy>\nReturn the JSON object now."
 
 
-def _call_llm(system: str, user: str) -> Optional[str]:
-    """Same provider chain and privacy gates as tasks.analyze_compliance_with_matrix (Groq -> Gemini -> local Ollama);
-    every outbound payload is passed through redact_pii. Returns raw model text or None."""
-    from . import tasks as t  # lazy: keeps schema/engine importable without celery/networkx
+def _redact_pii_outbound(text: str) -> str:
+    """Lightweight regex PII/secret scrubber before sending policy clauses to external LLM APIs."""
+    if not text:
+        return ""
+    scrubbed = re.sub(r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b", "[REDACTED_EMAIL]", text)
+    scrubbed = re.sub(r"(?<!\d)\d{4}[- ]?\d{4}[- ]?\d{4}(?!\d)", "[REDACTED_GOVID]", scrubbed)
+    scrubbed = re.sub(r"\b(?:sk-|gsk_|AIza)[A-Za-z0-9_\-]{16,}\b", "[REDACTED_SECRET]", scrubbed)
+    return scrubbed
 
-    sys_p, usr_p = t.redact_pii(system), t.redact_pii(user)
-    if t.EXTERNAL_AI_ENABLED:
-        deadline = time.monotonic() + t.AI_EXTERNAL_BUDGET
-        for key in t.GROQ_KEYS:
+
+def _collect_env_keys(prefix: str) -> List[str]:
+    import os
+    keys: List[str] = []
+    primary = os.getenv(prefix, "").strip("\"'").strip()
+    if primary:
+        keys.append(primary)
+    for idx in range(1, 6):
+        val = os.getenv(f"{prefix}_{idx}", "").strip("\"'").strip()
+        if val and val not in keys:
+            keys.append(val)
+    return keys
+
+
+def _call_llm(system: str, user: str) -> Optional[str]:
+    """Self-contained multi-provider LLM caller (Groq -> Gemini -> optional Ollama) for Hugging Face Spaces
+    and containerized deployments without requiring Celery or a local SQL database."""
+    import os
+    import requests
+
+    sys_p = _redact_pii_outbound(system)
+    usr_p = _redact_pii_outbound(user)
+
+    external_enabled = os.getenv("EXTERNAL_AI_ENABLED", "true").lower() == "true"
+    budget_seconds = int(os.getenv("AI_EXTERNAL_BUDGET_SECONDS", "60"))
+    groq_keys = _collect_env_keys("GROQ_API_KEY")
+    groq_model = os.getenv("GROQ_MODEL", "llama-3.3-70b-versatile").strip("\"'").strip()
+    gemini_keys = _collect_env_keys("GEMINI_API_KEY")
+    gemini_models = []
+    env_gemini_model = os.getenv("GEMINI_MODEL", "").strip("\"'").strip()
+    if env_gemini_model:
+        gemini_models.append(env_gemini_model)
+    for fallback_model in ("gemini-2.0-flash", "gemini-2.5-flash", "gemini-1.5-flash"):
+        if fallback_model not in gemini_models:
+            gemini_models.append(fallback_model)
+
+    if external_enabled:
+        deadline = time.monotonic() + budget_seconds
+
+        # 1. Groq API
+        for key in groq_keys:
             remaining = deadline - time.monotonic()
             if remaining <= 1:
                 break
             try:
-                resp = t.http_session.post("https://api.groq.com/openai/v1/chat/completions",
-                                           headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json"},
-                                           json={"model": t.GROQ_MODEL, "temperature": 0,
-                                                 "messages": [{"role": "system", "content": sys_p}, {"role": "user", "content": usr_p}]},
-                                           timeout=min(remaining, 45))
+                resp = requests.post(
+                    "https://api.groq.com/openai/v1/chat/completions",
+                    headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json"},
+                    json={
+                        "model": groq_model,
+                        "temperature": 0,
+                        "messages": [
+                            {"role": "system", "content": sys_p},
+                            {"role": "user", "content": usr_p},
+                        ],
+                    },
+                    timeout=min(remaining, 45),
+                )
                 if resp.status_code == 200:
-                    txt = t._extract_groq_text(resp.json())
-                    if txt.strip():
+                    choices = resp.json().get("choices") or []
+                    txt = (choices[0].get("message", {}).get("content", "") if choices else "").strip()
+                    if txt:
                         return txt
                 else:
-                    t._log_provider_failure("Groq", resp)
+                    logger.warning(f"Policy compiler Groq HTTP {resp.status_code}: {resp.text[:200]}")
             except Exception as e:
                 logger.warning(f"Policy compiler Groq error: {e}")
-        for key in t.GEMINI_KEYS:
-            remaining = deadline - time.monotonic()
-            if remaining <= 1:
-                break
-            try:
-                resp = t.http_session.post(f"https://generativelanguage.googleapis.com/v1beta/models/{t.GEMINI_MODEL}:generateContent",
-                                           headers={"x-goog-api-key": key, "Content-Type": "application/json"},
-                                           json={"system_instruction": {"parts": [{"text": sys_p}]},
-                                                 "contents": [{"role": "user", "parts": [{"text": usr_p}]}],
-                                                 "generationConfig": {"temperature": 0, "responseMimeType": "application/json"}},
-                                           timeout=min(remaining, 45))
-                if resp.status_code == 200:
-                    txt = t._extract_gemini_text(resp.json())
-                    if txt.strip():
-                        return txt
-                else:
-                    t._log_provider_failure("Gemini", resp)
-            except Exception as e:
-                logger.warning(f"Policy compiler Gemini error: {e}")
-    try:
-        resp = t.http_session.post(f"{t.OLLAMA_URL}/api/chat",
-                                   json={"model": t.OLLAMA_PRO_MODEL, "stream": False, "options": {"temperature": 0},
-                                         "messages": [{"role": "system", "content": sys_p}, {"role": "user", "content": usr_p}]},
-                                   timeout=max(t.OLLAMA_TIMEOUT, 120))
-        if resp.status_code == 200:
-            txt = re.sub(r"<think>.*?(?:</think>|$)", "", resp.json().get("message", {}).get("content", ""), flags=re.DOTALL).strip()
-            if txt:
-                return txt
-        else:
-            t._log_provider_failure("Ollama", resp)
-    except Exception as e:
-        logger.error(f"Policy compiler Ollama error: {e}")
+
+        # 2. Google Gemini API
+        for key in gemini_keys:
+            for model_name in gemini_models:
+                remaining = deadline - time.monotonic()
+                if remaining <= 1:
+                    break
+                try:
+                    resp = requests.post(
+                        f"https://generativelanguage.googleapis.com/v1beta/models/{model_name}:generateContent",
+                        headers={"x-goog-api-key": key, "Content-Type": "application/json"},
+                        json={
+                            "system_instruction": {"parts": [{"text": sys_p}]},
+                            "contents": [{"role": "user", "parts": [{"text": usr_p}]}],
+                            "generationConfig": {"temperature": 0, "responseMimeType": "application/json"},
+                        },
+                        timeout=min(remaining, 45),
+                    )
+                    if resp.status_code == 200:
+                        cands = resp.json().get("candidates") or []
+                        parts = cands[0].get("content", {}).get("parts", []) if cands else []
+                        txt = "".join(p.get("text", "") for p in parts if isinstance(p, dict)).strip()
+                        if txt:
+                            return txt
+                    else:
+                        logger.warning(f"Policy compiler Gemini ({model_name}) HTTP {resp.status_code}: {resp.text[:200]}")
+                except Exception as e:
+                    logger.warning(f"Policy compiler Gemini ({model_name}) error: {e}")
+
+    # 3. Optional Ollama fallback (only when explicitly configured via OLLAMA_BASE_URL)
+    ollama_url = os.getenv("OLLAMA_BASE_URL", "").strip()
+    if ollama_url:
+        ollama_model = os.getenv("OLLAMA_PRO_MODEL", "deepseek-r1:8b")
+        ollama_timeout = int(os.getenv("OLLAMA_TIMEOUT_SECONDS", "90"))
+        try:
+            resp = requests.post(
+                f"{ollama_url.rstrip('/')}/api/chat",
+                json={
+                    "model": ollama_model,
+                    "stream": False,
+                    "options": {"temperature": 0},
+                    "messages": [
+                        {"role": "system", "content": sys_p},
+                        {"role": "user", "content": usr_p},
+                    ],
+                },
+                timeout=ollama_timeout,
+            )
+            if resp.status_code == 200:
+                txt = re.sub(
+                    r"<think>.*?(?:</think>|$)",
+                    "",
+                    resp.json().get("message", {}).get("content", ""),
+                    flags=re.DOTALL,
+                ).strip()
+                if txt:
+                    return txt
+        except Exception as e:
+            logger.error(f"Policy compiler Ollama error: {e}")
+
     return None
 
 

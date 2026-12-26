@@ -1,7 +1,7 @@
 const fs = require('fs');
-const path = require('path');
 const { createClient } = require('@supabase/supabase-js');
 const fetch = require('node-fetch');
+const { resolveDataFile } = require('../utils/runtimePaths');
 require('dotenv').config();
 
 const supabaseUrl = process.env.SUPABASE_URL;
@@ -30,9 +30,9 @@ if (supabaseUrl && supabaseKey && supabaseUrl.startsWith('http')) {
 
 // 2. Resilient Local Database Fallback (Pure MERN operation without Supabase)
 if (!client) {
-  console.log('[Supabase] No remote SUPABASE_URL/KEY configured. Operating in 100% Local JSON/MERN mode (data/local_db.json).');
-  
-  const LOCAL_DB_PATH = path.join(__dirname, '..', 'data', 'local_db.json');
+  console.log('[Supabase] No remote SUPABASE_URL/KEY configured. Operating in resilient JSON mode.');
+
+  const LOCAL_DB_PATH = resolveDataFile('local_db.json');
 
   function readData() {
     try {
@@ -60,10 +60,11 @@ if (!client) {
       this.isSingle = false;
       this.orderCol = null;
       this.orderAsc = true;
+      this.limitCount = null;
       this.pendingUpdate = null;
     }
 
-    select(cols = '*') {
+    select() {
       return this;
     }
 
@@ -78,6 +79,11 @@ if (!client) {
       return this;
     }
 
+    limit(count) {
+      this.limitCount = Number(count) > 0 ? Number(count) : null;
+      return this;
+    }
+
     single() {
       this.isSingle = true;
       return this;
@@ -88,7 +94,7 @@ if (!client) {
       return this;
     }
 
-    async then(resolve, reject) {
+    async then(resolve) {
       try {
         const db = readData();
         if (this.pendingUpdate) {
@@ -123,6 +129,9 @@ if (!client) {
             return 0;
           });
         }
+        if (this.limitCount !== null) {
+          rows = rows.slice(0, this.limitCount);
+        }
         const data = this.isSingle ? (rows[0] || null) : rows;
         resolve({ data, error: null });
       } catch (err) {
@@ -135,21 +144,56 @@ if (!client) {
       if (!db[this.tableName]) db[this.tableName] = [];
       const list = Array.isArray(records) ? records : [records];
       const conflictKey = options?.onConflict || 'id';
+      const saved = [];
 
       for (const rec of list) {
-        const idx = db[this.tableName].findIndex(r => r[conflictKey] === rec[conflictKey]);
+        const enriched = {
+          id: rec.id || `rec_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+          ...rec
+        };
+        const idx = db[this.tableName].findIndex(r => r[conflictKey] === enriched[conflictKey]);
         if (idx >= 0) {
-          db[this.tableName][idx] = { ...db[this.tableName][idx], ...rec };
+          db[this.tableName][idx] = { ...db[this.tableName][idx], ...enriched };
+          saved.push(db[this.tableName][idx]);
         } else {
-          db[this.tableName].push(rec);
+          db[this.tableName].push(enriched);
+          saved.push(enriched);
         }
       }
       writeData(db);
-      return { data: records, error: null };
+      return {
+        data: Array.isArray(records) ? saved : saved[0],
+        error: null,
+        select: () => ({
+          single: async () => ({ data: saved[0] || null, error: null }),
+          then: (resolve) => resolve({ data: saved, error: null })
+        })
+      };
     }
 
-    async insert(records) {
-      return this.upsert(records);
+    insert(records) {
+      const db = readData();
+      if (!db[this.tableName]) db[this.tableName] = [];
+      const list = Array.isArray(records) ? records : [records];
+      const inserted = [];
+      for (const rec of list) {
+        const enriched = {
+          id: rec.id || `assess_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+          created_at: rec.created_at || new Date().toISOString(),
+          ...rec
+        };
+        db[this.tableName].push(enriched);
+        inserted.push(enriched);
+      }
+      writeData(db);
+      const resultData = Array.isArray(records) ? inserted : inserted[0];
+      return {
+        select: () => ({
+          single: async () => ({ data: inserted[0] || null, error: null }),
+          then: (resolve) => resolve({ data: inserted, error: null })
+        }),
+        then: (resolve) => resolve({ data: resultData, error: null })
+      };
     }
   }
 

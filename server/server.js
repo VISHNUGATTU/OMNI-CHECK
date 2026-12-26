@@ -1,10 +1,12 @@
 require('dotenv').config();
 const http = require('http');
+const fs = require('fs');
 const express = require('express');
 const cors = require('cors');
 const path = require('path');
 const { WebSocketServer } = require('ws');
-const { connectDB } = require('./config/db');
+const { connectDB, isMongoConnected } = require('./config/db');
+const { REPORTS_DIR, UPLOADS_DIR, IS_SERVERLESS, ensureDir } = require('./utils/runtimePaths');
 
 const assessmentRoutes = require('./routes/assessmentRoutes');
 const complianceRoutes = require('./routes/complianceRoutes');
@@ -12,19 +14,46 @@ const hrRoutes = require('./routes/hrRoutes');
 const interviewEngine = require('./services/interviewEngine');
 const { CandidateAssessment } = require('./models/schemas');
 
+ensureDir(REPORTS_DIR);
+ensureDir(UPLOADS_DIR);
+
 const app = express();
 const server = http.createServer(app);
 
 // Initialize WebSockets for low-latency audio/text live interview room
+// (Supported on both local Node server and Vercel Fluid Compute via exported http.Server)
 const wss = new WebSocketServer({ server, path: '/ws' });
 
-app.use(cors());
+app.use(cors({ origin: true, credentials: true }));
 app.use(express.json({ limit: '50mb' }));
 app.use(express.urlencoded({ extended: true, limit: '50mb' }));
 
-// Serve static reports and uploads
-app.use('/reports', express.static(path.join(__dirname, 'reports')));
-app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
+// Ensure MongoDB connection is initialized lazily across Vercel serverless cold starts
+app.use(async (req, res, next) => {
+  try {
+    await connectDB();
+  } catch (err) {
+    console.warn('[Server] Lazy DB init notice:', err.message);
+  }
+  next();
+});
+
+// Serve static reports & uploads locally; explicit route fallback for Vercel (express.static is ignored on Vercel)
+if (!IS_SERVERLESS) {
+  app.use('/reports', express.static(REPORTS_DIR));
+  app.use('/uploads', express.static(UPLOADS_DIR));
+}
+
+app.get('/reports/:filename', (req, res) => {
+  const safeFilename = path.basename(req.params.filename);
+  const filePath = path.join(REPORTS_DIR, safeFilename);
+  if (!fs.existsSync(filePath)) {
+    return res.status(404).json({ error: 'Report PDF not found.' });
+  }
+  res.setHeader('Content-Type', 'application/pdf');
+  res.setHeader('Content-Disposition', `inline; filename="${safeFilename}"`);
+  return res.sendFile(filePath);
+});
 
 // Mount API Routes
 app.use('/api', assessmentRoutes);
@@ -35,6 +64,9 @@ app.get('/', (req, res) => {
   res.json({
     status: 'ok',
     service: 'OMNI-CHECK Backend Server',
+    runtime: IS_SERVERLESS ? 'vercel-fluid-serverless' : 'node-server',
+    database: isMongoConnected() ? 'mongodb' : 'local-json-fallback',
+    aiEngineConfigured: Boolean(process.env.AI_ENGINE_URL),
     health: '/health',
     api: '/api',
     websocket: '/ws',
@@ -46,6 +78,8 @@ app.get('/health', (req, res) => {
   res.json({
     status: 'ok',
     uptime: process.uptime(),
+    runtime: IS_SERVERLESS ? 'vercel-fluid-serverless' : 'node-server',
+    database: isMongoConnected() ? 'mongodb' : 'local-json-fallback',
     framework: 'OMNI-CHECK Universal MERN + AI Kernel',
     timestamp: new Date().toISOString()
   });
@@ -53,7 +87,9 @@ app.get('/health', (req, res) => {
 
 // --- WEBSOCKET LIVE INTERVIEW HANDLER ---
 wss.on('connection', async (ws, req) => {
-  const url = new URL(req.url, `http://${req.headers.host}`);
+  await connectDB();
+
+  const url = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
   const candidateId = url.searchParams.get('candidateId');
 
   console.log(`[WS] Client connected for candidate: ${candidateId}`);
@@ -90,23 +126,19 @@ wss.on('connection', async (ws, req) => {
       // 2. Candidate Speech or Text Response
       if (data.type === 'candidate_response') {
         const rawText = data.content || '';
-        
-        // Clean transcript with AI phonetic interceptor
+
         const cleanedText = await interviewEngine.cleanTranscript({
           rawText,
           candidate
         });
 
-        // Broadcast cleaned transcript back to UI
         ws.send(JSON.stringify({ type: 'user_text', content: cleanedText }));
 
-        // Append to history
         const history = candidate.chatHistory || [];
         history.push({ role: 'user', content: cleanedText, timestamp: new Date() });
 
         const turnCount = history.filter(m => m.role === 'user').length;
 
-        // Fetch Next Adaptive Question
         const nextQ = await interviewEngine.getNextQuestion({
           candidate,
           chatHistory: history,
@@ -128,7 +160,6 @@ wss.on('connection', async (ws, req) => {
           isHoneypot: nextQ.isHoneypot
         }));
 
-        // If completed 15 questions or candidate asks to end, trigger evaluation
         if (turnCount >= 15 || rawText.toLowerCase().includes('end interview') || rawText.toLowerCase().includes('stop interview')) {
           ws.send(JSON.stringify({
             type: 'interview_completed',
@@ -155,15 +186,22 @@ wss.on('connection', async (ws, req) => {
   });
 });
 
-const PORT = process.env.PORT || 5000;
-
-connectDB().then(() => {
-  server.listen(PORT, '0.0.0.0', () => {
-    console.log(`====================================================`);
-    console.log(`🚀 OMNI-CHECK MERN + AI Unified Server Running!`);
-    console.log(`📡 HTTP & REST APIs: http://localhost:${PORT}`);
-    console.log(`⚡ WebSocket Server: ws://localhost:${PORT}/ws`);
-    console.log(`📁 Uploads & Reports: http://localhost:${PORT}/reports`);
-    console.log(`====================================================`);
+// Start standalone HTTP listener only outside Vercel serverless (local dev, Docker, VPS)
+if (!IS_SERVERLESS && require.main === module) {
+  const PORT = process.env.PORT || 5000;
+  connectDB().then(() => {
+    server.listen(PORT, '0.0.0.0', () => {
+      console.log(`====================================================`);
+      console.log(`OMNI-CHECK MERN + AI Unified Server Running`);
+      console.log(`HTTP & REST APIs: http://localhost:${PORT}`);
+      console.log(`WebSocket Server: ws://localhost:${PORT}/ws`);
+      console.log(`Uploads & Reports: http://localhost:${PORT}/reports`);
+      console.log(`====================================================`);
+    });
   });
-});
+}
+
+// Export http.Server (handles both Express HTTP routes and ws upgrades on Vercel Fluid Compute)
+module.exports = server;
+module.exports.app = app;
+module.exports.server = server;
