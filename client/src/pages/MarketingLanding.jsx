@@ -137,22 +137,15 @@ function formatMoney(usdAmount, currencyCode, roundToPretty = false) {
 
 const FOUNDER_INFO = {
   name: 'Vishnu Phani Gattu',
-  role: 'Founder, Inventor & Lead AI Architect — OMNI-CHECK',
+  role: 'Founder & Inventor — OMNI-CHECK, BioSync AI & VisOra',
   email: 'gattuvishnuphani@gmail.com',
   phoneDisplay: '+91 83414 26446',
   phoneHref: '+918341426446',
-  linkedinUrl: 'https://www.linkedin.com/in/GattuVishnuPhani',
-  linkedinHandle: 'in/GattuVishnuPhani',
+  linkedinUrl: 'https://www.linkedin.com/in/vishnu-phani-gattu-0a2881294/',
+  linkedinHandle: 'vishnu-phani-gattu',
   githubUrl: 'https://github.com/VISHNUGATTU',
   githubHandle: 'github.com/VISHNUGATTU',
-  institution: 'B.Tech CSE (Data Science), VNR VJIET (9.33 CGPA)',
   location: 'Hyderabad, India • Available Worldwide',
-  credentials: [
-    'Inventor — OMNI-CHECK (Indian Patent App. No. 202641016876, published 21 Jan 2027)',
-    'Published IEEE Author — IC4-2027 (Paper ID 1131, IEEE Xplore & Scopus)',
-    'Oracle Cloud Infrastructure 2025 Certified Data Science Professional & NPTEL Safe AI',
-    '5 Published Indian Patents (OMNI-CHECK, BioSync AI, VisOra, DripSense, Culinary AI)',
-  ],
 };
 
 const HERO_ROTATING_PHRASES = [
@@ -806,24 +799,25 @@ export default function MarketingLanding() {
         </section>
 
         {/* ========================================================= */}
-        {/* OPEN ALTERNATING VISUAL TELEMETRY STORYBOARD              */}
+        {/* SINGLE-SCREEN LIVE ANIMATED BENTO TELEMETRY DECK          */}
         {/* ========================================================= */}
         <section id="platform" className="py-24 px-4 sm:px-6 lg:px-8 bg-white border-t border-[#E7E4DC]">
           <div className="max-w-7xl mx-auto">
-            <RevealSection className="max-w-2xl mx-auto text-center mb-10">
+            <RevealSection className="max-w-2xl mx-auto text-center mb-12">
               <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#FAF9F6] border border-[#E7E4DC] text-emerald-800 eyebrow mb-3 shadow-2xs">
                 <Activity className="h-3.5 w-3.5" />
-                <span>Visual OS Telemetry</span>
+                <span>Live OS Telemetry</span>
               </div>
               <h2 className="text-3xl sm:text-5xl font-extrabold font-display text-[#141311] tracking-tight mb-3">
-                How Every Signal Flows
+                Real-Time Signals at a Glance
               </h2>
               <p className="text-stone-600 text-sm sm:text-base">
-                Every workflow, visualized end-to-end—click any diagram to expand.
+                Proof throughput, proctoring integrity, queue latency, and workforce pulse—live.
               </p>
             </RevealSection>
 
             <TelemetryVisualShowcase
+              clock={clock}
               auditsCompleted={liveCounters.auditsCompleted}
               avgTurnLatencyMs={liveCounters.avgTurnLatencyMs}
             />
