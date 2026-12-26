@@ -4,7 +4,15 @@ import axios from 'axios';
 import { API_BASE_URL } from '../services/api';
 import EmployeeInput from './EmployeeInput';
 import AdaptiveAssessment from './AdaptiveAssessment';
-import { MODE_THEMES, DEFAULT_CLIENT_MODE, getClientModeTheme } from '../data/modeThemes';
+import { OmniCheckLoader } from '../components/brand/OmniCheckBrand';
+import { MODE_THEMES, DEFAULT_CLIENT_MODE } from '../data/modeThemes';
+
+const MODE_ACCENT_MAP = {
+  hiring: 'emerald',
+  assessment: 'cobalt',
+  retention: 'indigo',
+  layoff: 'rose',
+};
 
 export default function EmployeePortal() {
   const [searchParams] = useSearchParams();
@@ -38,20 +46,21 @@ export default function EmployeePortal() {
   }, [validUrlMode]);
 
   const activeMode = validUrlMode || serverMode;
-  const theme = getClientModeTheme(activeMode);
-  const dark = theme.dark || {};
+  const loaderAccent = MODE_ACCENT_MAP[activeMode] || 'cobalt';
 
   if (isLoadingMode) {
     return (
-      <div className="min-h-[calc(100vh-5rem)] bg-[#0a0a0a] flex flex-col items-center justify-center py-20 text-slate-400">
-        <div className={`animate-spin rounded-full h-8 w-8 border-2 ${dark.spinner || 'border-purple-400'} border-t-transparent mb-3`} />
-        <p className="text-xs font-mono uppercase tracking-widest">Synchronizing Portal Configuration…</p>
-      </div>
+      <OmniCheckLoader
+        fullScreen
+        accent={loaderAccent}
+        label="SYNCHRONIZING ASSESSMENT PORTAL..."
+        sublabel="Loading active evaluation protocol, competency benchmarks, and adaptive session config."
+      />
     );
   }
 
   return (
-    <div className="min-h-[calc(100vh-5rem)] bg-[#0a0a0a] text-slate-100">
+    <div className="min-h-[calc(100vh-4rem)] bg-[#F4F7FC] text-slate-900">
       {!assessmentSession ? (
         <EmployeeInput
           activeMode={activeMode}

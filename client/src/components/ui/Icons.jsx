@@ -1,5 +1,5 @@
 // Lightweight stroke icon set (24px grid, currentColor) used across the app.
-// Keeping icons inline avoids adding an icon dependency.
+// Strictly technical iconography — zero star/sparkle glyphs.
 
 const base = {
   xmlns: 'http://www.w3.org/2000/svg',
@@ -21,9 +21,11 @@ const make = (paths) =>
     );
   };
 
-export const IconSparkles = make(<>
-  <path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8L12 3z" />
-  <path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8L19 15z" />
+export const IconRadar = make(<>
+  <circle cx="12" cy="12" r="9" />
+  <circle cx="12" cy="12" r="5" />
+  <circle cx="12" cy="12" r="1.5" />
+  <path d="M12 12l5.5-5.5" />
 </>);
 export const IconArrowRight = make(<><path d="M5 12h14" /><path d="M13 6l6 6-6 6" /></>);
 export const IconArrowUpRight = make(<><path d="M7 17L17 7" /><path d="M8 7h9v9" /></>);
@@ -84,7 +86,7 @@ export const IconGitBranch = make(<>
   <path d="M6 7v10" /><path d="M18 10c0 4-6 3-12 7" />
 </>);
 
-// Mode → icon mapping shared by HR and Employee interfaces
+// Mode -> icon mapping shared by HR and Employee interfaces
 export const MODE_ICONS = {
   hiring: IconBriefcase,
   assessment: IconTrendingUp,

@@ -51,11 +51,12 @@ function animateElement(el, keyframes, options) {
   };
 }
 
-function SparkleSvg() {
+function TelemetryPulseSvg() {
   return (
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M12 3C12 7.97056 16.0294 12 21 12C16.0294 12 12 16.0294 12 21C12 16.0294 7.97056 12 3 12C7.97056 12 12 7.97056 12 3Z" />
-      <path d="M19 3V7M21 5H17" />
+      <circle cx="12" cy="12" r="9" />
+      <circle cx="12" cy="12" r="4.5" />
+      <circle cx="12" cy="12" r="1.5" fill="currentColor" />
     </svg>
   );
 }
@@ -80,7 +81,7 @@ export default function ThoughtLine({
   label = 'Thinking…',
   doneLabel = '',
   renderLabel,
-  glyph = 'sparkle',
+  glyph = 'pulse',
   steps = EMPTY_STEPS,
   collapsible = true,
   collapseOnSettle = true,
@@ -228,8 +229,8 @@ export default function ThoughtLine({
     <>
       {glyph !== 'none' ? (
         <span ref={glyphRef} className="thought-line__glyph" aria-hidden="true">
-          {glyph === 'sparkle' ? (
-            <SparkleSvg />
+          {glyph === 'pulse' || glyph === 'sparkle' ? (
+            <TelemetryPulseSvg />
           ) : glyph === 'dot' ? (
             <span className="thought-line__dot" />
           ) : (

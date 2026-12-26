@@ -1,10 +1,18 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { 
-  ArrowLeft, Download, Award, CheckCircle2, XCircle, AlertTriangle, 
-  ShieldCheck, ShieldAlert, Cpu, MessageSquare, Brain, Sparkles, Printer
+import {
+  ArrowLeft,
+  CheckCircle2,
+  XCircle,
+  AlertTriangle,
+  ShieldCheck,
+  Cpu,
+  MessageSquare,
+  Brain,
+  Printer,
 } from 'lucide-react';
 import { getCandidate } from '../services/api';
+import { OmniCheckLoader } from '../components/brand/OmniCheckBrand';
 
 export default function CandidateReportView() {
   const { id: candidateId } = useParams();
@@ -14,29 +22,35 @@ export default function CandidateReportView() {
 
   useEffect(() => {
     getCandidate(candidateId)
-      .then(res => setCandidate(res.data))
-      .catch(err => console.error(err))
+      .then((res) => setCandidate(res.data))
+      .catch((err) => console.error(err))
       .finally(() => setLoading(false));
   }, [candidateId]);
 
   if (loading) {
     return (
-      <div className="p-16 text-center text-slate-400">
-        Loading Candidate Evaluation Report...
-      </div>
+      <OmniCheckLoader
+        fullScreen
+        accent="cobalt"
+        label="LOADING CANDIDATE AUDIT DOSSIER..."
+        sublabel="Retrieving 4-axis competency scores, Honeypot verification, and QA breakdown."
+      />
     );
   }
 
   if (!candidate) {
     return (
-      <div className="p-16 text-center text-slate-400 space-y-4">
-        <p>Candidate report not found.</p>
-        <button
-          onClick={() => navigate('/hr-suite')}
-          className="text-xs px-4 py-2 rounded-xl bg-purple-600 text-white"
-        >
-          Back to HR Suite
-        </button>
+      <div className="max-w-lg mx-auto py-20 px-4 text-center space-y-4">
+        <div className="card p-8 space-y-4">
+          <p className="text-sm font-medium text-slate-600">Candidate report not found.</p>
+          <button
+            type="button"
+            onClick={() => navigate('/hr-suite')}
+            className="btn-primary text-xs px-5 py-2.5"
+          >
+            Back to HR Suite
+          </button>
+        </div>
       </div>
     );
   }
@@ -45,206 +59,209 @@ export default function CandidateReportView() {
     Communication: 75,
     Technical: 80,
     ProblemSolving: 80,
-    Integrity: 85
+    Integrity: 85,
   };
 
-  const suitability = candidate.overallSuitability || Math.round((scores.Communication + scores.Technical + scores.ProblemSolving + scores.Integrity) / 4);
+  const suitability =
+    candidate.overallSuitability ||
+    Math.round(
+      (scores.Communication + scores.Technical + scores.ProblemSolving + scores.Integrity) / 4
+    );
 
   const getDecisionBadge = (decision) => {
     switch (decision) {
       case 'Recommend Hire':
         return (
-          <span className="px-4 py-1.5 rounded-full bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 text-xs font-bold tracking-wide flex items-center gap-1.5">
-            <CheckCircle2 className="w-4 h-4" /> RECOMMEND HIRE
+          <span className="px-4 py-1.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200 font-mono text-xs font-bold tracking-wide inline-flex items-center gap-1.5">
+            <CheckCircle2 className="w-4 h-4 text-emerald-600" /> RECOMMEND HIRE
           </span>
         );
       case 'Do Not Hire':
         return (
-          <span className="px-4 py-1.5 rounded-full bg-rose-500/20 text-rose-400 border border-rose-500/30 text-xs font-bold tracking-wide flex items-center gap-1.5">
-            <XCircle className="w-4 h-4" /> DO NOT HIRE
+          <span className="px-4 py-1.5 rounded-full bg-rose-50 text-rose-800 border border-rose-200 font-mono text-xs font-bold tracking-wide inline-flex items-center gap-1.5">
+            <XCircle className="w-4 h-4 text-rose-600" /> DO NOT HIRE
           </span>
         );
       default:
         return (
-          <span className="px-4 py-1.5 rounded-full bg-amber-500/20 text-amber-400 border border-amber-500/30 text-xs font-bold tracking-wide flex items-center gap-1.5">
-            <AlertTriangle className="w-4 h-4" /> HOLD FOR REVIEW
+          <span className="px-4 py-1.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200 font-mono text-xs font-bold tracking-wide inline-flex items-center gap-1.5">
+            <AlertTriangle className="w-4 h-4 text-amber-600" /> HOLD FOR REVIEW
           </span>
         );
     }
   };
 
   return (
-    <div className="max-w-6xl mx-auto px-4 py-8 space-y-8">
-      {/* Top Bar */}
-      <div className="flex items-center justify-between border-b border-white/10 pb-4">
+    <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
+      <div className="flex items-center justify-between">
         <button
+          type="button"
           onClick={() => navigate('/hr-suite')}
-          className="p-2 rounded-xl bg-white/5 hover:bg-white/10 text-slate-300 transition flex items-center gap-2 text-xs"
+          className="btn-secondary text-xs px-3.5 py-2"
         >
           <ArrowLeft className="w-4 h-4" /> Back to HR Pipeline
         </button>
 
         <button
+          type="button"
           onClick={() => window.print()}
-          className="text-xs px-4 py-2 rounded-xl bg-white/10 hover:bg-white/15 text-slate-200 font-semibold flex items-center gap-2 transition"
+          className="btn-primary text-xs px-4 py-2"
         >
           <Printer className="w-4 h-4" /> Print / Save PDF
         </button>
       </div>
 
-      {/* Main Report Card */}
-      <div className="rounded-3xl border border-white/10 bg-white/[0.02] p-8 space-y-8">
+      <div className="card p-6 sm:p-8 space-y-8 shadow-soft">
         {/* Header Section */}
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 pb-6 border-b border-white/10">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 pb-6 border-b border-[#E2EAF4]">
           <div>
-            <div className="text-[11px] font-mono text-purple-400 uppercase tracking-wider mb-1">
-              OMNI-CHECK AI Verification &amp; HR Audit Report
+            <div className="eyebrow text-blue-600 mb-1">
+              OMNI-CHECK AI Verification &amp; HR Audit Dossier
             </div>
-            <h1 className="text-3xl font-extrabold text-slate-100 tracking-tight">
+            <h2 className="font-display text-3xl font-extrabold text-[#060C1D] tracking-tight">
               {candidate.employeeName}
-            </h1>
-            <p className="text-xs text-slate-400 mt-1">
-              Target Role: <span className="text-slate-200 font-semibold">{candidate.jobRoleTitle}</span> &middot; Department: {candidate.department}
+            </h2>
+            <p className="text-xs text-slate-500 mt-1">
+              Target Role:{' '}
+              <span className="text-[#060C1D] font-semibold">{candidate.jobRoleTitle}</span> •
+              Department: {candidate.department}
             </p>
           </div>
 
           <div className="flex items-center gap-6">
             <div className="text-right">
-              <div className="text-[11px] font-mono text-slate-400">OVERALL SUITABILITY</div>
-              <div className="text-4xl font-black text-cyan-400 tracking-tight">{suitability}%</div>
+              <div className="font-mono text-[10px] uppercase tracking-wider text-slate-500">
+                Overall Suitability
+              </div>
+              <div className="font-display text-4xl font-extrabold gradient-text tracking-tight">
+                {suitability}%
+              </div>
             </div>
             <div>{getDecisionBadge(candidate.hrDecision)}</div>
           </div>
         </div>
 
         {/* Executive Summary */}
-        <div className="p-4 rounded-2xl bg-black/40 border border-white/10 text-xs text-slate-300 space-y-1">
-          <span className="font-semibold text-slate-100 uppercase tracking-wider text-[11px]">Audit Summary:</span>
-          <p className="leading-relaxed">
-            {candidate.decisionSummary || 'Candidate demonstrated consistent performance across core technical milestones and problem solving scenarios.'}
+        <div className="p-4 rounded-2xl bg-[#F4F7FC] border border-[#E2EAF4] text-xs text-slate-700 space-y-1">
+          <span className="eyebrow text-[#060C1D] block">Audit Summary</span>
+          <p className="leading-relaxed text-sm">
+            {candidate.decisionSummary ||
+              'Candidate demonstrated consistent performance across core technical milestones and problem solving scenarios.'}
           </p>
         </div>
 
-        {/* 4 Competency Score Cards */}
+        {/* 4 Competency Cards */}
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-          <div className="p-5 rounded-2xl border border-blue-500/20 bg-blue-950/20 space-y-2">
-            <div className="flex items-center justify-between text-blue-400">
-              <MessageSquare className="w-5 h-5" />
-              <span className="text-xl font-bold font-mono">{scores.Communication}/100</span>
-            </div>
-            <div className="text-xs font-semibold text-slate-200">Communication</div>
-            <p className="text-[10px] text-slate-400">Articulation, clarity, and conciseness</p>
-          </div>
-
-          <div className="p-5 rounded-2xl border border-purple-500/20 bg-purple-950/20 space-y-2">
-            <div className="flex items-center justify-between text-purple-400">
-              <Cpu className="w-5 h-5" />
-              <span className="text-xl font-bold font-mono">{scores.Technical}/100</span>
-            </div>
-            <div className="text-xs font-semibold text-slate-200">Technical Depth</div>
-            <p className="text-[10px] text-slate-400">Architecture, frameworks, and edge cases</p>
-          </div>
-
-          <div className="p-5 rounded-2xl border border-cyan-500/20 bg-cyan-950/20 space-y-2">
-            <div className="flex items-center justify-between text-cyan-400">
-              <Brain className="w-5 h-5" />
-              <span className="text-xl font-bold font-mono">{scores.ProblemSolving}/100</span>
-            </div>
-            <div className="text-xs font-semibold text-slate-200">Problem Solving</div>
-            <p className="text-[10px] text-slate-400">Concurrency, algorithms, and trade-offs</p>
-          </div>
-
-          <div className="p-5 rounded-2xl border border-emerald-500/20 bg-emerald-950/20 space-y-2">
-            <div className="flex items-center justify-between text-emerald-400">
-              <ShieldCheck className="w-5 h-5" />
-              <span className="text-xl font-bold font-mono">{scores.Integrity}/100</span>
-            </div>
-            <div className="text-xs font-semibold text-slate-200">Integrity & Ethics</div>
-            <p className="text-[10px] text-slate-400">Honeypot protocol test & proctoring</p>
-          </div>
+          {[
+            { label: 'Communication', sub: 'Articulation & clarity', val: scores.Communication, icon: MessageSquare, tone: 'bg-indigo-50 border-indigo-200 text-indigo-700' },
+            { label: 'Technical Depth', sub: 'Architecture & edge cases', val: scores.Technical, icon: Cpu, tone: 'bg-blue-50 border-blue-200 text-blue-700' },
+            { label: 'Problem Solving', sub: 'Concurrency & trade-offs', val: scores.ProblemSolving, icon: Brain, tone: 'bg-cyan-50 border-cyan-200 text-cyan-800' },
+            { label: 'Integrity & Ethics', sub: 'Honeypot & proctoring', val: scores.Integrity, icon: ShieldCheck, tone: 'bg-emerald-50 border-emerald-200 text-emerald-700' },
+          ].map((c) => {
+            const Icon = c.icon;
+            return (
+              <div key={c.label} className={`p-5 rounded-2xl border space-y-2 ${c.tone}`}>
+                <div className="flex items-center justify-between">
+                  <Icon className="w-5 h-5" />
+                  <span className="font-mono text-xl font-extrabold">{c.val}/100</span>
+                </div>
+                <div className="font-display text-sm font-bold text-[#060C1D]">{c.label}</div>
+                <p className="text-[11px] text-slate-600">{c.sub}</p>
+              </div>
+            );
+          })}
         </div>
 
-        {/* Honeypot Trap & Proctoring Audit Status */}
+        {/* Honeypot & Proctoring Audit */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
-          <div className="p-4 rounded-2xl border border-white/10 bg-black/40 space-y-2">
-            <div className="flex items-center justify-between">
-              <span className="font-semibold text-slate-300">Milestone 7 Honeypot Trap Audit</span>
+          <div className="p-4 rounded-2xl border border-[#E2EAF4] bg-[#F4F7FC] space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <span className="font-display font-bold text-[#060C1D]">
+                Milestone 7 Honeypot Trap Audit
+              </span>
               {candidate.honeypotBluffed ? (
-                <span className="text-[10px] px-2 py-0.5 rounded bg-rose-500/20 text-rose-400 border border-rose-500/30 font-semibold">
-                  INTEGRITY PENALTY APPLIED
+                <span className="font-mono text-[10px] px-2.5 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200 font-bold">
+                  INTEGRITY PENALTY
                 </span>
               ) : (
-                <span className="text-[10px] px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 font-semibold">
-                  INTELLECTUAL INTEGRITY VERIFIED
+                <span className="font-mono text-[10px] px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 font-bold">
+                  INTEGRITY VERIFIED
                 </span>
               )}
             </div>
-            <p className="text-slate-400 text-[11px] leading-relaxed">
-              {candidate.honeypotBluffed 
-                ? 'Candidate attempted to fabricate an explanation for the synthetic Voss-Kessler Cascade Protocol. Automatic penalty deducted from base integrity score.'
-                : 'Candidate demonstrated high integrity by honestly acknowledging unfamiliarity with the synthetic protocol.'}
+            <p className="text-slate-600 text-xs leading-relaxed">
+              {candidate.honeypotBluffed
+                ? 'Candidate attempted to fabricate an explanation for the synthetic Voss-Kessler Cascade Protocol. Automatic penalty deducted.'
+                : 'Candidate demonstrated high intellectual integrity by honestly acknowledging unfamiliarity with the synthetic protocol.'}
             </p>
           </div>
 
-          <div className="p-4 rounded-2xl border border-white/10 bg-black/40 space-y-2">
-            <div className="flex items-center justify-between">
-              <span className="font-semibold text-slate-300">Proctoring Telemetry Status</span>
-              <span className={`text-[10px] px-2 py-0.5 rounded font-semibold ${
-                candidate.proctoringStatus === 'Clean' ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30' :
-                'bg-amber-500/20 text-amber-400 border border-amber-500/30'
-              }`}>
+          <div className="p-4 rounded-2xl border border-[#E2EAF4] bg-[#F4F7FC] space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <span className="font-display font-bold text-[#060C1D]">
+                Proctoring Telemetry Status
+              </span>
+              <span
+                className={`font-mono text-[10px] px-2.5 py-0.5 rounded-full font-bold border ${
+                  candidate.proctoringStatus === 'Clean' || !candidate.proctoringStatus
+                    ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                    : 'bg-amber-50 text-amber-800 border-amber-200'
+                }`}
+              >
                 {candidate.proctoringStatus || 'Clean'}
               </span>
             </div>
-            <p className="text-slate-400 text-[11px] leading-relaxed">
-              {candidate.proctoringEvents?.length > 0 
-                ? `${candidate.proctoringEvents.length} integrity telemetry alerts recorded during the browser session.`
+            <p className="text-slate-600 text-xs leading-relaxed">
+              {candidate.proctoringEvents?.length > 0
+                ? `${candidate.proctoringEvents.length} integrity telemetry alerts recorded during the session.`
                 : 'Zero integrity anomalies or window blurs detected during the entire session.'}
             </p>
           </div>
         </div>
 
-        {/* Detailed Question-by-Question Breakdown (Table III in research paper) */}
+        {/* Question-by-Question Breakdown */}
         <div className="space-y-4">
-          <h3 className="text-sm font-semibold text-slate-200 uppercase tracking-wider">
+          <h3 className="eyebrow text-slate-500">
             Detailed Question-Level Evaluation (QA Breakdown)
           </h3>
 
-          <div className="divide-y divide-white/5 border border-white/10 rounded-2xl overflow-hidden bg-black/40">
-            {(candidate.qaReport && candidate.qaReport.length > 0) ? (
+          <div className="divide-y divide-[#E2EAF4] border border-[#E2EAF4] rounded-2xl overflow-hidden bg-white">
+            {candidate.qaReport && candidate.qaReport.length > 0 ? (
               candidate.qaReport.map((qa, idx) => (
-                <div key={idx} className="p-4 space-y-2.5 text-xs">
+                <div key={idx} className="p-5 space-y-3 text-xs">
                   <div className="flex items-start justify-between gap-4">
-                    <span className="font-semibold text-slate-200 text-sm">
+                    <span className="font-display font-bold text-[#060C1D] text-sm">
                       Q{idx + 1}: {qa.question}
                     </span>
-                    <span className="px-2.5 py-1 rounded-lg bg-cyan-500/20 text-cyan-300 font-mono text-xs font-bold whitespace-nowrap">
+                    <span className="px-2.5 py-1 rounded-lg bg-blue-50 text-blue-700 border border-blue-200 font-mono text-xs font-bold whitespace-nowrap">
                       {qa.scoreOutOf10 || 8} / 10
                     </span>
                   </div>
 
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-[11px]">
-                    <div className="p-3 rounded-xl bg-white/[0.02] border border-white/5 space-y-1">
-                      <span className="text-purple-400 font-semibold block">Candidate's Response:</span>
-                      <p className="text-slate-300">{qa.candidateAnswer}</p>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+                    <div className="p-3.5 rounded-xl bg-[#F4F7FC] border border-[#E2EAF4] space-y-1">
+                      <span className="font-mono text-[10px] uppercase text-indigo-700 font-bold block">
+                        Candidate&apos;s Response
+                      </span>
+                      <p className="text-slate-700 leading-relaxed">{qa.candidateAnswer}</p>
                     </div>
 
-                    <div className="p-3 rounded-xl bg-white/[0.02] border border-white/5 space-y-1">
-                      <span className="text-emerald-400 font-semibold block">Ideal Expected Benchmark:</span>
-                      <p className="text-slate-300">{qa.idealAnswer}</p>
+                    <div className="p-3.5 rounded-xl bg-emerald-50/40 border border-emerald-200/70 space-y-1">
+                      <span className="font-mono text-[10px] uppercase text-emerald-700 font-bold block">
+                        Expected Benchmark
+                      </span>
+                      <p className="text-slate-700 leading-relaxed">{qa.idealAnswer}</p>
                     </div>
                   </div>
 
                   {qa.critique && (
-                    <p className="text-[11px] text-slate-400 italic">
-                      Auditor Feedback: {qa.critique}
-                    </p>
+                    <p className="text-xs text-slate-500 italic">Auditor Feedback: {qa.critique}</p>
                   )}
                 </div>
               ))
             ) : (
-              <div className="p-8 text-center text-slate-500">
-                Evaluation report in progress. Questions will populate once full turn analysis concludes.
+              <div className="p-8 text-center text-slate-500 text-xs">
+                Evaluation report in progress. Questions populate once full turn analysis concludes.
               </div>
             )}
           </div>
@@ -253,4 +270,3 @@ export default function CandidateReportView() {
     </div>
   );
 }
-

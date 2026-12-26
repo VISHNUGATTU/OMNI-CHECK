@@ -1,10 +1,21 @@
 import React, { useState, useEffect } from 'react';
-import { 
-  ShieldCheck, Upload, FileText, Globe, Play, CheckCircle2, 
-  XCircle, AlertTriangle, HelpCircle, ArrowRight, Layers, FileCode, Clock, RefreshCw
+import {
+  ShieldCheck,
+  Upload,
+  FileText,
+  Globe,
+  Play,
+  CheckCircle2,
+  XCircle,
+  AlertTriangle,
+  HelpCircle,
+  Layers,
+  FileCode,
+  Clock,
 } from 'lucide-react';
-import { startInvestigation, getInvestigations, getInvestigation } from '../services/api';
+import { startInvestigation, getInvestigations } from '../services/api';
 import EvidenceGraphVisualizer from '../components/compliance/EvidenceGraphVisualizer';
+import { OmniCheckLoader } from '../components/brand/OmniCheckBrand';
 
 const SAMPLE_POLICIES = {
   finance: {
@@ -13,7 +24,7 @@ const SAMPLE_POLICIES = {
     rulebook: `1. All transaction expenses above 10,000 USD require written manager approval.
 2. Invoices must have an attached official tax receipt (severity: high).
 3. Any expense reimbursement claim submitted older than 60 days must be rejected.
-4. Payments must match the billed purchase order total exactly.`
+4. Payments must match the billed purchase order total exactly.`,
   },
   security: {
     title: 'Cloud IT & Cyber Security Policy',
@@ -21,16 +32,23 @@ const SAMPLE_POLICIES = {
     rulebook: `1. Database servers storing customer data must not be publicly accessible (severity: critical).
 2. SSH administrative access must be restricted to internal VPN IP ranges.
 3. Backup archives must be encrypted at rest.
-4. Security audits must be conducted within 90 days of release.`
+4. Security audits must be conducted within 90 days of release.`,
   },
   hr: {
     title: 'Workforce & Integrity Policy',
     objective: 'Verify candidate identity credentials, academic documentation, and background disclosures.',
     rulebook: `1. All enrolled candidates must submit a verified government ID document.
 2. Previous employment dates on resume must match verified background check records.
-3. Any candidate who bluffs or misrepresents technical protocols must receive an integrity penalty.`
-  }
+3. Any candidate who bluffs or misrepresents technical protocols must receive an integrity penalty.`,
+  },
 };
+
+const STAGE_LABELS = [
+  'PARSING DOCUMENTS & EMBEDDINGS...',
+  'COMPILING NATURAL-LANGUAGE POLICY...',
+  'EXECUTING 3-VALUED KLEENE ENGINE...',
+  'ASSEMBLING W3C PROV-O GRAPH...',
+];
 
 export default function ComplianceInvestigation() {
   const [objective, setObjective] = useState(SAMPLE_POLICIES.finance.objective);
@@ -41,9 +59,8 @@ export default function ComplianceInvestigation() {
   const [activeStage, setActiveStage] = useState(0);
   const [currentResult, setCurrentResult] = useState(null);
   const [pastInvestigations, setPastInvestigations] = useState([]);
-  const [selectedTab, setSelectedTab] = useState('overview'); // overview | rules | graph | facts
+  const [selectedTab, setSelectedTab] = useState('overview');
 
-  // Load past investigations
   useEffect(() => {
     loadInvestigations();
   }, []);
@@ -83,16 +100,15 @@ export default function ComplianceInvestigation() {
     setActiveStage(1);
     setCurrentResult(null);
 
-    // Simulated progress stage updates
-    const t1 = setTimeout(() => setActiveStage(2), 1200);
-    const t2 = setTimeout(() => setActiveStage(3), 2500);
+    const t1 = setTimeout(() => setActiveStage(2), 1100);
+    const t2 = setTimeout(() => setActiveStage(3), 2300);
 
     const formData = new FormData();
     formData.append('objective', objective);
     formData.append('rulebookText', rulebookText);
     if (urls) formData.append('urls', urls);
 
-    selectedFiles.forEach(file => {
+    selectedFiles.forEach((file) => {
       formData.append('documents', file);
     });
 
@@ -117,59 +133,61 @@ export default function ComplianceInvestigation() {
     switch (status) {
       case 'compliant':
         return (
-          <span className="px-3 py-1 rounded-full bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 text-xs font-semibold flex items-center gap-1.5">
-            <CheckCircle2 className="w-4 h-4" /> FULLY COMPLIANT
+          <span className="px-3.5 py-1.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200 font-mono text-xs font-bold inline-flex items-center gap-1.5">
+            <CheckCircle2 className="w-4 h-4 text-emerald-600" /> FULLY COMPLIANT
           </span>
         );
       case 'violation':
         return (
-          <span className="px-3 py-1 rounded-full bg-rose-500/20 text-rose-400 border border-rose-500/30 text-xs font-semibold flex items-center gap-1.5">
-            <XCircle className="w-4 h-4" /> VIOLATION DETECTED
+          <span className="px-3.5 py-1.5 rounded-full bg-rose-50 text-rose-800 border border-rose-200 font-mono text-xs font-bold inline-flex items-center gap-1.5">
+            <XCircle className="w-4 h-4 text-rose-600" /> VIOLATION DETECTED
           </span>
         );
       case 'indeterminate':
         return (
-          <span className="px-3 py-1 rounded-full bg-amber-500/20 text-amber-400 border border-amber-500/30 text-xs font-semibold flex items-center gap-1.5">
-            <HelpCircle className="w-4 h-4" /> INDETERMINATE (INSUFFICIENT EVIDENCE)
+          <span className="px-3.5 py-1.5 rounded-full bg-amber-50 text-amber-900 border border-amber-200 font-mono text-xs font-bold inline-flex items-center gap-1.5">
+            <HelpCircle className="w-4 h-4 text-amber-600" /> INDETERMINATE (MISSING EVIDENCE)
           </span>
         );
       default:
         return (
-          <span className="px-3 py-1 rounded-full bg-purple-500/20 text-purple-400 border border-purple-500/30 text-xs font-semibold flex items-center gap-1.5">
-            <AlertTriangle className="w-4 h-4" /> HUMAN REVIEW REQUIRED
+          <span className="px-3.5 py-1.5 rounded-full bg-indigo-50 text-indigo-800 border border-indigo-200 font-mono text-xs font-bold inline-flex items-center gap-1.5">
+            <AlertTriangle className="w-4 h-4 text-indigo-600" /> HUMAN REVIEW REQUIRED
           </span>
         );
     }
   };
 
   return (
-    <div className="max-w-7xl mx-auto px-4 py-8 space-y-8">
-      {/* Header Banner */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-white/10 pb-6">
-        <div>
-          <div className="flex items-center gap-2.5">
-            <div className="p-2 rounded-xl bg-cyan-500/10 border border-cyan-500/20 text-cyan-400">
-              <ShieldCheck className="w-6 h-6" />
-            </div>
-            <div>
-              <h1 className="text-2xl font-bold text-slate-100 tracking-tight">
-                Module 1: Document Compliance & Investigation Kernel
-              </h1>
-              <p className="text-xs text-slate-400">
-                Natural-Language Policy Compiler &middot; Deterministic 3-Valued Kleene Rule Engine &middot; W3C PROV-O Evidence Graph
-              </p>
-            </div>
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
+      {/* Header Strip */}
+      <div className="card p-5 sm:p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div className="flex items-center gap-3.5">
+          <div className="h-12 w-12 rounded-2xl bg-cyan-50 border border-cyan-200 text-cyan-700 flex items-center justify-center shrink-0">
+            <ShieldCheck className="w-6 h-6" />
+          </div>
+          <div>
+            <span className="eyebrow text-cyan-700">Module 01 • Deterministic Symbolic Kernel</span>
+            <h2 className="font-display text-xl sm:text-2xl font-extrabold text-[#060C1D]">
+              Document Compliance &amp; Audit Investigation
+            </h2>
+            <p className="text-xs text-slate-500 mt-0.5">
+              Policy Compiler • 3-Valued Kleene Rule Engine • W3C PROV-O Evidence Graph
+            </p>
           </div>
         </div>
 
-        {/* Quick Sample Policy Pills */}
-        <div className="flex items-center gap-2">
-          <span className="text-xs text-slate-500">Quick Templates:</span>
+        {/* Quick Templates */}
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="font-mono text-[10px] uppercase tracking-wider text-slate-500">
+            Templates:
+          </span>
           {Object.entries(SAMPLE_POLICIES).map(([k, v]) => (
             <button
               key={k}
+              type="button"
               onClick={() => handleApplySample(k)}
-              className="text-xs px-2.5 py-1 rounded-lg bg-white/5 hover:bg-white/10 text-slate-300 border border-white/10 transition"
+              className="text-xs font-semibold px-3 py-1.5 rounded-xl bg-[#F4F7FC] hover:bg-blue-50 text-slate-700 hover:text-blue-700 border border-[#E2EAF4] transition-colors"
             >
               {v.title.split(' ')[0]}
             </button>
@@ -177,175 +195,199 @@ export default function ComplianceInvestigation() {
         </div>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
-        {/* Left Column: Input Form (5 cols) */}
-        <div className="lg:col-span-5 space-y-6">
-          <div className="rounded-2xl border border-white/10 bg-white/[0.02] p-5 space-y-5">
-            <h2 className="text-sm font-semibold text-slate-200 flex items-center gap-2">
-              <Layers className="w-4 h-4 text-cyan-400" />
-              1. Investigation Objective
-            </h2>
-            <textarea
-              rows={3}
-              value={objective}
-              onChange={(e) => setObjective(e.target.value)}
-              placeholder="e.g. Audit financial invoices and reimbursement receipts..."
-              className="w-full text-xs bg-black/40 border border-white/10 rounded-xl p-3 text-slate-200 placeholder-slate-600 focus:outline-none focus:border-cyan-500/50"
-            />
-
-            <h2 className="text-sm font-semibold text-slate-200 flex items-center gap-2">
-              <FileCode className="w-4 h-4 text-purple-400" />
-              2. Natural-Language Policy / Rulebook
-            </h2>
-            <textarea
-              rows={6}
-              value={rulebookText}
-              onChange={(e) => setRulebookText(e.target.value)}
-              placeholder="Paste natural-language compliance rules..."
-              className="w-full text-xs font-mono bg-black/40 border border-white/10 rounded-xl p-3 text-slate-300 placeholder-slate-600 focus:outline-none focus:border-purple-500/50"
-            />
-
-            <h2 className="text-sm font-semibold text-slate-200 flex items-center gap-2">
-              <Upload className="w-4 h-4 text-emerald-400" />
-              3. Target Documents (PDF, DOCX, XLSX, TXT)
-            </h2>
-            <div className="border border-dashed border-white/15 rounded-xl p-4 text-center hover:border-cyan-500/40 transition cursor-pointer relative bg-black/20">
-              <input
-                type="file"
-                multiple
-                onChange={handleFileChange}
-                className="absolute inset-0 opacity-0 cursor-pointer"
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        {/* Left Column: Input Form */}
+        <div className="lg:col-span-5 space-y-5">
+          <div className="card p-5 sm:p-6 space-y-5">
+            <div>
+              <label className="field-label flex items-center gap-1.5">
+                <Layers className="w-3.5 h-3.5 text-cyan-600" />
+                <span>1. Investigation Objective</span>
+              </label>
+              <textarea
+                rows={3}
+                value={objective}
+                onChange={(e) => setObjective(e.target.value)}
+                placeholder="e.g. Audit financial invoices and reimbursement receipts..."
+                className="field text-xs leading-relaxed"
               />
-              <FileText className="w-6 h-6 mx-auto mb-2 text-slate-400" />
-              <p className="text-xs text-slate-300 font-medium">Click to upload audit files</p>
-              <p className="text-[10px] text-slate-500 mt-1">
-                {selectedFiles.length > 0 
-                  ? `${selectedFiles.length} file(s) attached: ${selectedFiles.map(f => f.name).join(', ')}`
-                  : 'Up to 10 files (PDF, DOCX, XLSX, CSV, TXT)'}
-              </p>
             </div>
 
-            <div className="space-y-1.5">
-              <label className="text-xs text-slate-400 flex items-center gap-1.5">
-                <Globe className="w-3.5 h-3.5 text-blue-400" /> External Reference URLs (comma separated)
+            <div>
+              <label className="field-label flex items-center gap-1.5">
+                <FileCode className="w-3.5 h-3.5 text-indigo-600" />
+                <span>2. Natural-Language Policy / Rulebook</span>
+              </label>
+              <textarea
+                rows={6}
+                value={rulebookText}
+                onChange={(e) => setRulebookText(e.target.value)}
+                placeholder="Paste natural-language compliance rules..."
+                className="field font-mono text-xs leading-relaxed"
+              />
+            </div>
+
+            <div>
+              <label className="field-label flex items-center gap-1.5">
+                <Upload className="w-3.5 h-3.5 text-emerald-600" />
+                <span>3. Target Documents (PDF, DOCX, XLSX, TXT)</span>
+              </label>
+              <div className="border-2 border-dashed border-[#CBD5E1] hover:border-blue-500 rounded-2xl p-5 text-center transition-colors cursor-pointer relative bg-[#F4F7FC]">
+                <input
+                  type="file"
+                  multiple
+                  onChange={handleFileChange}
+                  className="absolute inset-0 opacity-0 cursor-pointer"
+                />
+                <FileText className="w-6 h-6 mx-auto mb-2 text-blue-600" />
+                <p className="text-xs text-[#060C1D] font-semibold">Click or drop audit files here</p>
+                <p className="text-[11px] text-slate-500 mt-1">
+                  {selectedFiles.length > 0
+                    ? `${selectedFiles.length} file(s): ${selectedFiles.map((f) => f.name).join(', ')}`
+                    : 'Up to 10 files (PDF, DOCX, XLSX, CSV, TXT)'}
+                </p>
+              </div>
+            </div>
+
+            <div>
+              <label className="field-label flex items-center gap-1.5">
+                <Globe className="w-3.5 h-3.5 text-blue-600" />
+                <span>External Reference URLs (optional)</span>
               </label>
               <input
                 type="text"
                 value={urls}
                 onChange={(e) => setUrls(e.target.value)}
                 placeholder="https://example.com/vendor-guidelines"
-                className="w-full text-xs bg-black/40 border border-white/10 rounded-xl p-2.5 text-slate-200 placeholder-slate-600 focus:outline-none focus:border-cyan-500/50"
+                className="field text-xs"
               />
             </div>
 
             <button
+              type="button"
               onClick={handleStartInvestigation}
               disabled={isProcessing}
-              className="w-full py-3 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 text-white text-xs font-semibold tracking-wide flex items-center justify-center gap-2 hover:opacity-95 transition disabled:opacity-50"
+              className="btn-primary btn-primary-shimmer w-full py-3.5 text-sm font-bold"
             >
-              {isProcessing ? (
-                <>
-                  <RefreshCw className="w-4 h-4 animate-spin" />
-                  Running Stage {activeStage}/4...
-                </>
-              ) : (
-                <>
-                  <Play className="w-4 h-4 fill-white" />
-                  Launch Investigation Kernel
-                </>
-              )}
+              <Play className="w-4 h-4" />
+              <span>
+                {isProcessing
+                  ? `Running Stage ${activeStage}/4...`
+                  : 'Launch Investigation Kernel'}
+              </span>
             </button>
           </div>
 
-          {/* Past Investigations Mini Drawer */}
+          {/* Past Investigations */}
           {pastInvestigations.length > 0 && (
-            <div className="rounded-2xl border border-white/10 bg-white/[0.02] p-4 space-y-3">
-              <h3 className="text-xs font-semibold text-slate-400 uppercase tracking-wider">Past Investigations</h3>
-              <div className="divide-y divide-white/5 max-h-48 overflow-y-auto">
-                {pastInvestigations.slice(0, 5).map(inv => (
-                  <div
+            <div className="card p-5 space-y-3">
+              <div className="flex items-center justify-between">
+                <h3 className="eyebrow text-slate-500 flex items-center gap-1.5">
+                  <Clock className="w-3.5 h-3.5" /> Past Investigations
+                </h3>
+                <span className="font-mono text-[10px] text-slate-400">
+                  {pastInvestigations.length} saved
+                </span>
+              </div>
+              <div className="divide-y divide-[#E2EAF4] max-h-52 overflow-y-auto">
+                {pastInvestigations.slice(0, 6).map((inv) => (
+                  <button
+                    type="button"
                     key={inv._id || inv.id}
                     onClick={() => setCurrentResult(inv)}
-                    className="py-2 px-1 hover:bg-white/5 cursor-pointer flex items-center justify-between text-xs transition rounded"
+                    className="w-full text-left py-2.5 px-2 hover:bg-[#F4F7FC] flex items-center justify-between gap-3 text-xs transition rounded-lg"
                   >
-                    <span className="truncate max-w-[200px] text-slate-300 font-medium">{inv.objective}</span>
-                    <span className="text-[10px] text-slate-500 font-mono">
+                    <span className="truncate text-[#060C1D] font-semibold">{inv.objective}</span>
+                    <span className="px-2 py-0.5 rounded font-mono text-[10px] uppercase bg-[#F4F7FC] border border-[#E2EAF4] text-slate-600 shrink-0">
                       {inv.ruleEngineResult?.status || 'Done'}
                     </span>
-                  </div>
+                  </button>
                 ))}
               </div>
             </div>
           )}
         </div>
 
-        {/* Right Column: Execution Output & Tabs (7 cols) */}
+        {/* Right Column: Kernel Output */}
         <div className="lg:col-span-7 space-y-6">
-          {/* Active Processing Pipeline Indicator */}
-          {isProcessing && (
-            <div className="p-6 rounded-2xl border border-cyan-500/30 bg-cyan-950/20 space-y-4 animate-pulse">
-              <h3 className="text-sm font-semibold text-cyan-300 flex items-center gap-2">
-                <RefreshCw className="w-4 h-4 animate-spin text-cyan-400" />
-                Executing Asynchronous Audit Kernel
-              </h3>
-              <div className="grid grid-cols-4 gap-2 text-center text-[10px]">
-                <div className={`p-2 rounded-lg border ${activeStage >= 1 ? 'border-cyan-400 bg-cyan-500/20 text-cyan-200' : 'border-white/10 text-slate-500'}`}>
-                  1. Document Extraction
-                </div>
-                <div className={`p-2 rounded-lg border ${activeStage >= 2 ? 'border-purple-400 bg-purple-500/20 text-purple-200' : 'border-white/10 text-slate-500'}`}>
-                  2. Policy Compiler
-                </div>
-                <div className={`p-2 rounded-lg border ${activeStage >= 3 ? 'border-blue-400 bg-blue-500/20 text-blue-200' : 'border-white/10 text-slate-500'}`}>
-                  3. 3-Valued Kleene Engine
-                </div>
-                <div className={`p-2 rounded-lg border ${activeStage >= 4 ? 'border-emerald-400 bg-emerald-500/20 text-emerald-200' : 'border-white/10 text-slate-500'}`}>
-                  4. Evidence Graph
-                </div>
+          {isProcessing ? (
+            <div className="card p-6 sm:p-8 space-y-6">
+              <OmniCheckLoader
+                accent="cyan"
+                size="md"
+                label={STAGE_LABELS[Math.min(Math.max(activeStage - 1, 0), STAGE_LABELS.length - 1)]}
+                sublabel="Compiling formal policy constraints and running 3-valued Kleene verification."
+              />
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center font-mono text-[10px]">
+                {[
+                  '1. Extraction',
+                  '2. Compiler',
+                  '3. Kleene Logic',
+                  '4. PROV-O Graph',
+                ].map((stage, idx) => (
+                  <div
+                    key={stage}
+                    className={`p-2.5 rounded-xl border font-bold ${
+                      activeStage >= idx + 1
+                        ? 'border-blue-300 bg-blue-50 text-blue-800'
+                        : 'border-[#E2EAF4] bg-[#F4F7FC] text-slate-400'
+                    }`}
+                  >
+                    {stage}
+                  </div>
+                ))}
               </div>
             </div>
-          )}
-
-          {currentResult ? (
-            <div className="rounded-2xl border border-white/10 bg-white/[0.02] p-6 space-y-6">
+          ) : currentResult ? (
+            <div className="card p-6 space-y-6">
               {/* Verdict Header */}
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-white/10">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-[#E2EAF4]">
                 <div>
-                  <div className="text-[11px] font-mono text-slate-400">AUDIT VERDICT</div>
-                  <div className="mt-1">{getStatusBadge(currentResult.ruleEngineResult?.status)}</div>
-                </div>
-                <div className="flex items-center gap-4 text-xs font-mono text-slate-400">
-                  <div>
-                    <span className="text-slate-500">Score:</span>{' '}
-                    <span className="text-slate-200 font-bold">{currentResult.ruleEngineResult?.complianceScore || 0}%</span>
+                  <div className="font-mono text-[10px] uppercase tracking-wider text-slate-500">
+                    Deterministic Audit Verdict
                   </div>
-                  <div>
-                    <span className="text-slate-500">Latency:</span>{' '}
-                    <span className="text-slate-200 font-bold">{currentResult.metrics?.latencyMs || 0}ms</span>
+                  <div className="mt-1.5">{getStatusBadge(currentResult.ruleEngineResult?.status)}</div>
+                </div>
+                <div className="flex items-center gap-4 font-mono text-xs">
+                  <div className="px-3 py-2 rounded-xl bg-[#F4F7FC] border border-[#E2EAF4]">
+                    <span className="text-slate-500">Score: </span>
+                    <strong className="text-[#060C1D]">
+                      {currentResult.ruleEngineResult?.complianceScore || 0}%
+                    </strong>
+                  </div>
+                  <div className="px-3 py-2 rounded-xl bg-[#F4F7FC] border border-[#E2EAF4]">
+                    <span className="text-slate-500">Latency: </span>
+                    <strong className="text-[#060C1D]">
+                      {currentResult.metrics?.latencyMs || 0}ms
+                    </strong>
                   </div>
                 </div>
               </div>
 
-              {/* Rationale Summary */}
-              <div className="p-3.5 rounded-xl bg-white/[0.03] border border-white/5 text-xs text-slate-300">
-                <p className="font-semibold text-slate-200 mb-1">Executive Summary:</p>
-                {currentResult.ruleEngineResult?.summary || 'Evaluation concluded.'}
+              {/* Executive Summary */}
+              <div className="p-4 rounded-2xl bg-[#F4F7FC] border border-[#E2EAF4] text-xs text-slate-700 leading-relaxed">
+                <p className="font-mono text-[10px] font-bold uppercase tracking-wider text-blue-700 mb-1">
+                  Executive Summary
+                </p>
+                {currentResult.ruleEngineResult?.summary || 'Deterministic evaluation concluded.'}
               </div>
 
-              {/* Navigation Tabs */}
-              <div className="flex items-center gap-2 border-b border-white/10 pb-2">
+              {/* Result Tabs */}
+              <div className="flex flex-wrap items-center gap-1.5 border-b border-[#E2EAF4] pb-3">
                 {[
                   { id: 'overview', label: 'Evaluation Matrix' },
                   { id: 'rules', label: `Compiled Rules (${currentResult.compiledRules?.length || 0})` },
-                  { id: 'graph', label: 'Evidence Graph (W3C PROV-O)' },
-                  { id: 'facts', label: 'Extracted Facts' }
-                ].map(t => (
+                  { id: 'graph', label: 'Evidence Graph (PROV-O)' },
+                  { id: 'facts', label: 'Extracted Facts' },
+                ].map((t) => (
                   <button
                     key={t.id}
+                    type="button"
                     onClick={() => setSelectedTab(t.id)}
-                    className={`text-xs px-3 py-1.5 rounded-lg transition font-medium ${
-                      selectedTab === t.id 
-                        ? 'bg-cyan-500/20 text-cyan-400 border border-cyan-500/30' 
-                        : 'text-slate-400 hover:text-slate-200'
+                    className={`text-xs px-3.5 py-2 rounded-xl transition font-semibold ${
+                      selectedTab === t.id
+                        ? 'bg-[#060C1D] text-white shadow-xs'
+                        : 'text-slate-600 hover:bg-[#F4F7FC] hover:text-[#060C1D]'
                     }`}
                   >
                     {t.label}
@@ -353,27 +395,31 @@ export default function ComplianceInvestigation() {
                 ))}
               </div>
 
-              {/* Tab 1: Evaluation Matrix */}
+              {/* Tab 1: Kleene Evaluation Matrix */}
               {selectedTab === 'overview' && (
-                <div className="space-y-4">
-                  <h4 className="text-xs font-semibold text-slate-400 uppercase tracking-wider">
-                    Deterministic 3-Valued Kleene Evaluation
+                <div className="space-y-3">
+                  <h4 className="eyebrow text-slate-500">
+                    Deterministic 3-Valued Kleene Rule Evaluation
                   </h4>
-                  <div className="divide-y divide-white/5 border border-white/10 rounded-xl overflow-hidden bg-black/40">
+                  <div className="divide-y divide-[#E2EAF4] border border-[#E2EAF4] rounded-2xl overflow-hidden bg-white">
                     {(currentResult.ruleEngineResult?.ruleEvaluations || []).map((ev, i) => (
-                      <div key={i} className="p-3.5 space-y-1.5 text-xs">
-                        <div className="flex items-center justify-between">
-                          <span className="font-mono text-cyan-400 font-semibold">{ev.ruleId}</span>
-                          <span className={`px-2 py-0.5 rounded text-[10px] font-semibold uppercase ${
-                            ev.verdict === 'compliant' ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30' :
-                            ev.verdict === 'violation' ? 'bg-rose-500/20 text-rose-400 border border-rose-500/30' :
-                            'bg-amber-500/20 text-amber-400 border border-amber-500/30'
-                          }`}>
+                      <div key={i} className="p-4 space-y-2 text-xs">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-mono text-blue-700 font-bold">{ev.ruleId}</span>
+                          <span
+                            className={`px-2.5 py-0.5 rounded-full font-mono text-[10px] font-bold uppercase border ${
+                              ev.verdict === 'compliant'
+                                ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                : ev.verdict === 'violation'
+                                ? 'bg-rose-50 text-rose-700 border-rose-200'
+                                : 'bg-amber-50 text-amber-800 border-amber-200'
+                            }`}
+                          >
                             {ev.verdict}
                           </span>
                         </div>
-                        <p className="text-slate-300 font-sans">{ev.sourceText}</p>
-                        <p className="text-[11px] text-slate-400 font-mono bg-white/[0.02] p-2 rounded">
+                        <p className="text-[#060C1D] font-medium">{ev.sourceText}</p>
+                        <p className="text-[11px] text-slate-600 font-mono bg-[#F4F7FC] border border-[#E2EAF4] p-2.5 rounded-xl">
                           {ev.rationale}
                         </p>
                       </div>
@@ -384,28 +430,28 @@ export default function ComplianceInvestigation() {
 
               {/* Tab 2: Compiled Rules */}
               {selectedTab === 'rules' && (
-                <div className="space-y-4">
-                  <h4 className="text-xs font-semibold text-slate-400 uppercase tracking-wider">
-                    Policy Compiler Schema: r = (t, e, c, &tau;, q, x, a, &gamma;, s)
+                <div className="space-y-3">
+                  <h4 className="eyebrow text-slate-500">
+                    Policy Compiler Schema: r = (t, e, c, τ, q, x, a, γ, s)
                   </h4>
                   <div className="space-y-3">
                     {(currentResult.compiledRules || []).map((rule, idx) => (
-                      <div key={idx} className="p-4 rounded-xl border border-white/10 bg-black/40 space-y-2 text-xs">
+                      <div key={idx} className="p-4 rounded-2xl border border-[#E2EAF4] bg-[#F4F7FC] space-y-2.5 text-xs">
                         <div className="flex items-center justify-between">
-                          <span className="px-2 py-0.5 rounded bg-purple-500/20 text-purple-300 font-mono text-[10px]">
+                          <span className="px-2.5 py-0.5 rounded-full bg-indigo-50 text-indigo-800 border border-indigo-200 font-mono text-[10px] font-bold">
                             {rule.rule_type} : {rule.entity}
                           </span>
-                          <span className="text-[10px] font-mono text-slate-400">
+                          <span className="font-mono text-[10px] font-semibold text-slate-500">
                             Confidence: {Math.round((rule.confidence || 0.8) * 100)}%
                           </span>
                         </div>
-                        <p className="text-slate-200 font-medium">"{rule.source_text}"</p>
-                        <pre className="p-2.5 rounded bg-black/60 text-[11px] font-mono text-cyan-300/90 overflow-x-auto">
+                        <p className="text-[#060C1D] font-semibold">&ldquo;{rule.source_text}&rdquo;</p>
+                        <pre className="p-3 rounded-xl bg-[#060C1D] text-[11px] font-mono text-cyan-200 overflow-x-auto">
                           {JSON.stringify(rule.condition, null, 2)}
                         </pre>
                         {rule.required_evidence?.length > 0 && (
-                          <div className="text-[10px] text-emerald-400">
-                            Required Evidence: {rule.required_evidence.map(e => e.type).join(', ')}
+                          <div className="font-mono text-[11px] text-emerald-700 font-semibold">
+                            Required Evidence: {rule.required_evidence.map((e) => e.type).join(', ')}
                           </div>
                         )}
                       </div>
@@ -414,24 +460,31 @@ export default function ComplianceInvestigation() {
                 </div>
               )}
 
-              {/* Tab 3: Evidence Graph */}
+              {/* Tab 3: W3C PROV-O Evidence Graph */}
               {selectedTab === 'graph' && (
                 <EvidenceGraphVisualizer graphData={currentResult.evidenceGraph} />
               )}
 
-              {/* Tab 4: Facts */}
+              {/* Tab 4: Extracted Facts */}
               {selectedTab === 'facts' && (
-                <div className="p-4 rounded-xl border border-white/10 bg-black/50">
-                  <pre className="text-xs font-mono text-slate-300 overflow-x-auto">
+                <div className="p-4 rounded-2xl bg-[#060C1D] border border-slate-800">
+                  <pre className="text-xs font-mono text-cyan-200 overflow-x-auto">
                     {JSON.stringify(currentResult.extractedFacts, null, 2)}
                   </pre>
                 </div>
               )}
             </div>
           ) : (
-            <div className="p-16 text-center text-slate-500 border border-dashed border-white/10 rounded-2xl flex flex-col items-center justify-center space-y-3">
-              <ShieldCheck className="w-10 h-10 opacity-30 text-cyan-400" />
-              <p className="text-sm">Configure your objective and documents on the left, then launch the audit kernel.</p>
+            <div className="card p-16 text-center flex flex-col items-center justify-center space-y-3 border-dashed border-2 border-[#CBD5E1]">
+              <div className="h-14 w-14 rounded-2xl bg-cyan-50 border border-cyan-200 text-cyan-700 flex items-center justify-center">
+                <ShieldCheck className="w-7 h-7" />
+              </div>
+              <h3 className="font-display font-bold text-lg text-[#060C1D]">
+                Audit Kernel Standing By
+              </h3>
+              <p className="text-xs sm:text-sm text-slate-500 max-w-md">
+                Configure your investigation objective, policy rules, and documents on the left, then launch the deterministic Kleene compliance kernel.
+              </p>
             </div>
           )}
         </div>
@@ -439,4 +492,3 @@ export default function ComplianceInvestigation() {
     </div>
   );
 }
-

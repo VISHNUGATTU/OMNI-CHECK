@@ -4,6 +4,7 @@ import { API_BASE_URL, API_ORIGIN } from '../services/api';
 import { MODE_THEMES, getClientModeTheme } from '../data/modeThemes';
 import ModeIcon from '../components/ui/ModeIcon';
 import TopicIcon from '../components/ui/TopicIcon';
+import { OmniCheckLoader } from '../components/brand/OmniCheckBrand';
 import {
   FiSliders,
   FiFileText,
@@ -23,6 +24,8 @@ import {
   FiSearch,
   FiExternalLink,
   FiArrowRight,
+  FiChevronDown,
+  FiChevronUp,
   FiX
 } from 'react-icons/fi';
 
@@ -560,9 +563,8 @@ export default function HRDashboard() {
   });
 
   const activeModeTheme = getClientModeTheme(activeMode);
-  const activeDark = activeModeTheme.dark || {};
+  const activeColors = activeModeTheme.colors || {};
   const customizingTheme = getClientModeTheme(customizingMode);
-  const customDark = customizingTheme.dark || {};
 
   const sections = [
     {
@@ -607,79 +609,71 @@ export default function HRDashboard() {
   };
 
   return (
-    <div className="relative min-h-[calc(100vh-5rem)] bg-[#0a0a0a] text-slate-100 pb-20">
-      {/* Subtle Ambient Glow */}
-      <div
-        className="pointer-events-none fixed inset-0 z-0 transition-all duration-700"
-        style={{
-          background: `radial-gradient(circle at 20% 10%, ${activeDark.glow || 'rgba(168,85,247,0.12)'}, transparent 45%)`
-        }}
-      />
-
+    <div className="min-h-[calc(100vh-4rem)] bg-[#F4F7FC] text-slate-900 pb-16">
       {/* Floating Toast Notification */}
       {toastMessage && (
-        <div className="fixed bottom-6 right-6 z-50 flex items-center gap-2.5 px-4 py-3 rounded-2xl bg-[#16161a]/95 border border-emerald-500/30 text-emerald-300 text-xs font-semibold shadow-2xl backdrop-blur-xl">
+        <div className="fixed bottom-6 right-6 z-50 flex items-center gap-2.5 px-4 py-3 rounded-2xl bg-[#060C1D] border border-cyan-400/30 text-white text-xs font-semibold shadow-lift">
           <FiCheckCircle className="w-4 h-4 text-emerald-400 flex-shrink-0" />
           <span>{toastMessage}</span>
         </div>
       )}
 
-      <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 space-y-6">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 space-y-6">
         {/* ========================================================= */}
-        {/* COMPACT EXECUTIVE HEADER BAR                              */}
+        {/* COMPACT MIDNIGHT SAPPHIRE COMMAND HEADER BANNER           */}
         {/* ========================================================= */}
-        <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 pb-5 border-b border-white/[0.08]">
-          <div>
-            <div className="flex items-center gap-3">
-              <h1 className="text-xl sm:text-2xl font-bold text-white tracking-tight">
+        <div className="relative dark-hero rounded-2xl border border-white/10 p-6 overflow-hidden shadow-lift text-white">
+          <div className="pointer-events-none absolute inset-0 coord-grid opacity-25" />
+          <div className="relative z-10 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+            <div>
+              <div className="flex flex-wrap items-center gap-3">
+                <span className="font-mono text-[10px] uppercase tracking-[0.2em] text-cyan-300 font-semibold">
+                  HR GOVERNANCE CONSOLE
+                </span>
+                <span className={`inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full text-xs font-semibold border ${activeModeTheme.dark?.badge || 'bg-white/10 text-white border-white/20'}`}>
+                  <span className="w-1.5 h-1.5 rounded-full bg-current animate-pulse" />
+                  <ModeIcon mode={activeMode} className="w-3.5 h-3.5" />
+                  <span>{activeModeTheme.name}</span>
+                </span>
+              </div>
+              <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-white tracking-tight mt-1.5">
                 HR Command Console
               </h1>
-              <span
-                className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold border ${
-                  activeDark.badge || 'bg-white/10 text-white border-white/20'
-                }`}
-              >
-                <span className="w-1.5 h-1.5 rounded-full bg-current animate-pulse" />
-                <ModeIcon mode={activeMode} className="w-3.5 h-3.5" />
-                <span>{activeModeTheme.name}</span>
-              </span>
+              <p className="text-xs sm:text-sm text-slate-300 mt-1">
+                Manage evaluation modes, zero-latency question sequences, candidate rosters, and executive PDF reports.
+              </p>
             </div>
-            <p className="text-xs sm:text-sm text-slate-400 mt-1">
-              Manage evaluation modes, question sequences, candidate rosters, and PDF reports.
-            </p>
-          </div>
 
-          {/* Quick Global Actions */}
-          <div className="flex items-center gap-2.5">
-            <button
-              type="button"
-              onClick={() => handleCopyLink(activeMode)}
-              className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold bg-white/[0.04] hover:bg-white/[0.09] text-slate-200 border border-white/10 transition-colors cursor-pointer"
-            >
-              {copiedLink === activeMode ? (
-                <>
-                  <FiCheck className="w-3.5 h-3.5 text-emerald-400" />
-                  <span className="text-emerald-300">Link Copied</span>
-                </>
-              ) : (
-                <>
-                  <FiLink className="w-3.5 h-3.5 text-slate-400" />
-                  <span>Copy Portal Link</span>
-                </>
-              )}
-            </button>
+            {/* Quick Global Actions */}
+            <div className="flex flex-wrap items-center gap-2.5">
+              <button
+                type="button"
+                onClick={() => handleCopyLink(activeMode)}
+                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-semibold bg-white/[0.08] hover:bg-white/[0.14] text-white border border-white/15 transition-colors cursor-pointer"
+              >
+                {copiedLink === activeMode ? (
+                  <>
+                    <FiCheck className="w-3.5 h-3.5 text-emerald-400" />
+                    <span className="text-emerald-300">Link Copied</span>
+                  </>
+                ) : (
+                  <>
+                    <FiLink className="w-3.5 h-3.5 text-cyan-300" />
+                    <span>Copy Portal Link</span>
+                  </>
+                )}
+              </button>
 
-            <a
-              href={`/employee?mode=${activeMode}`}
-              target="_blank"
-              rel="noreferrer"
-              className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all ${
-                activeDark.button || 'bg-white text-black'
-              }`}
-            >
-              <span>Open Portal</span>
-              <FiExternalLink className="w-3.5 h-3.5" />
-            </a>
+              <a
+                href={`/employee?mode=${activeMode}`}
+                target="_blank"
+                rel="noreferrer"
+                className="btn-primary-shimmer inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold"
+              >
+                <span>Open Portal</span>
+                <FiExternalLink className="w-3.5 h-3.5" />
+              </a>
+            </div>
           </div>
         </div>
 
@@ -697,39 +691,41 @@ export default function HRDashboard() {
                 onClick={() => setActiveSection(sec.id)}
                 className={`group text-left p-4 rounded-2xl border transition-all cursor-pointer flex items-start justify-between ${
                   isActive
-                    ? `bg-[#141418] ${activeDark.cardBorder || 'border-white/25'} shadow-lg`
-                    : 'bg-[#111113]/60 border-white/[0.06] hover:border-white/15 hover:bg-[#141418]/60'
+                    ? 'bg-[#060C1D] border-[#060C1D] text-white shadow-cobalt'
+                    : 'bg-white border-[#E2EAF4] hover:border-blue-300 hover:shadow-card'
                 }`}
               >
                 <div className="flex items-start gap-3">
                   <div
                     className={`p-2.5 rounded-xl border transition-colors ${
                       isActive
-                        ? activeDark.badge || 'bg-white/10 text-white border-white/20'
-                        : 'bg-white/[0.03] border-white/[0.06] text-slate-400 group-hover:text-slate-200'
+                        ? 'bg-gradient-to-br from-indigo-600/40 to-cyan-500/30 border-cyan-400/30 text-cyan-300'
+                        : 'bg-[#F4F7FC] border-[#E2EAF4] text-blue-600 group-hover:bg-blue-50'
                     }`}
                   >
                     <Icon className="w-4 h-4" />
                   </div>
                   <div>
                     <div className="flex items-center gap-2">
-                      <span className="text-[10px] font-mono uppercase tracking-wider text-slate-500">
+                      <span className={`text-[10px] font-mono uppercase tracking-wider ${isActive ? 'text-cyan-300' : 'text-slate-400'}`}>
                         {sec.step}
                       </span>
-                      <span className={`text-sm font-bold ${isActive ? 'text-white' : 'text-slate-300'}`}>
+                      <span className={`font-display text-sm font-bold ${isActive ? 'text-white' : 'text-[#060C1D]'}`}>
                         {sec.label}
                       </span>
                     </div>
-                    <p className="text-xs text-slate-500 mt-0.5 line-clamp-1">{sec.desc}</p>
+                    <p className={`text-xs mt-0.5 line-clamp-1 ${isActive ? 'text-slate-300' : 'text-slate-500'}`}>
+                      {sec.desc}
+                    </p>
                   </div>
                 </div>
 
                 {typeof sec.badge === 'number' && sec.badge > 0 && (
                   <span
-                    className={`text-[11px] font-bold px-2 py-0.5 rounded-full ${
+                    className={`text-[11px] font-mono font-bold px-2 py-0.5 rounded-full ${
                       isActive
-                        ? 'bg-white/15 text-white'
-                        : 'bg-white/[0.05] text-slate-400'
+                        ? 'bg-cyan-400/20 text-cyan-200 border border-cyan-400/30'
+                        : 'bg-blue-50 text-blue-700 border border-blue-200'
                     }`}
                   >
                     {sec.badge}
@@ -744,12 +740,11 @@ export default function HRDashboard() {
         {/* WORKSPACE 1: ASSESSMENT MODE SELECTION                    */}
         {/* ========================================================= */}
         {activeSection === 'modes' && (
-          <div className="space-y-6">
-            {/* Clean 2x2 Mode Grid */}
+          <div className="space-y-5">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               {Object.values(MODE_THEMES).map((m) => {
                 const isSelected = activeMode === m.id;
-                const mDark = m.dark || {};
+                const mColors = m.colors || {};
                 const mData = modeTopicsData[m.id] || {};
                 const totalQ = mData.totalQuestions || 8;
                 const mcqQ = mData.mcqCount || 2;
@@ -758,64 +753,48 @@ export default function HRDashboard() {
                   <div
                     key={m.id}
                     onClick={() => handleSelectMode(m.id)}
-                    className={`relative p-6 rounded-2xl border transition-all cursor-pointer bg-[#111113]/90 flex flex-col justify-between ${
+                    className={`relative p-6 rounded-2xl border transition-all cursor-pointer bg-white flex flex-col justify-between ${
                       isSelected
-                        ? `${mDark.cardBorder || 'border-white/30'} ring-1 ring-white/10`
-                        : 'border-white/[0.07] hover:border-white/20'
+                        ? 'border-blue-600 ring-2 ring-blue-600/15 shadow-lift'
+                        : 'border-[#E2EAF4] hover:border-blue-300 shadow-card'
                     }`}
-                    style={
-                      isSelected
-                        ? { boxShadow: `0 12px 40px -12px ${mDark.glowStrong || 'rgba(0,0,0,0.5)'}` }
-                        : undefined
-                    }
                   >
                     <div>
-                      {/* Card Top Row */}
                       <div className="flex items-start justify-between gap-4 mb-3">
                         <div className="flex items-center gap-3.5">
-                          <span
-                            className={`p-3 rounded-xl border flex items-center justify-center ${
-                              mDark.badge || 'bg-white/5 border-white/10 text-white'
-                            }`}
-                          >
+                          <span className={`p-3 rounded-xl border flex items-center justify-center ${mColors.badgeBg} ${mColors.badgeText} ${mColors.badgeBorder}`}>
                             <ModeIcon mode={m.id} className="w-5 h-5" />
                           </span>
                           <div>
-                            <h3 className="text-base font-bold text-white">{m.name}</h3>
-                            <p className={`text-xs font-medium ${mDark.textAccent || 'text-slate-400'}`}>
+                            <h3 className="font-display text-base font-extrabold text-[#060C1D]">{m.name}</h3>
+                            <p className={`text-xs font-semibold ${mColors.badgeText || 'text-blue-700'}`}>
                               {m.badge}
                             </p>
                           </div>
                         </div>
 
                         {isSelected ? (
-                          <span
-                            className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold border ${
-                              mDark.badge || 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30'
-                            }`}
-                          >
-                            <FiCheck className="w-3.5 h-3.5" /> Active
+                          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-mono font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                            <FiCheck className="w-3.5 h-3.5" /> ACTIVE
                           </span>
                         ) : (
-                          <span className="text-xs font-semibold text-slate-500 hover:text-slate-300 px-2.5 py-1 rounded-lg bg-white/[0.03] border border-white/[0.06]">
+                          <span className="text-xs font-semibold text-slate-500 hover:text-[#060C1D] px-2.5 py-1 rounded-lg bg-[#F4F7FC] border border-[#E2EAF4]">
                             Click to Activate
                           </span>
                         )}
                       </div>
 
-                      {/* Concise Description */}
-                      <p className="text-xs text-slate-400 leading-relaxed mb-5">
+                      <p className="text-xs text-slate-600 leading-relaxed mb-5">
                         {m.description}
                       </p>
                     </div>
 
-                    {/* Card Footer: Key Pills + Actions */}
-                    <div className="pt-4 border-t border-white/[0.06] flex flex-wrap items-center justify-between gap-2">
+                    <div className="pt-4 border-t border-[#E2EAF4] flex flex-wrap items-center justify-between gap-2">
                       <div className="flex items-center gap-2">
-                        <span className="text-[11px] font-semibold px-2.5 py-1 rounded-lg bg-white/[0.04] text-slate-300 border border-white/[0.07]">
+                        <span className="text-[11px] font-mono font-semibold px-2.5 py-1 rounded-lg bg-[#F4F7FC] text-[#060C1D] border border-[#E2EAF4]">
                           {totalQ} Questions ({mcqQ} MCQs)
                         </span>
-                        <span className="text-[11px] font-medium px-2.5 py-1 rounded-lg bg-white/[0.03] text-slate-400 border border-white/[0.06]">
+                        <span className="text-[11px] font-medium px-2.5 py-1 rounded-lg bg-[#F4F7FC] text-slate-600 border border-[#E2EAF4]">
                           {m.id === 'hiring'
                             ? 'No Burnout/Attrition'
                             : m.id === 'assessment'
@@ -834,7 +813,7 @@ export default function HRDashboard() {
                             setCustomizingMode(m.id);
                             setActiveSection('flow');
                           }}
-                          className="text-xs px-3 py-1.5 rounded-lg bg-white/[0.04] hover:bg-white/[0.09] text-slate-200 border border-white/10 font-semibold transition-colors cursor-pointer"
+                          className="text-xs px-3 py-1.5 rounded-lg bg-[#F4F7FC] hover:bg-blue-50 text-[#060C1D] border border-[#E2EAF4] hover:border-blue-300 font-semibold transition-colors cursor-pointer"
                         >
                           Configure Flow
                         </button>
@@ -844,12 +823,12 @@ export default function HRDashboard() {
                             e.stopPropagation();
                             handleCopyLink(m.id);
                           }}
-                          className="text-xs px-3 py-1.5 rounded-lg bg-white/[0.04] hover:bg-white/[0.09] text-slate-300 border border-white/10 font-semibold transition-colors flex items-center gap-1 cursor-pointer"
+                          className="text-xs px-3 py-1.5 rounded-lg bg-[#F4F7FC] hover:bg-blue-50 text-slate-700 border border-[#E2EAF4] font-semibold transition-colors flex items-center gap-1 cursor-pointer"
                         >
                           {copiedLink === m.id ? (
-                            <FiCheck className="w-3.5 h-3.5 text-emerald-400" />
+                            <FiCheck className="w-3.5 h-3.5 text-emerald-600" />
                           ) : (
-                            <FiLink className="w-3.5 h-3.5" />
+                            <FiLink className="w-3.5 h-3.5 text-blue-600" />
                           )}
                           <span>{copiedLink === m.id ? 'Copied' : 'Link'}</span>
                         </button>
@@ -861,16 +840,16 @@ export default function HRDashboard() {
             </div>
 
             {/* Clean Next-Step Flow Bar */}
-            <div className="p-5 rounded-2xl bg-[#111113]/90 border border-white/[0.08] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+            <div className="card p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
               <div className="flex items-center gap-3.5">
-                <div className={`p-2.5 rounded-xl border ${activeDark.badge || 'bg-white/10'}`}>
+                <div className={`p-2.5 rounded-xl border ${activeColors.badgeBg} ${activeColors.badgeText} ${activeColors.badgeBorder}`}>
                   <FiLayers className="w-4 h-4" />
                 </div>
                 <div>
-                  <h4 className="text-sm font-bold text-white">
+                  <h4 className="font-display text-sm font-bold text-[#060C1D]">
                     Want to adjust topics or question counts for {activeModeTheme.name}?
                   </h4>
-                  <p className="text-xs text-slate-400">
+                  <p className="text-xs text-slate-500">
                     Customize which competencies are tested and preview the zero-latency question sequence.
                   </p>
                 </div>
@@ -882,9 +861,7 @@ export default function HRDashboard() {
                   setCustomizingMode(activeMode);
                   setActiveSection('flow');
                 }}
-                className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold transition-all cursor-pointer self-start sm:self-center ${
-                  activeDark.buttonSecondary || 'bg-white/10 text-white border border-white/20'
-                }`}
+                className="btn-primary inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold cursor-pointer self-start sm:self-center"
               >
                 <span>Customize Question Flow</span>
                 <FiArrowRight className="w-3.5 h-3.5" />
@@ -904,14 +881,15 @@ export default function HRDashboard() {
           const dispersedSeq = currentModeData.dispersedTopics || [];
 
           return (
-            <div className="space-y-6">
+            <div className="space-y-5">
               {/* Top Control Bar: Mode Selector + Save/Reset */}
-              <div className="p-5 rounded-2xl bg-[#111113]/90 border border-white/[0.08] flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+              <div className="card p-5 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-xs font-semibold text-slate-400 mr-1">Editing Mode:</span>
+                  <span className="text-xs font-mono font-semibold uppercase tracking-wider text-slate-500 mr-1">
+                    Editing Mode:
+                  </span>
                   {Object.values(MODE_THEMES).map((m) => {
                     const isCurrent = customizingMode === m.id;
-                    const mDark = m.dark || {};
                     return (
                       <button
                         key={m.id}
@@ -919,8 +897,8 @@ export default function HRDashboard() {
                         onClick={() => setCustomizingMode(m.id)}
                         className={`px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-2 transition-all cursor-pointer border ${
                           isCurrent
-                            ? `${mDark.badge || 'bg-white/10 text-white border-white/20'}`
-                            : 'bg-white/[0.02] text-slate-400 hover:text-white hover:bg-white/[0.05] border-white/[0.05]'
+                            ? 'bg-[#060C1D] text-white border-[#060C1D] shadow-sm'
+                            : 'bg-[#F4F7FC] text-slate-600 hover:text-[#060C1D] hover:bg-blue-50 border-[#E2EAF4]'
                         }`}
                       >
                         <ModeIcon mode={m.id} className="w-3.5 h-3.5" />
@@ -938,7 +916,7 @@ export default function HRDashboard() {
                     type="button"
                     onClick={() => handleResetTopics(customizingMode)}
                     disabled={isSavingTopics}
-                    className="px-3.5 py-2 text-xs font-semibold text-slate-300 bg-white/[0.04] hover:bg-white/[0.08] border border-white/10 rounded-xl transition-colors cursor-pointer disabled:opacity-50 flex items-center gap-1.5"
+                    className="px-3.5 py-2 text-xs font-semibold text-slate-600 bg-[#F4F7FC] hover:bg-slate-200/70 border border-[#E2EAF4] rounded-xl transition-colors cursor-pointer disabled:opacity-50 flex items-center gap-1.5"
                   >
                     <FiRotateCcw className="w-3.5 h-3.5" />
                     <span>Reset Defaults</span>
@@ -947,9 +925,7 @@ export default function HRDashboard() {
                     type="button"
                     onClick={() => handleSaveTopics(customizingMode)}
                     disabled={isSavingTopics}
-                    className={`px-4 py-2 text-xs font-bold rounded-xl transition-all flex items-center gap-2 cursor-pointer disabled:opacity-50 ${
-                      customDark.button || 'bg-white text-black'
-                    }`}
+                    className="btn-primary px-4 py-2 text-xs font-bold rounded-xl flex items-center gap-2 cursor-pointer disabled:opacity-50"
                   >
                     <FiSave className="w-3.5 h-3.5" />
                     <span>{isSavingTopics ? 'Saving...' : 'Save Question Flow'}</span>
@@ -958,39 +934,39 @@ export default function HRDashboard() {
               </div>
 
               {/* Visual Sequence Timeline Card */}
-              <div className="p-5 rounded-2xl bg-[#111113]/90 border border-white/[0.08] space-y-4">
+              <div className="card p-5 space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div>
-                    <h3 className="text-sm font-bold text-white flex items-center gap-2">
+                    <h3 className="font-display text-sm font-extrabold text-[#060C1D] flex items-center gap-2">
                       <span>Live Question Sequence</span>
-                      <span className="text-[11px] font-medium text-slate-400">
+                      <span className="text-[11px] font-mono font-medium text-slate-500">
                         ({customizingTheme.name})
                       </span>
                     </h3>
-                    <p className="text-xs text-slate-400 mt-0.5">
+                    <p className="text-xs text-slate-500 mt-0.5">
                       Turn 1 & 2 pre-generate on resume upload • Turn 3+ interleave background follow-ups & skill MCQs.
                     </p>
                   </div>
 
                   {/* Compact Stat Pills */}
-                  <div className="flex items-center gap-2 text-xs">
-                    <span className="px-3 py-1 rounded-lg bg-white/[0.04] border border-white/[0.08] text-slate-200 font-semibold">
+                  <div className="flex flex-wrap items-center gap-2 text-xs font-mono">
+                    <span className="px-3 py-1 rounded-lg bg-[#F4F7FC] border border-[#E2EAF4] text-[#060C1D] font-bold">
                       {totalQ} Total
                     </span>
-                    <span className="px-3 py-1 rounded-lg bg-blue-500/10 border border-blue-500/25 text-blue-300 font-semibold">
+                    <span className="px-3 py-1 rounded-lg bg-blue-50 border border-blue-200 text-blue-700 font-bold">
                       {convQ} Conversational
                     </span>
-                    <span className="px-3 py-1 rounded-lg bg-purple-500/10 border border-purple-500/25 text-purple-300 font-semibold">
+                    <span className="px-3 py-1 rounded-lg bg-indigo-50 border border-indigo-200 text-indigo-700 font-bold">
                       {mcqQ} MCQs
                     </span>
-                    <span className="px-3 py-1 rounded-lg bg-emerald-500/10 border border-emerald-500/25 text-emerald-300 font-semibold">
+                    <span className="px-3 py-1 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-700 font-bold">
                       ~{totalQ * 2}m
                     </span>
                   </div>
                 </div>
 
                 {dispersedSeq.length === 0 ? (
-                  <div className="p-4 rounded-xl bg-rose-500/10 border border-rose-500/25 text-rose-300 text-xs font-semibold flex items-center gap-2">
+                  <div className="p-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-semibold flex items-center gap-2">
                     <FiAlertCircle className="w-4 h-4 flex-shrink-0" />
                     <span>Enable at least one topic below to generate the question flow.</span>
                   </div>
@@ -1013,24 +989,24 @@ export default function HRDashboard() {
                           <div
                             className={`flex items-center gap-2.5 px-3 py-2 rounded-xl border text-xs whitespace-nowrap ${
                               isMcq
-                                ? 'bg-purple-500/15 border-purple-500/35 text-purple-200'
-                                : 'bg-white/[0.04] border-white/10 text-slate-200'
+                                ? 'bg-indigo-50 border-indigo-200 text-indigo-900'
+                                : 'bg-[#F4F7FC] border-[#E2EAF4] text-[#060C1D]'
                             }`}
                           >
                             <span
                               className={`text-[10px] font-mono font-bold px-1.5 py-0.5 rounded ${
-                                isMcq ? 'bg-purple-500/30 text-purple-100' : 'bg-white/10 text-white'
+                                isMcq ? 'bg-indigo-600 text-white' : 'bg-[#060C1D] text-white'
                               }`}
                             >
                               Q{idx + 1}
                             </span>
                             <div className="leading-tight">
                               <div className="font-bold">{chipTitle}</div>
-                              <div className="text-[10px] text-slate-400">{stageLabel}</div>
+                              <div className="text-[10px] text-slate-500">{stageLabel}</div>
                             </div>
                           </div>
                           {idx < dispersedSeq.length - 1 && (
-                            <span className="text-slate-600 text-xs select-none">→</span>
+                            <span className="text-slate-400 text-xs select-none">→</span>
                           )}
                         </React.Fragment>
                       );
@@ -1039,14 +1015,14 @@ export default function HRDashboard() {
                 )}
               </div>
 
-              {/* Clean, Compact 2-Column Topic Toggle List */}
-              <div className="p-5 rounded-2xl bg-[#111113]/90 border border-white/[0.08] space-y-4">
-                <div className="flex items-center justify-between">
-                  <h3 className="text-sm font-bold text-white">
+              {/* Clean 2-Column Topic Toggle List */}
+              <div className="card p-5 space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="font-display text-sm font-extrabold text-[#060C1D]">
                     Evaluation Topics & Question Counts
                   </h3>
                   <span className="text-xs text-slate-500">
-                    Toggle topics on/off and set question counts (1–10)
+                    Toggle topics on/off and adjust question counts (1–10)
                   </span>
                 </div>
 
@@ -1064,11 +1040,11 @@ export default function HRDashboard() {
                         key={topicDef.id}
                         className={`p-3.5 rounded-xl border transition-all flex items-center justify-between gap-4 ${
                           isEnabled
-                            ? `bg-white/[0.04] ${customDark.cardBorder || 'border-white/20'}`
-                            : 'bg-white/[0.015] border-white/[0.05] opacity-60 hover:opacity-90'
+                            ? 'bg-white border-blue-200 shadow-sm'
+                            : 'bg-[#F4F7FC]/70 border-[#E2EAF4] opacity-70 hover:opacity-100'
                         }`}
                       >
-                        {/* Left: Toggle + Icon + Title & 1-line description */}
+                        {/* Left: Toggle + Icon + Title */}
                         <div
                           onClick={() => handleToggleTopic(customizingMode, topicDef.id)}
                           className="flex items-center gap-3 cursor-pointer select-none min-w-0 flex-1"
@@ -1079,12 +1055,12 @@ export default function HRDashboard() {
                             aria-checked={isEnabled}
                             className={`relative inline-flex h-5 w-9 flex-shrink-0 rounded-full border transition-colors duration-200 ${
                               isEnabled
-                                ? 'bg-emerald-500 border-emerald-400'
-                                : 'bg-white/10 border-white/15'
+                                ? 'bg-blue-600 border-blue-600'
+                                : 'bg-slate-200 border-slate-300'
                             }`}
                           >
                             <span
-                              className={`inline-block h-3.5 w-3.5 transform rounded-full bg-white transition duration-200 mt-0.5 ${
+                              className={`inline-block h-3.5 w-3.5 transform rounded-full bg-white transition duration-200 mt-0.5 shadow-sm ${
                                 isEnabled ? 'translate-x-4' : 'translate-x-0.5'
                               }`}
                             />
@@ -1093,16 +1069,16 @@ export default function HRDashboard() {
                           <TopicIcon
                             topicId={topicDef.id}
                             className={`w-4 h-4 flex-shrink-0 ${
-                              isEnabled ? customDark.textAccent || 'text-white' : 'text-slate-500'
+                              isEnabled ? 'text-blue-600' : 'text-slate-400'
                             }`}
                           />
 
                           <div className="min-w-0">
                             <div className="flex items-center gap-2">
-                              <span className={`text-xs font-bold truncate ${isEnabled ? 'text-white' : 'text-slate-400'}`}>
+                              <span className={`text-xs font-bold truncate ${isEnabled ? 'text-[#060C1D]' : 'text-slate-500'}`}>
                                 {topicDef.label}
                               </span>
-                              <span className="text-[10px] px-2 py-0.2 rounded bg-white/[0.06] text-slate-400 border border-white/10">
+                              <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-[#F4F7FC] text-slate-600 border border-[#E2EAF4]">
                                 {topicDef.category}
                               </span>
                             </div>
@@ -1112,31 +1088,33 @@ export default function HRDashboard() {
                           </div>
                         </div>
 
-                        {/* Right: Compact Stepper */}
+                        {/* Right: Compact Stepper (ChevronDown / ChevronUp — zero '+' symbol) */}
                         {isEnabled ? (
-                          <div className="flex items-center gap-1.5 flex-shrink-0">
+                          <div className="flex items-center gap-1 flex-shrink-0">
                             <button
                               type="button"
+                              aria-label="Decrease question count"
                               onClick={() => handleChangeTopicCount(customizingMode, topicDef.id, currentCount - 1)}
                               disabled={currentCount <= 1}
-                              className="w-7 h-7 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-white font-bold flex items-center justify-center text-xs disabled:opacity-30 cursor-pointer"
+                              className="w-7 h-7 rounded-lg bg-[#F4F7FC] hover:bg-blue-50 border border-[#E2EAF4] text-[#060C1D] flex items-center justify-center disabled:opacity-30 cursor-pointer"
                             >
-                              -
+                              <FiChevronDown className="w-3.5 h-3.5" />
                             </button>
-                            <span className="w-7 text-center text-xs font-mono font-bold text-white">
+                            <span className="w-7 text-center text-xs font-mono font-bold text-[#060C1D]">
                               {currentCount}
                             </span>
                             <button
                               type="button"
+                              aria-label="Increase question count"
                               onClick={() => handleChangeTopicCount(customizingMode, topicDef.id, currentCount + 1)}
                               disabled={currentCount >= 10}
-                              className="w-7 h-7 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-white font-bold flex items-center justify-center text-xs disabled:opacity-30 cursor-pointer"
+                              className="w-7 h-7 rounded-lg bg-[#F4F7FC] hover:bg-blue-50 border border-[#E2EAF4] text-[#060C1D] flex items-center justify-center disabled:opacity-30 cursor-pointer"
                             >
-                              +
+                              <FiChevronUp className="w-3.5 h-3.5" />
                             </button>
                           </div>
                         ) : (
-                          <span className="text-[11px] text-slate-600 font-medium flex-shrink-0">Off</span>
+                          <span className="text-[11px] font-mono text-slate-400 font-semibold flex-shrink-0">OFF</span>
                         )}
                       </div>
                     );
@@ -1151,17 +1129,17 @@ export default function HRDashboard() {
         {/* WORKSPACE 3: UNIFIED TALENT DIRECTORY (ROSTER + IMPORT)   */}
         {/* ========================================================= */}
         {activeSection === 'directory' && (
-          <div className="bg-[#111113]/90 border border-white/[0.08] rounded-2xl p-6 space-y-5">
+          <div className="card p-6 space-y-5">
             {/* Directory Action Header */}
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
               <div className="relative flex-1 max-w-md">
-                <FiSearch className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                <FiSearch className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
                 <input
                   type="text"
                   value={searchFilter}
                   onChange={(e) => setSearchFilter(e.target.value)}
                   placeholder="Search by ID, Name, or Role..."
-                  className="w-full pl-10 pr-4 py-2.5 bg-[#0a0a0a] border border-white/10 rounded-xl text-xs sm:text-sm text-white placeholder-slate-500 focus:outline-none focus:border-white/30"
+                  className="field pl-10"
                 />
               </div>
 
@@ -1172,9 +1150,9 @@ export default function HRDashboard() {
                     setUploadResult(null);
                     setDirectoryModal('upload');
                   }}
-                  className="px-3.5 py-2 rounded-xl text-xs font-semibold bg-white/[0.04] hover:bg-white/[0.09] text-slate-200 border border-white/10 flex items-center gap-2 cursor-pointer transition-colors"
+                  className="px-3.5 py-2.5 rounded-xl text-xs font-semibold bg-[#F4F7FC] hover:bg-blue-50 text-[#060C1D] border border-[#E2EAF4] flex items-center gap-2 cursor-pointer transition-colors"
                 >
-                  <FiUpload className="w-3.5 h-3.5" />
+                  <FiUpload className="w-3.5 h-3.5 text-blue-600" />
                   <span>Import Excel</span>
                 </button>
 
@@ -1184,9 +1162,7 @@ export default function HRDashboard() {
                     setManualStatus('');
                     setDirectoryModal('manual');
                   }}
-                  className={`px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-2 cursor-pointer transition-all ${
-                    activeDark.button || 'bg-white text-black'
-                  }`}
+                  className="btn-primary px-3.5 py-2.5 rounded-xl text-xs font-bold flex items-center gap-2 cursor-pointer"
                 >
                   <FiUserPlus className="w-3.5 h-3.5" />
                   <span>Add Profile</span>
@@ -1195,7 +1171,7 @@ export default function HRDashboard() {
                 <button
                   type="button"
                   onClick={fetchEmployees}
-                  className="p-2 rounded-xl bg-white/[0.04] hover:bg-white/[0.09] text-slate-300 border border-white/10 cursor-pointer transition-colors"
+                  className="p-2.5 rounded-xl bg-[#F4F7FC] hover:bg-blue-50 text-slate-600 border border-[#E2EAF4] cursor-pointer transition-colors"
                   title="Refresh Directory"
                 >
                   <FiRefreshCw className="w-4 h-4" />
@@ -1205,25 +1181,27 @@ export default function HRDashboard() {
 
             {/* Directory Table */}
             {isLoadingDirectory ? (
-              <div className="text-center py-12 text-slate-400 text-xs">
-                <div className="animate-spin rounded-full h-6 w-6 border-2 border-white/40 border-t-transparent mx-auto mb-2" />
-                Loading employee roster...
-              </div>
+              <OmniCheckLoader
+                size="sm"
+                accent="cobalt"
+                label="LOADING TALENT DIRECTORY..."
+                sublabel="Fetching synced employee records and performance notes."
+              />
             ) : filteredEmployees.length === 0 ? (
-              <div className="text-center py-14 border border-white/[0.06] rounded-2xl bg-[#0a0a0a]/60 space-y-3">
-                <FiUsers className="w-8 h-8 text-slate-600 mx-auto" />
+              <div className="text-center py-14 border border-[#E2EAF4] rounded-2xl bg-[#F4F7FC] space-y-3">
+                <FiUsers className="w-8 h-8 text-slate-400 mx-auto" />
                 <div>
-                  <p className="text-sm font-bold text-slate-200">No Profiles Found</p>
+                  <p className="font-display text-sm font-bold text-[#060C1D]">No Profiles Found</p>
                   <p className="text-xs text-slate-500 mt-0.5">
                     Add a profile manually or import an Excel roster to get started.
                   </p>
                 </div>
               </div>
             ) : (
-              <div className="border border-white/[0.08] rounded-xl overflow-hidden bg-[#0a0a0a]/60">
+              <div className="border border-[#E2EAF4] rounded-xl overflow-hidden bg-white">
                 <div className="overflow-x-auto">
-                  <table className="w-full text-left text-xs sm:text-sm text-slate-300">
-                    <thead className="bg-white/[0.03] text-slate-400 uppercase text-[11px] tracking-wider border-b border-white/[0.08] font-semibold">
+                  <table className="w-full text-left text-xs sm:text-sm text-slate-700">
+                    <thead className="bg-[#F4F7FC] text-slate-500 font-mono uppercase text-[11px] tracking-wider border-b border-[#E2EAF4]">
                       <tr>
                         <th className="px-4 py-3">ID</th>
                         <th className="px-4 py-3">Name</th>
@@ -1233,7 +1211,7 @@ export default function HRDashboard() {
                         <th className="px-4 py-3 text-right">Report</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-white/[0.06]">
+                    <tbody className="divide-y divide-[#E2EAF4]">
                       {filteredEmployees.map((emp) => {
                         const empReport = reports.find(
                           (r) =>
@@ -1242,22 +1220,22 @@ export default function HRDashboard() {
                         );
 
                         return (
-                          <tr key={emp.id} className="hover:bg-white/[0.025] transition-colors">
-                            <td className="px-4 py-3.5 font-mono font-bold text-white text-xs">{emp.id}</td>
-                            <td className="px-4 py-3.5 font-semibold text-slate-100">{emp.name || '-'}</td>
+                          <tr key={emp.id} className="hover:bg-[#F4F7FC]/70 transition-colors">
+                            <td className="px-4 py-3.5 font-mono font-bold text-[#060C1D] text-xs">{emp.id}</td>
+                            <td className="px-4 py-3.5 font-semibold text-[#060C1D]">{emp.name || '-'}</td>
                             <td className="px-4 py-3.5">
                               {emp.role ? (
-                                <span className="px-2.5 py-0.5 rounded-md text-xs font-medium bg-white/[0.05] text-slate-200 border border-white/10">
+                                <span className="px-2.5 py-0.5 rounded-md text-xs font-medium bg-blue-50 text-blue-700 border border-blue-200">
                                   {emp.role}
                                 </span>
                               ) : (
                                 '-'
                               )}
                             </td>
-                            <td className="px-4 py-3.5 text-xs text-slate-400 max-w-xs truncate" title={emp.hr_work_history}>
+                            <td className="px-4 py-3.5 text-xs text-slate-500 max-w-xs truncate" title={emp.hr_work_history}>
                               {emp.hr_work_history || '-'}
                             </td>
-                            <td className="px-4 py-3.5 text-xs text-slate-400 max-w-xs truncate" title={emp.hr_feedback}>
+                            <td className="px-4 py-3.5 text-xs text-slate-500 max-w-xs truncate" title={emp.hr_feedback}>
                               {emp.hr_feedback || '-'}
                             </td>
                             <td className="px-4 py-3.5 text-right">
@@ -1266,12 +1244,12 @@ export default function HRDashboard() {
                                   href={`${API_ORIGIN}${empReport.downloadUrl}`}
                                   target="_blank"
                                   rel="noreferrer"
-                                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold bg-white/[0.06] hover:bg-white/[0.12] text-white border border-white/10 transition-colors"
+                                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 transition-colors"
                                 >
                                   <FiFileText className="w-3.5 h-3.5" /> View PDF
                                 </a>
                               ) : (
-                                <span className="text-slate-600 text-xs">Pending</span>
+                                <span className="text-slate-400 font-mono text-xs">Pending</span>
                               )}
                             </td>
                           </tr>
@@ -1289,7 +1267,7 @@ export default function HRDashboard() {
         {/* WORKSPACE 4: EVALUATION REPORTS (PDF SCORECARDS)          */}
         {/* ========================================================= */}
         {activeSection === 'reports' && (
-          <div className="bg-[#111113]/90 border border-white/[0.08] rounded-2xl p-6 space-y-5">
+          <div className="card p-6 space-y-5">
             {/* Filter & Search Bar */}
             <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
               <div className="flex items-center gap-1.5 overflow-x-auto pb-1 lg:pb-0">
@@ -1297,23 +1275,23 @@ export default function HRDashboard() {
                   onClick={() => setReportModeFilter('all')}
                   className={`text-xs px-3 py-1.5 rounded-xl font-bold transition-all cursor-pointer whitespace-nowrap border ${
                     reportModeFilter === 'all'
-                      ? 'bg-white text-[#0a0a0a] border-white'
-                      : 'bg-white/[0.03] text-slate-400 hover:text-white border-white/10'
+                      ? 'bg-[#060C1D] text-white border-[#060C1D]'
+                      : 'bg-[#F4F7FC] text-slate-600 hover:text-[#060C1D] border-[#E2EAF4]'
                   }`}
                 >
                   All ({reportCounts.all})
                 </button>
                 {Object.values(MODE_THEMES).map((m) => {
                   const isActiveFilter = reportModeFilter === m.id;
-                  const mDark = m.dark || {};
+                  const mColors = m.colors || {};
                   return (
                     <button
                       key={m.id}
                       onClick={() => setReportModeFilter(m.id)}
                       className={`text-xs px-3 py-1.5 rounded-xl font-bold transition-all cursor-pointer whitespace-nowrap flex items-center gap-1.5 border ${
                         isActiveFilter
-                          ? `${mDark.badge || 'bg-white/15 text-white border-white/30'}`
-                          : 'bg-white/[0.02] text-slate-400 hover:text-white border-white/[0.06]'
+                          ? `${mColors.badgeBg} ${mColors.badgeText} ${mColors.badgeBorder}`
+                          : 'bg-[#F4F7FC] text-slate-600 hover:text-[#060C1D] border-[#E2EAF4]'
                       }`}
                     >
                       <ModeIcon mode={m.id} className="w-3.5 h-3.5" />
@@ -1327,18 +1305,18 @@ export default function HRDashboard() {
 
               <div className="flex items-center gap-2">
                 <div className="relative flex-1 sm:w-72">
-                  <FiSearch className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                  <FiSearch className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
                   <input
                     type="text"
                     value={reportSearchFilter}
                     onChange={(e) => setReportSearchFilter(e.target.value)}
                     placeholder="Search reports..."
-                    className="w-full pl-10 pr-3 py-2 bg-[#0a0a0a] border border-white/10 rounded-xl text-xs text-white placeholder-slate-500 focus:outline-none focus:border-white/30"
+                    className="field pl-10 py-2 text-xs"
                   />
                 </div>
                 <button
                   onClick={fetchReports}
-                  className="p-2 rounded-xl bg-white/[0.04] hover:bg-white/[0.09] text-slate-300 border border-white/10 cursor-pointer"
+                  className="p-2.5 rounded-xl bg-[#F4F7FC] hover:bg-blue-50 text-slate-600 border border-[#E2EAF4] cursor-pointer"
                   title="Refresh Reports"
                 >
                   <FiRefreshCw className="w-4 h-4" />
@@ -1348,23 +1326,25 @@ export default function HRDashboard() {
 
             {/* Reports Table */}
             {isLoadingReports ? (
-              <div className="text-center py-12 text-slate-400 text-xs">
-                <div className="animate-spin rounded-full h-6 w-6 border-2 border-white/40 border-t-transparent mx-auto mb-2" />
-                Loading assessment reports...
-              </div>
+              <OmniCheckLoader
+                size="sm"
+                accent="cobalt"
+                label="LOADING EVALUATION REPORTS..."
+                sublabel="Retrieving verified assessment PDFs and executive verdicts."
+              />
             ) : filteredReports.length === 0 ? (
-              <div className="text-center py-14 border border-white/[0.06] rounded-2xl bg-[#0a0a0a]/60">
-                <FiFileText className="w-8 h-8 text-slate-600 mx-auto mb-2" />
-                <p className="text-sm font-bold text-slate-200">No Reports Found</p>
+              <div className="text-center py-14 border border-[#E2EAF4] rounded-2xl bg-[#F4F7FC]">
+                <FiFileText className="w-8 h-8 text-slate-400 mx-auto mb-2" />
+                <p className="font-display text-sm font-bold text-[#060C1D]">No Reports Found</p>
                 <p className="text-xs text-slate-500 mt-0.5">
                   Completed assessment PDFs will automatically appear here.
                 </p>
               </div>
             ) : (
-              <div className="border border-white/[0.08] rounded-xl overflow-hidden bg-[#0a0a0a]/60">
+              <div className="border border-[#E2EAF4] rounded-xl overflow-hidden bg-white">
                 <div className="overflow-x-auto">
-                  <table className="w-full text-left text-xs sm:text-sm text-slate-300">
-                    <thead className="bg-white/[0.03] text-slate-400 uppercase text-[11px] tracking-wider border-b border-white/[0.08] font-semibold">
+                  <table className="w-full text-left text-xs sm:text-sm text-slate-700">
+                    <thead className="bg-[#F4F7FC] text-slate-500 font-mono uppercase text-[11px] tracking-wider border-b border-[#E2EAF4]">
                       <tr>
                         <th className="px-4 py-3">Candidate / Employee</th>
                         <th className="px-4 py-3">Mode</th>
@@ -1374,10 +1354,10 @@ export default function HRDashboard() {
                         <th className="px-4 py-3 text-right">Actions</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-white/[0.06]">
+                    <tbody className="divide-y divide-[#E2EAF4]">
                       {filteredReports.map((rep) => {
                         const repTheme = getClientModeTheme(rep.mode);
-                        const repDark = repTheme.dark || {};
+                        const repColors = repTheme.colors || {};
                         const verdictText = rep.decision || 'Evaluated';
                         const isReject = /do not|separation|pip|redundant|flag for review/i.test(verdictText);
                         const isHold = /hold|conditional|revisit|reassign|redeploy|intervention|needs development/i.test(
@@ -1387,24 +1367,22 @@ export default function HRDashboard() {
                           verdictText
                         );
                         const verdictBadgeClass = isReject
-                          ? 'bg-rose-500/15 text-rose-300 border-rose-500/35'
+                          ? 'bg-rose-50 text-rose-700 border-rose-200'
                           : isHold
-                          ? 'bg-amber-500/15 text-amber-300 border-amber-500/35'
+                          ? 'bg-amber-50 text-amber-800 border-amber-200'
                           : isTopTier
-                          ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/35'
-                          : 'bg-sky-500/15 text-sky-300 border-sky-500/35';
+                          ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                          : 'bg-blue-50 text-blue-700 border-blue-200';
 
                         return (
-                          <tr key={rep.filename} className="hover:bg-white/[0.025] transition-colors">
+                          <tr key={rep.filename} className="hover:bg-[#F4F7FC]/70 transition-colors">
                             <td className="px-4 py-3.5">
-                              <div className="font-bold text-white">{rep.name}</div>
-                              <div className="text-[11px] font-mono text-slate-400">{rep.employeeId}</div>
+                              <div className="font-bold text-[#060C1D]">{rep.name}</div>
+                              <div className="text-[11px] font-mono text-slate-500">{rep.employeeId}</div>
                             </td>
                             <td className="px-4 py-3.5">
                               <span
-                                className={`inline-flex items-center gap-1.5 text-[11px] font-bold px-2.5 py-0.5 rounded-full border ${
-                                  repDark.badge || 'bg-white/10 text-white border-white/20'
-                                }`}
+                                className={`inline-flex items-center gap-1.5 text-[11px] font-bold px-2.5 py-0.5 rounded-full border ${repColors.badgeBg} ${repColors.badgeText} ${repColors.badgeBorder}`}
                               >
                                 <ModeIcon mode={rep.mode} className="w-3 h-3" />
                                 <span>{repTheme.shortTitle}</span>
@@ -1418,16 +1396,16 @@ export default function HRDashboard() {
                                   {verdictText}
                                 </span>
                                 {rep.codingMcqScore && (
-                                  <span className="text-[10px] font-mono text-slate-400">
+                                  <span className="text-[10px] font-mono text-slate-500">
                                     MCQ: {rep.codingMcqScore}
                                   </span>
                                 )}
                               </div>
                             </td>
-                            <td className="px-4 py-3.5 font-mono text-xs text-slate-300">
+                            <td className="px-4 py-3.5 font-mono text-xs text-slate-600">
                               {rep.filename}
                             </td>
-                            <td className="px-4 py-3.5 text-xs text-slate-400">
+                            <td className="px-4 py-3.5 text-xs text-slate-500">
                               {rep.createdAtFormatted}
                             </td>
                             <td className="px-4 py-3.5 text-right">
@@ -1436,16 +1414,14 @@ export default function HRDashboard() {
                                   href={`${API_ORIGIN}${rep.downloadUrl}`}
                                   target="_blank"
                                   rel="noreferrer"
-                                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
-                                    repDark.button || 'bg-white text-black'
-                                  }`}
+                                  className="btn-primary inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold"
                                 >
                                   <FiEye className="w-3.5 h-3.5" /> View
                                 </a>
                                 <a
                                   href={`${API_ORIGIN}${rep.downloadUrl}`}
                                   download={rep.filename}
-                                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 bg-white/[0.05] hover:bg-white/[0.1] text-slate-200 border border-white/10 rounded-lg text-xs font-semibold transition-colors"
+                                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 bg-[#F4F7FC] hover:bg-blue-50 text-slate-700 border border-[#E2EAF4] rounded-lg text-xs font-semibold transition-colors"
                                   title="Download PDF"
                                 >
                                   <FiDownload className="w-3.5 h-3.5" />
@@ -1468,108 +1444,116 @@ export default function HRDashboard() {
       {/* MODAL 1: BULK EXCEL IMPORT                                */}
       {/* ========================================================= */}
       {directoryModal === 'upload' && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4">
-          <div className="w-full max-w-lg bg-[#121216] border border-white/15 rounded-2xl p-6 space-y-5 shadow-2xl">
-            <div className="flex items-center justify-between pb-3 border-b border-white/[0.08]">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#060C1D]/65 backdrop-blur-sm p-4">
+          <div className="w-full max-w-lg bg-white border border-[#E2EAF4] rounded-2xl p-6 space-y-5 shadow-lift">
+            <div className="flex items-center justify-between pb-3 border-b border-[#E2EAF4]">
               <div>
-                <h3 className="text-base font-bold text-white">Bulk Excel / CSV Import</h3>
-                <p className="text-xs text-slate-400 mt-0.5">
+                <h3 className="font-display text-base font-extrabold text-[#060C1D]">Bulk Excel / CSV Import</h3>
+                <p className="text-xs text-slate-500 mt-0.5">
                   Import employee profiles, roles, and manager notes.
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => setDirectoryModal(null)}
-                className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/10 cursor-pointer"
+                className="p-1.5 rounded-lg text-slate-400 hover:text-[#060C1D] hover:bg-[#F4F7FC] cursor-pointer"
               >
                 <FiX className="w-4 h-4" />
               </button>
             </div>
 
-            <form onSubmit={handleUploadExcel} className="space-y-4">
-              <div
-                onDragOver={(e) => {
-                  e.preventDefault();
-                  setIsDragOver(true);
-                }}
-                onDragLeave={() => setIsDragOver(false)}
-                onDrop={handleDrop}
-                onClick={() => fileInputRef.current && fileInputRef.current.click()}
-                className={`border-2 border-dashed rounded-xl p-8 text-center cursor-pointer transition-all ${
-                  isDragOver
-                    ? 'border-white/40 bg-white/[0.05]'
-                    : 'border-white/15 hover:border-white/30 bg-[#0a0a0a]'
-                }`}
-              >
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                  accept=".xlsx, .xls, .csv"
-                  onChange={handleFileChange}
-                  className="hidden"
-                />
-                <FiUpload className="w-7 h-7 text-slate-400 mx-auto mb-2.5" />
-                <p className="text-xs sm:text-sm font-semibold text-white">
-                  {selectedFile ? selectedFile.name : 'Click or drag & drop an .xlsx or .csv file'}
-                </p>
-                <p className="text-[11px] text-slate-500 mt-1">
-                  Columns: Employee ID, Employee Name, Job Role, Employee History, Personal Review
-                </p>
-              </div>
-
-              <div className="flex items-center justify-between text-xs">
-                <a
-                  href={`${API_BASE_URL}/hr/template`}
-                  download="Employee_HR_Import_Template.xlsx"
-                  className="inline-flex items-center gap-1.5 text-slate-300 hover:text-white underline"
+            {isUploading ? (
+              <OmniCheckLoader
+                size="sm"
+                accent="cobalt"
+                label="IMPORTING TALENT ROSTER..."
+                sublabel="Validating spreadsheet columns and syncing records to the directory."
+                className="py-6"
+              />
+            ) : (
+              <form onSubmit={handleUploadExcel} className="space-y-4">
+                <div
+                  onDragOver={(e) => {
+                    e.preventDefault();
+                    setIsDragOver(true);
+                  }}
+                  onDragLeave={() => setIsDragOver(false)}
+                  onDrop={handleDrop}
+                  onClick={() => fileInputRef.current && fileInputRef.current.click()}
+                  className={`border-2 border-dashed rounded-xl p-8 text-center cursor-pointer transition-all ${
+                    isDragOver
+                      ? 'border-blue-500 bg-blue-50'
+                      : 'border-blue-200 hover:border-blue-400 bg-[#F4F7FC]'
+                  }`}
                 >
-                  <FiDownload className="w-3.5 h-3.5" /> Download Sample Excel Template
-                </a>
-                {selectedFile && (
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    accept=".xlsx, .xls, .csv"
+                    onChange={handleFileChange}
+                    className="hidden"
+                  />
+                  <FiUpload className="w-7 h-7 text-blue-600 mx-auto mb-2.5" />
+                  <p className="text-xs sm:text-sm font-bold text-[#060C1D]">
+                    {selectedFile ? selectedFile.name : 'Click or drag & drop an .xlsx or .csv file'}
+                  </p>
+                  <p className="text-[11px] text-slate-500 mt-1">
+                    Columns: Employee ID, Employee Name, Job Role, Employee History, Personal Review
+                  </p>
+                </div>
+
+                <div className="flex items-center justify-between text-xs">
+                  <a
+                    href={`${API_BASE_URL}/hr/template`}
+                    download="Employee_HR_Import_Template.xlsx"
+                    className="inline-flex items-center gap-1.5 text-blue-600 hover:text-blue-800 font-semibold underline"
+                  >
+                    <FiDownload className="w-3.5 h-3.5" /> Download Sample Excel Template
+                  </a>
+                  {selectedFile && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelectedFile(null);
+                        if (fileInputRef.current) fileInputRef.current.value = '';
+                      }}
+                      className="text-rose-600 hover:text-rose-700 font-semibold cursor-pointer"
+                    >
+                      Remove file
+                    </button>
+                  )}
+                </div>
+
+                {uploadResult && (
+                  <div
+                    className={`p-3.5 rounded-xl border text-xs font-semibold ${
+                      uploadResult.success
+                        ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                        : 'bg-rose-50 border-rose-200 text-rose-700'
+                    }`}
+                  >
+                    {uploadResult.message}
+                  </div>
+                )}
+
+                <div className="flex items-center justify-end gap-2 pt-2">
                   <button
                     type="button"
-                    onClick={() => {
-                      setSelectedFile(null);
-                      if (fileInputRef.current) fileInputRef.current.value = '';
-                    }}
-                    className="text-rose-400 hover:text-rose-300 font-semibold cursor-pointer"
+                    onClick={() => setDirectoryModal(null)}
+                    className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 bg-[#F4F7FC] hover:bg-slate-200/70 border border-[#E2EAF4] cursor-pointer"
                   >
-                    Remove file
+                    Close
                   </button>
-                )}
-              </div>
-
-              {uploadResult && (
-                <div
-                  className={`p-3.5 rounded-xl border text-xs font-semibold ${
-                    uploadResult.success
-                      ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300'
-                      : 'bg-rose-500/10 border-rose-500/30 text-rose-300'
-                  }`}
-                >
-                  {uploadResult.message}
+                  <button
+                    type="submit"
+                    disabled={!selectedFile || isUploading}
+                    className="btn-primary px-4 py-2 rounded-xl text-xs font-bold disabled:opacity-40 cursor-pointer"
+                  >
+                    Upload & Save
+                  </button>
                 </div>
-              )}
-
-              <div className="flex items-center justify-end gap-2 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setDirectoryModal(null)}
-                  className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-300 bg-white/[0.05] hover:bg-white/[0.1] cursor-pointer"
-                >
-                  Close
-                </button>
-                <button
-                  type="submit"
-                  disabled={!selectedFile || isUploading}
-                  className={`px-4 py-2 rounded-xl text-xs font-bold disabled:opacity-40 cursor-pointer ${
-                    activeDark.button || 'bg-white text-black'
-                  }`}
-                >
-                  {isUploading ? 'Importing...' : 'Upload & Save'}
-                </button>
-              </div>
-            </form>
+              </form>
+            )}
           </div>
         </div>
       )}
@@ -1578,19 +1562,19 @@ export default function HRDashboard() {
       {/* MODAL 2: SINGLE PROFILE ENTRY                             */}
       {/* ========================================================= */}
       {directoryModal === 'manual' && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4">
-          <div className="w-full max-w-lg bg-[#121216] border border-white/15 rounded-2xl p-6 space-y-5 shadow-2xl">
-            <div className="flex items-center justify-between pb-3 border-b border-white/[0.08]">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#060C1D]/65 backdrop-blur-sm p-4">
+          <div className="w-full max-w-lg bg-white border border-[#E2EAF4] rounded-2xl p-6 space-y-5 shadow-lift">
+            <div className="flex items-center justify-between pb-3 border-b border-[#E2EAF4]">
               <div>
-                <h3 className="text-base font-bold text-white">Add / Update Profile</h3>
-                <p className="text-xs text-slate-400 mt-0.5">
+                <h3 className="font-display text-base font-extrabold text-[#060C1D]">Add / Update Profile</h3>
+                <p className="text-xs text-slate-500 mt-0.5">
                   Save individual employee or candidate context for AI interviews.
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => setDirectoryModal(null)}
-                className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/10 cursor-pointer"
+                className="p-1.5 rounded-lg text-slate-400 hover:text-[#060C1D] hover:bg-[#F4F7FC] cursor-pointer"
               >
                 <FiX className="w-4 h-4" />
               </button>
@@ -1599,76 +1583,74 @@ export default function HRDashboard() {
             <form onSubmit={handleManualSubmit} className="space-y-4">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-300 mb-1">ID *</label>
+                  <label className="block text-xs font-mono font-semibold text-slate-600 mb-1">ID *</label>
                   <input
                     type="text"
                     required
                     value={formData.employeeId}
                     onChange={(e) => setFormData({ ...formData, employeeId: e.target.value })}
-                    className="w-full p-2.5 bg-[#0a0a0a] border border-white/10 rounded-xl text-xs text-white placeholder-slate-500 focus:outline-none focus:border-white/30"
+                    className="field py-2 text-xs"
                     placeholder="e.g. EMP-101"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-300 mb-1">Full Name</label>
+                  <label className="block text-xs font-mono font-semibold text-slate-600 mb-1">Full Name</label>
                   <input
                     type="text"
                     value={formData.name}
                     onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                    className="w-full p-2.5 bg-[#0a0a0a] border border-white/10 rounded-xl text-xs text-white placeholder-slate-500 focus:outline-none focus:border-white/30"
+                    className="field py-2 text-xs"
                     placeholder="e.g. Jane Doe"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-300 mb-1">Role / Position</label>
+                <label className="block text-xs font-mono font-semibold text-slate-600 mb-1">Role / Position</label>
                 <input
                   type="text"
                   value={formData.role}
                   onChange={(e) => setFormData({ ...formData, role: e.target.value })}
-                  className="w-full p-2.5 bg-[#0a0a0a] border border-white/10 rounded-xl text-xs text-white placeholder-slate-500 focus:outline-none focus:border-white/30"
+                  className="field py-2 text-xs"
                   placeholder="e.g. Frontend Developer"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-300 mb-1">Work History</label>
+                <label className="block text-xs font-mono font-semibold text-slate-600 mb-1">Work History</label>
                 <textarea
                   value={formData.hrWorkHistory}
                   onChange={(e) => setFormData({ ...formData, hrWorkHistory: e.target.value })}
-                  className="w-full p-2.5 bg-[#0a0a0a] border border-white/10 rounded-xl h-20 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-white/30"
+                  className="field h-20 py-2 text-xs"
                   placeholder="Recent projects, key responsibilities..."
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-300 mb-1">Manager Review Notes</label>
+                <label className="block text-xs font-mono font-semibold text-slate-600 mb-1">Manager Review Notes</label>
                 <textarea
                   value={formData.hrFeedback}
                   onChange={(e) => setFormData({ ...formData, hrFeedback: e.target.value })}
-                  className="w-full p-2.5 bg-[#0a0a0a] border border-white/10 rounded-xl h-20 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-white/30"
+                  className="field h-20 py-2 text-xs"
                   placeholder="Performance insights, observations..."
                 />
               </div>
 
               {manualStatus && (
-                <div className="text-xs font-semibold text-emerald-400">{manualStatus}</div>
+                <div className="text-xs font-semibold text-emerald-700">{manualStatus}</div>
               )}
 
               <div className="flex items-center justify-end gap-2 pt-2">
                 <button
                   type="button"
                   onClick={() => setDirectoryModal(null)}
-                  className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-300 bg-white/[0.05] hover:bg-white/[0.1] cursor-pointer"
+                  className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 bg-[#F4F7FC] hover:bg-slate-200/70 border border-[#E2EAF4] cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  className={`px-4 py-2 rounded-xl text-xs font-bold cursor-pointer ${
-                    activeDark.button || 'bg-white text-black'
-                  }`}
+                  className="btn-primary px-4 py-2 rounded-xl text-xs font-bold cursor-pointer"
                 >
                   Save Profile
                 </button>

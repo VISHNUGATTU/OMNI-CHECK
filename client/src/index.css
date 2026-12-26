@@ -3,18 +3,29 @@
 @tailwind utilities;
 
 /* =========================================================
-   OMNI-CHECK — Design System
+   OMNI-CHECK — Midnight Sapphire & Kinetic Cobalt OS
    ========================================================= */
 
 @layer base {
   :root {
     color-scheme: light;
+    --oc-sapphire-950: #060C1D;
+    --oc-sapphire-900: #0B152E;
+    --oc-sapphire-800: #0F1D3D;
+    --oc-indigo: #312E81;
+    --oc-cobalt: #2563EB;
+    --oc-cyan: #06B6D4;
+    --oc-cyan-deep: #0891B2;
+    --oc-canvas: #F4F7FC;
+    --oc-surface: #FFFFFF;
+    --oc-border: #E2EAF4;
   }
 
   html {
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     text-rendering: optimizeLegibility;
+    scroll-behavior: smooth;
   }
 
   html.lenis,
@@ -35,21 +46,22 @@
   }
 
   body {
-    @apply bg-slate-50 font-sans text-slate-800;
+    @apply bg-[#F4F7FC] font-sans text-slate-800;
     font-feature-settings: 'cv11', 'ss01', 'ss03';
   }
 
   h1, h2, h3, h4 {
-    @apply text-slate-900;
-    letter-spacing: -0.015em;
+    @apply font-display text-[#060C1D];
+    letter-spacing: -0.025em;
   }
 
   ::selection {
-    background: rgb(99 102 241 / 0.22);
+    background: rgba(37, 99, 235, 0.2);
+    color: #060C1D;
   }
 
   :focus-visible {
-    outline: 2px solid rgb(99 102 241 / 0.6);
+    outline: 2px solid rgba(37, 99, 235, 0.7);
     outline-offset: 2px;
   }
 
@@ -64,107 +76,202 @@
 }
 
 @layer components {
+  /* ---------- Midnight Sapphire Hero Surface ---------- */
+  .dark-hero {
+    background:
+      radial-gradient(ellipse 68% 52% at 18% 12%, rgba(79, 70, 229, 0.28) 0%, transparent 65%),
+      radial-gradient(ellipse 60% 48% at 82% 20%, rgba(6, 182, 212, 0.22) 0%, transparent 62%),
+      linear-gradient(155deg, #060C1D 0%, #0B152E 52%, #0F1D3D 100%);
+  }
+
+  .coord-grid {
+    background-image:
+      linear-gradient(to right, rgba(148, 163, 184, 0.08) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(148, 163, 184, 0.08) 1px, transparent 1px);
+    background-size: 40px 40px;
+  }
+
+  .coord-grid-light {
+    background-image:
+      linear-gradient(to right, rgba(15, 29, 61, 0.045) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(15, 29, 61, 0.045) 1px, transparent 1px);
+    background-size: 40px 40px;
+  }
+
+  /* ---------- Gradient Text ---------- */
+  .gradient-text {
+    background-image: linear-gradient(105deg, #312E81 0%, #2563EB 52%, #0891B2 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+
+  .gradient-text-dark {
+    background-image: linear-gradient(100deg, #FFFFFF 8%, #93C5FD 50%, #22D3EE 92%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+
   /* ---------- Buttons ---------- */
   .btn {
     @apply inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold
       transition-all duration-200 select-none whitespace-nowrap
       disabled:cursor-not-allowed disabled:opacity-50;
   }
-  .btn-primary {
-    @apply btn bg-brand-600 text-white shadow-[0_1px_0_rgb(255_255_255/0.15)_inset,0_8px_24px_-8px_rgb(81_70_229/0.7)]
-      hover:bg-brand-500 hover:shadow-[0_1px_0_rgb(255_255_255/0.15)_inset,0_12px_30px_-8px_rgb(81_70_229/0.8)]
-      active:translate-y-px;
+
+  .btn-primary,
+  .btn-primary-shimmer {
+    @apply btn relative overflow-hidden text-white active:translate-y-px;
+    background-image: linear-gradient(110deg, #312E81 0%, #2563EB 52%, #0891B2 100%);
+    box-shadow:
+      0 1px 0 rgba(255, 255, 255, 0.18) inset,
+      0 10px 26px -8px rgba(37, 99, 235, 0.55);
   }
+
+  .btn-primary:hover,
+  .btn-primary-shimmer:hover {
+    filter: brightness(1.06);
+    box-shadow:
+      0 1px 0 rgba(255, 255, 255, 0.22) inset,
+      0 14px 32px -8px rgba(6, 182, 212, 0.52);
+  }
+
+  .btn-primary-shimmer::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(
+      115deg,
+      transparent 20%,
+      rgba(255, 255, 255, 0.22) 50%,
+      transparent 80%
+    );
+    transform: translateX(-120%);
+    transition: transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .btn-primary-shimmer:hover::after {
+    transform: translateX(120%);
+  }
+
   .btn-secondary {
-    @apply btn border border-slate-200 bg-white text-slate-700 shadow-xs hover:border-slate-300 hover:bg-slate-50;
+    @apply btn border border-[#E2EAF4] bg-white text-slate-700 shadow-2xs
+      hover:border-blue-300 hover:bg-slate-50 hover:text-[#060C1D];
   }
+
   .btn-ghost {
-    @apply btn text-slate-600 hover:bg-slate-100 hover:text-slate-900;
+    @apply btn text-slate-600 hover:bg-slate-100 hover:text-[#060C1D];
   }
-  .btn-light {
-    @apply btn bg-white text-ink-900 hover:bg-slate-100;
-  }
+
   .btn-outline-dark {
-    @apply btn border border-white/15 bg-white/5 text-white backdrop-blur hover:border-white/30 hover:bg-white/10;
-  }
-  .btn-lg {
-    @apply px-5 py-3 text-[15px];
+    @apply btn border border-white/15 bg-white/[0.06] text-white backdrop-blur-md
+      hover:border-cyan-400/40 hover:bg-white/[0.12];
   }
 
   /* ---------- Surfaces ---------- */
   .card {
-    @apply rounded-2xl border border-slate-200/80 bg-white shadow-soft;
+    @apply rounded-2xl border border-[#E2EAF4] bg-white shadow-card;
   }
+
   .card-hover {
-    @apply transition-all duration-300 hover:-translate-y-0.5 hover:border-slate-300 hover:shadow-lift;
+    @apply transition-all duration-300 hover:-translate-y-0.5 hover:border-blue-300/70 hover:shadow-lift;
   }
-  .glass-dark {
-    @apply border border-white/10 bg-white/[0.04] backdrop-blur-xl;
+
+  .glass-sapphire {
+    @apply border border-white/[0.12] bg-[#0B152E]/75 backdrop-blur-xl;
+    box-shadow: 0 24px 60px -16px rgba(6, 12, 29, 0.65);
   }
 
   /* ---------- Form fields ---------- */
   .field-label {
-    @apply mb-1.5 block text-[13px] font-semibold text-slate-700;
+    @apply mb-1.5 block text-xs font-semibold uppercase tracking-[0.06em] text-slate-600;
   }
+
   .field-hint {
     @apply mt-1.5 text-xs text-slate-500;
   }
+
   .field {
-    @apply w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-900
-      placeholder:text-slate-400 shadow-xs transition
-      focus:border-brand-400 focus:outline-none focus:ring-4 focus:ring-brand-500/10
+    @apply w-full rounded-xl border border-[#E2EAF4] bg-white px-3.5 py-2.5 text-sm text-[#060C1D]
+      placeholder:text-slate-400 shadow-2xs transition
+      focus:border-blue-500 focus:outline-none focus:ring-4 focus:ring-blue-500/[0.12]
       disabled:bg-slate-50 disabled:text-slate-500;
   }
 
-  /* ---------- Chips ---------- */
+  /* ---------- Chips & Badges ---------- */
   .chip {
     @apply inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold;
   }
+
   .eyebrow {
-    @apply text-xs font-semibold uppercase tracking-[0.14em];
+    @apply font-mono text-[11px] font-semibold uppercase tracking-[0.16em];
   }
 }
 
 @layer utilities {
   .text-gradient {
-    background-image: linear-gradient(100deg, #ffffff 10%, #c7d2fe 45%, #67e8f9 80%);
-    -webkit-background-clip: text;
-    background-clip: text;
-    color: transparent;
+    @apply gradient-text-dark;
   }
   .text-gradient-brand {
-    background-image: linear-gradient(100deg, #4f46e5 0%, #7c3aed 50%, #0891b2 100%);
-    -webkit-background-clip: text;
-    background-clip: text;
-    color: transparent;
+    @apply gradient-text;
   }
   .bg-grid-dark {
-    background-image:
-      linear-gradient(to right, rgb(255 255 255 / 0.05) 1px, transparent 1px),
-      linear-gradient(to bottom, rgb(255 255 255 / 0.05) 1px, transparent 1px);
-    background-size: 56px 56px;
+    @apply coord-grid;
   }
   .bg-grid-light {
-    background-image:
-      linear-gradient(to right, rgb(15 23 42 / 0.045) 1px, transparent 1px),
-      linear-gradient(to bottom, rgb(15 23 42 / 0.045) 1px, transparent 1px);
-    background-size: 44px 44px;
+    @apply coord-grid-light;
   }
   .mask-fade-b {
     -webkit-mask-image: linear-gradient(to bottom, black 55%, transparent);
     mask-image: linear-gradient(to bottom, black 55%, transparent);
   }
   .mask-radial {
-    -webkit-mask-image: radial-gradient(ellipse at center, black 35%, transparent 75%);
-    mask-image: radial-gradient(ellipse at center, black 35%, transparent 75%);
-  }
-  .skeleton {
-    background: linear-gradient(90deg, #eef2f7 0%, #f8fafc 50%, #eef2f7 100%);
-    background-size: 800px 100%;
-    @apply animate-shimmer rounded-md;
+    -webkit-mask-image: radial-gradient(ellipse at center, black 42%, transparent 78%);
+    mask-image: radial-gradient(ellipse at center, black 42%, transparent 78%);
   }
   .scrollbar-thin {
     scrollbar-width: thin;
-    scrollbar-color: rgb(148 163 184 / 0.5) transparent;
+    scrollbar-color: rgba(148, 163, 184, 0.45) transparent;
   }
+}
+
+/* Orbital Keyframes for KineticLogoCenterpiece */
+@keyframes omniOrbitClockwise {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes omniOrbitCounter {
+  from {
+    transform: rotate(360deg);
+  }
+  to {
+    transform: rotate(0deg);
+  }
+}
+
+@keyframes omniProgressSlide {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(300%);
+  }
+}
+
+.omni-orbit-cw {
+  animation: omniOrbitClockwise 20s linear infinite;
+}
+
+.omni-orbit-ccw {
+  animation: omniOrbitCounter 14s linear infinite;
+}
+
+.omni-progress-bar {
+  animation: omniProgressSlide 1.6s cubic-bezier(0.4, 0, 0.2, 1) infinite;
 }

@@ -1,10 +1,23 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { 
-  Video, Mic, MicOff, Send, ShieldAlert, Sparkles, 
-  CheckCircle2, AlertCircle, ArrowLeft, RefreshCw, Volume2, ShieldCheck, User
+import {
+  Mic,
+  MicOff,
+  Send,
+  ShieldAlert,
+  Radar,
+  ArrowLeft,
+  User,
 } from 'lucide-react';
-import { getCandidate, sendInterviewMessage, sendProctorAlert, evaluateInterview, getMilestones, WS_BASE_URL } from '../services/api';
+import {
+  getCandidate,
+  sendInterviewMessage,
+  sendProctorAlert,
+  evaluateInterview,
+  getMilestones,
+  WS_BASE_URL,
+} from '../services/api';
+import { OmniCheckLoader } from '../components/brand/OmniCheckBrand';
 
 export default function LiveInterviewRoom() {
   const { id: candidateId } = useParams();
@@ -15,6 +28,7 @@ export default function LiveInterviewRoom() {
   const [inputText, setInputText] = useState('');
   const [isRecording, setIsRecording] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
+  const [evaluating, setEvaluating] = useState(false);
   const [currentTurn, setCurrentTurn] = useState(1);
   const [milestones, setMilestones] = useState([]);
   const [proctorFlags, setProctorFlags] = useState([]);
@@ -25,7 +39,6 @@ export default function LiveInterviewRoom() {
   const recognitionRef = useRef(null);
   const wsRef = useRef(null);
 
-  // Initialize Speech Recognition
   useEffect(() => {
     const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (SpeechRecognition) {
@@ -47,34 +60,36 @@ export default function LiveInterviewRoom() {
     }
   }, []);
 
-  // Fetch Candidate and Milestones
   useEffect(() => {
-    getCandidate(candidateId).then(res => {
-      setCandidate(res.data);
-      if (res.data?.chatHistory) {
-        setMessages(res.data.chatHistory);
-        const userCount = res.data.chatHistory.filter(m => m.role === 'user').length;
-        setCurrentTurn(Math.min(15, userCount + 1));
-      }
-    }).catch(err => console.error(err));
+    getCandidate(candidateId)
+      .then((res) => {
+        setCandidate(res.data);
+        if (res.data?.chatHistory) {
+          setMessages(res.data.chatHistory);
+          const userCount = res.data.chatHistory.filter((m) => m.role === 'user').length;
+          setCurrentTurn(Math.min(15, userCount + 1));
+        }
+      })
+      .catch((err) => console.error(err));
 
-    getMilestones().then(res => setMilestones(res.data)).catch(() => {});
+    getMilestones()
+      .then((res) => setMilestones(res.data))
+      .catch(() => {});
 
-    // Setup simulated webcam stream
     if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
-      navigator.mediaDevices.getUserMedia({ video: true, audio: false })
-        .then(stream => {
+      navigator.mediaDevices
+        .getUserMedia({ video: true, audio: false })
+        .then((stream) => {
           if (videoRef.current) {
             videoRef.current.srcObject = stream;
           }
         })
-        .catch(err => {
+        .catch((err) => {
           console.warn('Webcam stream not accessible:', err.message);
           setCameraActive(false);
         });
     }
 
-    // Connect WebSocket
     const wsUrl = `${WS_BASE_URL}?candidateId=${candidateId}`;
     const ws = new WebSocket(wsUrl);
 
@@ -82,11 +97,11 @@ export default function LiveInterviewRoom() {
       try {
         const data = JSON.parse(event.data);
         if (data.type === 'text') {
-          setMessages(prev => [...prev, { role: 'assistant', content: data.content }]);
+          setMessages((prev) => [...prev, { role: 'assistant', content: data.content }]);
           if (data.turn) setCurrentTurn(data.turn);
           speakText(data.content);
         } else if (data.type === 'interview_completed') {
-          setMessages(prev => [...prev, { role: 'assistant', content: data.content }]);
+          setMessages((prev) => [...prev, { role: 'assistant', content: data.content }]);
         } else if (data.type === 'evaluation_ready') {
           navigate(`/report/${candidateId}`);
         }
@@ -97,7 +112,6 @@ export default function LiveInterviewRoom() {
 
     wsRef.current = ws;
 
-    // Proctoring Listeners: Fullscreen and Window Blur
     const handleBlur = () => {
       recordProctorAlert('TAB_SWITCH_BLUR', 'Candidate navigated away or blurred browser window.', 6);
     };
@@ -133,15 +147,20 @@ export default function LiveInterviewRoom() {
   };
 
   const recordProctorAlert = (category, description, riskWeight) => {
-    setProctorFlags(prev => [...prev, { category, description, time: new Date().toLocaleTimeString() }]);
+    setProctorFlags((prev) => [
+      ...prev,
+      { category, description, time: new Date().toLocaleTimeString() },
+    ]);
     sendProctorAlert(candidateId, { category, description, riskWeight }).catch(() => {});
     if (wsRef.current && wsRef.current.readyState === WebSocket.OPEN) {
-      wsRef.current.send(JSON.stringify({
-        type: 'proctor_alert',
-        category,
-        content: description,
-        riskWeight
-      }));
+      wsRef.current.send(
+        JSON.stringify({
+          type: 'proctor_alert',
+          category,
+          content: description,
+          riskWeight,
+        })
+      );
     }
   };
 
@@ -151,21 +170,21 @@ export default function LiveInterviewRoom() {
 
     const userText = inputText.trim();
     setInputText('');
-    setMessages(prev => [...prev, { role: 'user', content: userText }]);
+    setMessages((prev) => [...prev, { role: 'user', content: userText }]);
     setIsProcessing(true);
 
     try {
-      // Try WebSocket first
       if (wsRef.current && wsRef.current.readyState === WebSocket.OPEN) {
-        wsRef.current.send(JSON.stringify({
-          type: 'candidate_response',
-          content: userText
-        }));
+        wsRef.current.send(
+          JSON.stringify({
+            type: 'candidate_response',
+            content: userText,
+          })
+        );
       } else {
-        // Fallback to REST API
         const res = await sendInterviewMessage(candidateId, userText);
         if (res.data?.reply) {
-          setMessages(prev => [...prev, { role: 'assistant', content: res.data.reply }]);
+          setMessages((prev) => [...prev, { role: 'assistant', content: res.data.reply }]);
           setCurrentTurn(res.data.turn || currentTurn + 1);
           speakText(res.data.reply);
         }
@@ -193,7 +212,8 @@ export default function LiveInterviewRoom() {
   };
 
   const handleConcludeInterview = async () => {
-    if (confirm('Conclude the interview session and generate the comprehensive evaluation report?')) {
+    if (window.confirm('Conclude the interview session and generate the comprehensive evaluation report?')) {
+      setEvaluating(true);
       setIsProcessing(true);
       try {
         await evaluateInterview(candidateId);
@@ -201,114 +221,135 @@ export default function LiveInterviewRoom() {
       } catch (err) {
         alert('Evaluation failed: ' + err.message);
       } finally {
+        setEvaluating(false);
         setIsProcessing(false);
       }
     }
   };
 
-  const currentMilestone = milestones[currentTurn - 1] || { id: currentTurn, title: 'Adaptive Milestone' };
+  if (evaluating) {
+    return (
+      <OmniCheckLoader
+        fullScreen
+        accent="cobalt"
+        label="GENERATING CANDIDATE AUDIT REPORT..."
+        sublabel="Scoring all 15 milestones, Honeypot Trap honesty, and 4 competency axes."
+      />
+    );
+  }
+
+  const currentMilestone = milestones[currentTurn - 1] || {
+    id: currentTurn,
+    title: 'Adaptive Milestone',
+  };
 
   return (
-    <div className="max-w-7xl mx-auto px-4 py-6 space-y-6">
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
       {/* Top Banner */}
-      <div className="flex items-center justify-between border-b border-white/10 pb-4">
+      <div className="card p-4 sm:p-5 flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-3">
           <button
+            type="button"
             onClick={() => navigate('/hr-suite')}
-            className="p-2 rounded-xl bg-white/5 hover:bg-white/10 text-slate-300 transition"
+            className="p-2 rounded-xl bg-[#F4F7FC] hover:bg-slate-200/70 border border-[#E2EAF4] text-slate-700 transition"
+            aria-label="Back to HR Suite"
           >
             <ArrowLeft className="w-4 h-4" />
           </button>
           <div>
-            <h1 className="text-lg font-bold text-slate-100 flex items-center gap-2">
-              <Sparkles className="w-4 h-4 text-purple-400" />
-              Live AI Technical Interview Room
-            </h1>
-            <p className="text-xs text-slate-400">
-              Candidate: <span className="text-slate-200 font-semibold">{candidate?.employeeName || 'Candidate'}</span> &middot; Role: {candidate?.jobRoleTitle}
+            <h2 className="font-display text-lg font-bold text-[#060C1D] flex items-center gap-2">
+              <Radar className="w-4 h-4 text-blue-600" />
+              <span>Live AI Technical Interview Room</span>
+            </h2>
+            <p className="text-xs text-slate-500">
+              Candidate:{' '}
+              <span className="text-[#060C1D] font-semibold">
+                {candidate?.employeeName || 'Candidate'}
+              </span>{' '}
+              • Role: {candidate?.jobRoleTitle || 'Engineering'}
             </p>
           </div>
         </div>
 
-        <div className="flex items-center gap-3">
-          <button
-            onClick={handleConcludeInterview}
-            disabled={isProcessing}
-            className="text-xs px-4 py-2 rounded-xl bg-gradient-to-r from-purple-600 to-indigo-600 text-white font-semibold hover:opacity-90 transition shadow-lg shadow-purple-600/20 disabled:opacity-50"
-          >
-            {isProcessing ? 'Generating Audit Report...' : 'Conclude & Evaluate'}
-          </button>
-        </div>
+        <button
+          type="button"
+          onClick={handleConcludeInterview}
+          disabled={isProcessing}
+          className="btn-primary text-xs px-4 py-2.5"
+        >
+          {isProcessing ? 'Evaluating Session...' : 'Conclude & Evaluate'}
+        </button>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        {/* Left Column: Webcam & Proctoring Telemetry (4 cols) */}
+        {/* Left Column: Webcam & Proctoring Telemetry */}
         <div className="lg:col-span-4 space-y-4">
-          {/* Camera Frame */}
-          <div className="rounded-2xl border border-white/10 bg-black/60 overflow-hidden relative aspect-video flex items-center justify-center">
+          {/* Dark Sapphire Proctoring Feed */}
+          <div className="rounded-2xl border border-slate-800 bg-[#060C1D] overflow-hidden relative aspect-video flex items-center justify-center shadow-soft">
             {cameraActive ? (
               <video
                 ref={videoRef}
                 autoPlay
                 playsInline
                 muted
-                className="w-full h-full object-cover mirror"
+                className="w-full h-full object-cover"
               />
             ) : (
               <div className="text-center p-6 space-y-2">
-                <User className="w-12 h-12 text-slate-500 mx-auto opacity-40" />
+                <User className="w-12 h-12 text-slate-500 mx-auto opacity-45" />
                 <p className="text-xs text-slate-400">Camera preview inactive (simulation mode)</p>
               </div>
             )}
 
-            {/* Live Proctoring Overlay Indicator */}
-            <div className="absolute top-3 left-3 px-2.5 py-1 rounded-md bg-black/80 backdrop-blur border border-emerald-500/40 text-[10px] text-emerald-400 font-mono flex items-center gap-1.5 z-10">
+            <div className="absolute top-3 left-3 px-2.5 py-1 rounded-lg bg-[#060C1D]/85 backdrop-blur border border-emerald-400/40 text-[10px] text-emerald-300 font-mono flex items-center gap-1.5 z-10">
               <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping" />
               VISION PROCTOR: SECURE
             </div>
 
-            <div className="absolute top-3 right-3 px-2 py-0.5 rounded bg-black/80 backdrop-blur border border-white/10 text-[9px] font-mono text-cyan-300 z-10">
-              RTT: 22ms &middot; 30 FPS
+            <div className="absolute top-3 right-3 px-2 py-0.5 rounded bg-[#060C1D]/85 backdrop-blur border border-white/10 text-[9px] font-mono text-cyan-300 z-10">
+              RTT: 22ms • 30 FPS
             </div>
 
-            {/* Simulated Edge Face Mesh Target Box */}
-            <div className="absolute inset-8 border border-dashed border-emerald-400/30 rounded-2xl pointer-events-none flex flex-col justify-between p-3">
-              <div className="flex justify-between text-[9px] font-mono text-emerald-400/70">
+            <div className="absolute inset-8 border border-dashed border-cyan-400/35 rounded-2xl pointer-events-none flex flex-col justify-between p-3">
+              <div className="flex justify-between text-[9px] font-mono text-cyan-300/80">
                 <span>[GAZE: CENTER]</span>
                 <span>[FACES: 1]</span>
               </div>
-              <div className="flex justify-between text-[9px] font-mono text-emerald-400/70">
+              <div className="flex justify-between text-[9px] font-mono text-emerald-300/80">
                 <span>[POSE: 0.99]</span>
                 <span>[INTEGRITY: 100%]</span>
               </div>
             </div>
           </div>
 
-          {/* 15-Milestone Roadmap Tracker */}
-          <div className="rounded-2xl border border-white/10 bg-white/[0.02] p-4 space-y-3">
+          {/* 15-Milestone Roadmap */}
+          <div className="card p-4 space-y-3">
             <div className="flex items-center justify-between text-xs">
-              <span className="font-semibold text-slate-300">15-Milestone Roadmap</span>
-              <span className="font-mono text-purple-400 font-bold">{currentTurn} / 15</span>
+              <span className="font-display font-bold text-[#060C1D]">15-Milestone Roadmap</span>
+              <span className="font-mono text-blue-700 font-bold">{currentTurn} / 15</span>
             </div>
 
             <div className="space-y-1.5 max-h-48 overflow-y-auto pr-1">
-              {milestones.map(m => {
+              {milestones.map((m) => {
                 const isCurrent = m.id === currentTurn;
                 const isDone = m.id < currentTurn;
 
                 return (
                   <div
                     key={m.id}
-                    className={`p-2 rounded-lg text-xs flex items-center justify-between transition ${
-                      isCurrent ? 'bg-purple-500/20 text-purple-300 border border-purple-500/40 font-semibold' :
-                      isDone ? 'bg-white/[0.02] text-slate-400 opacity-60' : 'text-slate-500'
+                    className={`p-2 rounded-xl text-xs flex items-center justify-between transition ${
+                      isCurrent
+                        ? 'bg-blue-50 text-blue-800 border border-blue-200 font-semibold'
+                        : isDone
+                        ? 'bg-[#F4F7FC] text-slate-400'
+                        : 'text-slate-600'
                     }`}
                   >
                     <span className="truncate max-w-[200px]">
                       {m.id}. {m.title}
                     </span>
                     {m.isHoneypot && (
-                      <span className="text-[9px] px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/30">
+                      <span className="font-mono text-[9px] font-bold px-1.5 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-200">
                         HONEYPOT
                       </span>
                     )}
@@ -318,66 +359,70 @@ export default function LiveInterviewRoom() {
             </div>
           </div>
 
-          {/* Proctoring Event Alerts Stream */}
-          <div className="rounded-2xl border border-white/10 bg-white/[0.02] p-4 space-y-2">
+          {/* Integrity Logs */}
+          <div className="card p-4 space-y-2.5">
             <div className="flex items-center justify-between text-xs">
-              <span className="font-semibold text-slate-300 flex items-center gap-1.5">
-                <ShieldAlert className="w-3.5 h-3.5 text-amber-400" />
+              <span className="font-display font-bold text-[#060C1D] flex items-center gap-1.5">
+                <ShieldAlert className="w-3.5 h-3.5 text-amber-600" />
                 Integrity Telemetry Logs
               </span>
-              <span className="text-[10px] text-slate-500">{proctorFlags.length} Events</span>
+              <span className="font-mono text-[10px] text-slate-500">{proctorFlags.length} Events</span>
             </div>
             <div className="space-y-1.5 max-h-32 overflow-y-auto">
               {proctorFlags.length > 0 ? (
                 proctorFlags.map((flag, idx) => (
-                  <div key={idx} className="p-2 rounded bg-rose-500/10 border border-rose-500/20 text-[11px] text-rose-300">
-                    <span className="font-mono text-[9px] text-rose-400">{flag.time} - </span>
+                  <div
+                    key={idx}
+                    className="p-2 rounded-xl bg-rose-50 border border-rose-200 text-[11px] text-rose-800"
+                  >
+                    <span className="font-mono text-[9px] font-bold text-rose-600">
+                      {flag.time} —{' '}
+                    </span>
                     {flag.description}
                   </div>
                 ))
               ) : (
-                <div className="text-[11px] text-slate-500 py-3 text-center">
-                  Clean session &middot; Zero proctoring anomalies
+                <div className="text-[11px] text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-xl py-3 text-center font-medium">
+                  Clean session • Zero proctoring anomalies
                 </div>
               )}
             </div>
           </div>
         </div>
 
-        {/* Right Column: Interactive Chat & Speech Console (8 cols) */}
-        <div className="lg:col-span-8 rounded-2xl border border-white/10 bg-white/[0.02] flex flex-col h-[650px] overflow-hidden">
-          {/* Active Milestone Title Bar */}
-          <div className="px-5 py-3 border-b border-white/10 bg-black/40 flex items-center justify-between text-xs">
+        {/* Right Column: Interactive Chat & Speech Console */}
+        <div className="lg:col-span-8 card flex flex-col h-[640px] overflow-hidden">
+          <div className="px-5 py-3.5 border-b border-[#E2EAF4] bg-[#F8FAFE] flex items-center justify-between text-xs">
             <div className="flex items-center gap-2">
-              <span className="px-2 py-0.5 rounded bg-purple-500/20 text-purple-300 font-mono text-[10px]">
+              <span className="px-2.5 py-0.5 rounded-full bg-[#060C1D] text-cyan-300 font-mono text-[10px] font-bold">
                 PHASE {currentMilestone.id}
               </span>
-              <span className="font-semibold text-slate-200">{currentMilestone.title}</span>
+              <span className="font-display font-bold text-[#060C1D]">{currentMilestone.title}</span>
             </div>
-            <span className="text-slate-400 text-[11px] italic truncate max-w-[250px]">
+            <span className="text-slate-500 text-[11px] italic truncate max-w-[260px]">
               {currentMilestone.focus}
             </span>
           </div>
 
-          {/* Chat Messages Stream */}
-          <div className="flex-1 p-5 overflow-y-auto space-y-4">
+          <div className="flex-1 p-5 overflow-y-auto space-y-4 bg-[#F4F7FC]/55">
             {messages.map((msg, idx) => {
               const isAssistant = msg.role === 'assistant';
-
               return (
                 <div
                   key={idx}
                   className={`flex ${isAssistant ? 'justify-start' : 'justify-end'}`}
                 >
                   <div
-                    className={`max-w-[80%] p-4 rounded-2xl text-xs space-y-1.5 leading-relaxed ${
+                    className={`max-w-[82%] p-4 rounded-2xl text-xs space-y-1.5 leading-relaxed shadow-2xs ${
                       isAssistant
-                        ? 'bg-purple-950/30 border border-purple-500/30 text-purple-100 rounded-tl-none'
-                        : 'bg-cyan-600 text-white rounded-tr-none'
+                        ? 'bg-white border border-[#E2EAF4] text-slate-800 rounded-tl-none'
+                        : 'bg-gradient-to-r from-[#312E81] via-[#2563EB] to-[#0891B2] text-white rounded-tr-none'
                     }`}
                   >
-                    <div className="flex items-center justify-between text-[10px] opacity-75">
-                      <span>{isAssistant ? 'OMNI-CHECK Senior Interviewer' : candidate?.employeeName || 'Candidate'}</span>
+                    <div className={`font-mono text-[10px] font-bold ${isAssistant ? 'text-blue-700' : 'text-cyan-100'}`}>
+                      {isAssistant
+                        ? 'OMNI-CHECK Senior Interviewer'
+                        : candidate?.employeeName || 'Candidate'}
                     </div>
                     <p className="text-sm">{msg.content}</p>
                   </div>
@@ -387,15 +432,17 @@ export default function LiveInterviewRoom() {
             <div ref={messagesEndRef} />
           </div>
 
-          {/* Voice & Text Input Form */}
-          <form onSubmit={handleSendMessage} className="p-4 border-t border-white/10 bg-black/40 flex items-center gap-3">
+          <form
+            onSubmit={handleSendMessage}
+            className="p-4 border-t border-[#E2EAF4] bg-white flex items-center gap-3"
+          >
             <button
               type="button"
               onClick={toggleRecording}
               className={`p-3 rounded-xl border transition ${
                 isRecording
-                  ? 'bg-rose-500/20 text-rose-400 border-rose-500 animate-pulse'
-                  : 'bg-white/5 text-slate-400 border-white/10 hover:bg-white/10 hover:text-slate-200'
+                  ? 'bg-rose-50 text-rose-600 border-rose-300 animate-pulse'
+                  : 'bg-[#F4F7FC] text-slate-600 border-[#E2EAF4] hover:text-[#060C1D]'
               }`}
               title={isRecording ? 'Listening...' : 'Click to speak'}
             >
@@ -407,13 +454,14 @@ export default function LiveInterviewRoom() {
               value={inputText}
               onChange={(e) => setInputText(e.target.value)}
               placeholder={isRecording ? 'Listening to your speech...' : 'Type or speak your answer...'}
-              className="flex-1 text-xs bg-black/60 border border-white/10 rounded-xl px-4 py-3 text-slate-100 placeholder-slate-500 focus:outline-none focus:border-purple-500"
+              className="field flex-1"
             />
 
             <button
               type="submit"
               disabled={isProcessing || !inputText.trim()}
-              className="p-3 rounded-xl bg-purple-600 hover:bg-purple-500 text-white transition disabled:opacity-50"
+              className="btn-primary p-3"
+              aria-label="Send response"
             >
               <Send className="w-5 h-5" />
             </button>
@@ -423,4 +471,3 @@ export default function LiveInterviewRoom() {
     </div>
   );
 }
-

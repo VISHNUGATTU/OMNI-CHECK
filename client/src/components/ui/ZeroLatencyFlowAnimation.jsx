@@ -128,7 +128,7 @@ export default function ZeroLatencyFlowAnimation() {
   const isPathActive = (pathKey) => stage.activePaths.includes(pathKey);
 
   return (
-    <div className="w-full rounded-3xl bg-[#000000] border border-white/[0.1] p-5 sm:p-8 shadow-[0_30px_90px_rgba(0,0,0,0.95)] relative overflow-hidden">
+    <div className="w-full rounded-3xl bg-[#060C1D] border border-slate-800 p-5 sm:p-8 shadow-lift relative overflow-hidden">
       {/* Inline Keyframes for Flowing Glowing SVG Lines */}
       <style>{`
         @keyframes omniFlowDash {
@@ -152,7 +152,7 @@ export default function ZeroLatencyFlowAnimation() {
           <div className="flex items-center gap-2.5">
             <span className="w-2 h-2 rounded-full bg-white animate-ping" />
             <span className="text-[11px] font-mono uppercase tracking-widest text-zinc-400">
-              Live Architecture Simulation • Pure Black Blueprint
+              Live Architecture Simulation • Midnight Sapphire Blueprint
             </span>
           </div>
           <h3 className="text-lg sm:text-xl font-bold text-white mt-1">
@@ -185,8 +185,8 @@ export default function ZeroLatencyFlowAnimation() {
               }}
               className={`px-3 py-2.5 rounded-xl text-left border transition-all cursor-pointer ${
                 active
-                  ? 'bg-white/[0.1] border-white/40 text-white shadow-[0_0_25px_rgba(255,255,255,0.1)]'
-                  : 'bg-[#070709] border-white/[0.07] text-zinc-500 hover:text-zinc-300 hover:border-white/15'
+                  ? 'bg-white/[0.1] border-cyan-400/40 text-white shadow-[0_0_25px_rgba(6,182,212,0.16)]'
+                  : 'bg-[#0B152E] border-white/[0.08] text-slate-400 hover:text-slate-200 hover:border-white/20'
               }`}
             >
               <div className="text-[10px] font-mono uppercase tracking-wider text-zinc-400 truncate">
@@ -208,7 +208,7 @@ export default function ZeroLatencyFlowAnimation() {
       {/* =================================================================== */}
       {/* INTERACTIVE GLOWING & FLOWING SVG ARCHITECTURE CANVAS (PURE BLACK)  */}
       {/* =================================================================== */}
-      <div className="relative w-full rounded-2xl bg-[#000000] border border-white/[0.08] p-3 sm:p-5 overflow-x-auto">
+      <div className="relative w-full rounded-2xl bg-[#0B152E]/80 border border-white/[0.08] p-3 sm:p-5 overflow-x-auto">
         <div className="min-w-[860px]">
           <svg
             viewBox="0 0 1100 500"
@@ -525,7 +525,7 @@ export default function ZeroLatencyFlowAnimation() {
                       fontFamily="monospace"
                       fontWeight="bold"
                     >
-                      {isNew ? '+ NEW' : 'CACHED'}
+                      {isNew ? 'NEW' : 'CACHED'}
                     </text>
                   </g>
                 );
@@ -599,28 +599,28 @@ export default function ZeroLatencyFlowAnimation() {
 
       {/* Bottom Live Status Readout Bar */}
       <div className="mt-5 grid grid-cols-1 md:grid-cols-3 gap-3">
-        <div className="p-4 rounded-2xl bg-[#070709] border border-white/[0.08]">
+        <div className="p-4 rounded-2xl bg-[#0B152E] border border-white/[0.08]">
           <div className="text-[10px] font-mono uppercase tracking-wider text-emerald-400 font-bold">
             Foreground Candidate Screen
           </div>
           <div className="text-xs sm:text-sm font-bold text-white mt-1">{stage.uiShowing}</div>
-          <div className="text-[11px] text-zinc-400 mt-0.5">{stage.uiSub}</div>
+          <div className="text-[11px] text-slate-400 mt-0.5">{stage.uiSub}</div>
         </div>
 
-        <div className="p-4 rounded-2xl bg-[#070709] border border-white/[0.08]">
-          <div className="text-[10px] font-mono uppercase tracking-wider text-zinc-300 font-bold">
+        <div className="p-4 rounded-2xl bg-[#0B152E] border border-white/[0.08]">
+          <div className="text-[10px] font-mono uppercase tracking-wider text-cyan-300 font-bold">
             Background Track A (Unseen Topic)
           </div>
           <div className="text-xs sm:text-sm font-bold text-white mt-1">{stage.workerTrackA}</div>
-          <div className="text-[11px] text-zinc-400 mt-0.5">Uses strictly Resume + Role Benchmarks</div>
+          <div className="text-[11px] text-slate-400 mt-0.5">Uses strictly Resume + Role Benchmarks</div>
         </div>
 
-        <div className="p-4 rounded-2xl bg-[#070709] border border-white/[0.08]">
-          <div className="text-[10px] font-mono uppercase tracking-wider text-zinc-300 font-bold">
+        <div className="p-4 rounded-2xl bg-[#0B152E] border border-white/[0.08]">
+          <div className="text-[10px] font-mono uppercase tracking-wider text-blue-300 font-bold">
             Background Track B (Follow-Up)
           </div>
           <div className="text-xs sm:text-sm font-bold text-white mt-1">{stage.workerTrackB}</div>
-          <div className="text-[11px] text-zinc-400 mt-0.5">Uses strictly isolated same-topic answer</div>
+          <div className="text-[11px] text-slate-400 mt-0.5">Uses strictly isolated same-topic answer</div>
         </div>
       </div>
     </div>
