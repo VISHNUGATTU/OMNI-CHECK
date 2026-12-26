@@ -14,9 +14,18 @@ with header: `Authorization: Bearer <HF_TOKEN>`.
 import json
 import os
 
-# Keep runtime caches inside writable /tmp on Hugging Face Spaces
+# Keep runtime caches inside writable /tmp and disable Gradio 5 Node SSR mode
+# so CSR assets load cleanly through FastAPI + mount_gradio_app on HF Spaces
 os.environ.setdefault("HF_HOME", "/tmp/hf_home")
 os.environ.setdefault("TORCH_HOME", "/tmp/torch_home")
+os.environ["GRADIO_SSR_MODE"] = "false"
+
+try:
+    import spaces  # Must be imported first on Hugging Face ZeroGPU Spaces
+    gpu_task = spaces.GPU(duration=30)
+except Exception:
+    def gpu_task(fn):
+        return fn
 
 from dotenv import load_dotenv
 load_dotenv()
@@ -24,13 +33,6 @@ load_dotenv()
 from fastapi import FastAPI
 import gradio as gr
 import uvicorn
-
-try:
-    import spaces  # Pre-installed on Hugging Face ZeroGPU Spaces
-    gpu_task = spaces.GPU(duration=30)
-except Exception:
-    def gpu_task(fn):
-        return fn
 
 from app.main import register_api_routes, get_health_payload
 from app.compliance.policy_compiler import compile_policy
@@ -133,8 +135,15 @@ fastapi_app = FastAPI(
 )
 register_api_routes(fastapi_app, include_root=False)
 
-app = gr.mount_gradio_app(fastapi_app, demo, path="/")
+app = gr.mount_gradio_app(fastapi_app, demo, path="/", ssr_mode=False)
 
 if __name__ == "__main__":
-    port = int(os.getenv("PORT", 7860))
-    uvicorn.run(app, host="0.0.0.0", port=port)
+    # Hugging Face Gradio/ZeroGPU reserves PORT=7861 internally; always bind GRADIO_SERVER_PORT (7860)
+    port = int(os.getenv("GRADIO_SERVER_PORT", 7860))
+    uvicorn.run(
+        app,
+        host="0.0.0.0",
+        port=port,
+        proxy_headers=True,
+        forwarded_allow_ips="*",
+    )
