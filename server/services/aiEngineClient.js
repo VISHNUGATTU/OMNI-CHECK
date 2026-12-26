@@ -11,7 +11,6 @@ function normalizeBaseUrl(raw) {
 function normalizePythonEvaluation(pyResult, compiledRules = []) {
   if (!pyResult || typeof pyResult !== 'object') return null;
 
-  // If already in normalized shape, return as-is
   if (pyResult.status && Array.isArray(pyResult.ruleEvaluations)) {
     return pyResult;
   }
@@ -98,10 +97,15 @@ class AIEngineClient {
   constructor() {
     this.isAvailable = null;
     this.lastCheck = 0;
+    this.lastHttpStatus = null;
   }
 
   getBaseUrl() {
     return normalizeBaseUrl(process.env.AI_ENGINE_URL);
+  }
+
+  getHfToken() {
+    return (process.env.HF_TOKEN || process.env.HUGGINGFACE_TOKEN || '').trim();
   }
 
   getHeaders(includeJson = false) {
@@ -109,18 +113,47 @@ class AIEngineClient {
     if (includeJson) {
       headers['Content-Type'] = 'application/json';
     }
-    // Supports private Hugging Face Spaces via optional HF_TOKEN secret
-    const hfToken = (process.env.HF_TOKEN || process.env.HUGGINGFACE_TOKEN || '').trim();
+    // Required for Private Hugging Face Spaces (*.hf.space)
+    const hfToken = this.getHfToken();
     if (hfToken) {
       headers['Authorization'] = `Bearer ${hfToken}`;
     }
     return headers;
   }
 
-  // Health probe with 15-second cache (tuned for Hugging Face Spaces)
-  async checkHealth() {
+  getStatusSnapshot() {
+    const baseUrl = this.getBaseUrl();
+    const isHfSpace = baseUrl.includes('.hf.space');
+    return {
+      configured: Boolean(process.env.AI_ENGINE_URL),
+      isHfSpace,
+      privateAuthConfigured: Boolean(this.getHfToken()),
+      reachable: this.isAvailable,
+      lastHttpStatus: this.lastHttpStatus,
+    };
+  }
+
+  async _fetchWithWakeRetry(url, options) {
+    let resp = await fetch(url, options);
+    // Hugging Face Spaces may return 503/504 briefly while waking from sleep
+    if (resp.status === 503 || resp.status === 504) {
+      await new Promise((r) => setTimeout(r, 2000));
+      resp = await fetch(url, options);
+    }
+    this.lastHttpStatus = resp.status;
+    if (resp.status === 401 || resp.status === 403) {
+      console.warn(
+        `[AIEngineClient] Private Hugging Face Space returned HTTP ${resp.status}. ` +
+        'Ensure HF_TOKEN (Read access token) is set in Vercel Environment Variables.'
+      );
+    }
+    return resp;
+  }
+
+  // Health probe with 15-second cache (supports Private Hugging Face Spaces)
+  async checkHealth(force = false) {
     const now = Date.now();
-    if (this.isAvailable !== null && (now - this.lastCheck < 15000)) {
+    if (!force && this.isAvailable !== null && (now - this.lastCheck < 15000)) {
       return this.isAvailable;
     }
 
@@ -131,10 +164,14 @@ class AIEngineClient {
       return false;
     }
 
+    if (baseUrl.includes('.hf.space') && !this.getHfToken()) {
+      console.warn('[AIEngineClient] AI_ENGINE_URL points to a Hugging Face Space without HF_TOKEN set. Private Spaces require HF_TOKEN.');
+    }
+
     try {
-      const resp = await fetch(`${baseUrl}/health`, {
+      const resp = await this._fetchWithWakeRetry(`${baseUrl}/health`, {
         headers: this.getHeaders(false),
-        timeout: 6000
+        timeout: 8000
       });
       this.isAvailable = resp.ok;
       this.lastCheck = now;
@@ -145,17 +182,17 @@ class AIEngineClient {
     return this.isAvailable;
   }
 
-  // Delegate policy compilation to Python AI Engine (Hugging Face Space)
+  // Delegate policy compilation to Private Hugging Face Space AI Engine
   async compilePolicy(policyText) {
     const alive = await this.checkHealth();
-    if (!alive) return null; // Fallback to local JS compiler
+    if (!alive) return null;
 
     try {
-      const resp = await fetch(`${this.getBaseUrl()}/compile`, {
+      const resp = await this._fetchWithWakeRetry(`${this.getBaseUrl()}/compile`, {
         method: 'POST',
         headers: this.getHeaders(true),
         body: JSON.stringify({ policy_text: policyText }),
-        timeout: 35000
+        timeout: 45000
       });
 
       if (resp.ok) {
@@ -168,17 +205,17 @@ class AIEngineClient {
     return null;
   }
 
-  // Delegate rule evaluation to Python 3-Valued Kleene Engine (Hugging Face Space)
+  // Delegate rule evaluation to Private Hugging Face Space 3-Valued Kleene Engine
   async evaluateRules(rules, facts, evidence) {
     const alive = await this.checkHealth();
-    if (!alive) return null; // Fallback to local JS rule engine
+    if (!alive) return null;
 
     try {
-      const resp = await fetch(`${this.getBaseUrl()}/evaluate`, {
+      const resp = await this._fetchWithWakeRetry(`${this.getBaseUrl()}/evaluate`, {
         method: 'POST',
         headers: this.getHeaders(true),
         body: JSON.stringify({ rules, facts, evidence }),
-        timeout: 15000
+        timeout: 20000
       });
 
       if (resp.ok) {

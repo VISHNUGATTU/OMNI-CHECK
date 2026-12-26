@@ -12,6 +12,7 @@ const assessmentRoutes = require('./routes/assessmentRoutes');
 const complianceRoutes = require('./routes/complianceRoutes');
 const hrRoutes = require('./routes/hrRoutes');
 const interviewEngine = require('./services/interviewEngine');
+const aiEngineClient = require('./services/aiEngineClient');
 const { CandidateAssessment } = require('./models/schemas');
 
 ensureDir(REPORTS_DIR);
@@ -74,12 +75,16 @@ app.get('/', (req, res) => {
   });
 });
 
-app.get('/health', (req, res) => {
+app.get('/health', async (req, res) => {
+  if (req.query.probe === 'ai') {
+    await aiEngineClient.checkHealth(true);
+  }
   res.json({
     status: 'ok',
     uptime: process.uptime(),
     runtime: IS_SERVERLESS ? 'vercel-fluid-serverless' : 'node-server',
     database: isMongoConnected() ? 'mongodb' : 'local-json-fallback',
+    aiEngine: aiEngineClient.getStatusSnapshot(),
     framework: 'OMNI-CHECK Universal MERN + AI Kernel',
     timestamp: new Date().toISOString()
   });
