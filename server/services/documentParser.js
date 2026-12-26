@@ -1,8 +1,6 @@
 const fs = require('fs');
 const path = require('path');
 const { extractTextFromPDF } = require('../utils/pdfParser');
-const xlsx = require('xlsx');
-const mammoth = require('mammoth');
 const fetch = require('node-fetch');
 const llmService = require('./llmService');
 
@@ -14,11 +12,13 @@ class DocumentParser {
     try {
       if (ext === '.pdf') {
         const buffer = fs.readFileSync(filePath);
-        text = await extractTextFromPDF(buffer);
+        text = await extractTextFromPDF(buffer, originalFilename || path.basename(filePath));
       } else if (ext === '.docx' || ext === '.doc') {
+        const mammoth = require('mammoth');
         const result = await mammoth.extractRawText({ path: filePath });
         text = result.value || '';
       } else if (ext === '.xlsx' || ext === '.xls' || ext === '.csv') {
+        const xlsx = require('xlsx');
         const workbook = xlsx.readFile(filePath);
         const sheetNames = workbook.SheetNames;
         text = sheetNames.map(name => {

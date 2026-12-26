@@ -4,7 +4,6 @@ const fs = require('fs');
 const express = require('express');
 const cors = require('cors');
 const path = require('path');
-const { WebSocketServer } = require('ws');
 const { connectDB, isMongoConnected } = require('./config/db');
 const { REPORTS_DIR, UPLOADS_DIR, IS_SERVERLESS, ensureDir } = require('./utils/runtimePaths');
 
@@ -19,11 +18,6 @@ ensureDir(REPORTS_DIR);
 ensureDir(UPLOADS_DIR);
 
 const app = express();
-const server = http.createServer(app);
-
-// Initialize WebSockets for low-latency audio/text live interview room
-// (Supported on both local Node server and Vercel Fluid Compute via exported http.Server)
-const wss = new WebSocketServer({ server, path: '/ws' });
 
 app.use(cors({ origin: true, credentials: true }));
 app.use(express.json({ limit: '50mb' }));
@@ -39,7 +33,7 @@ app.use(async (req, res, next) => {
   next();
 });
 
-// Serve static reports & uploads locally; explicit route fallback for Vercel (express.static is ignored on Vercel)
+// Serve static reports & uploads locally; explicit route handles Vercel serverless
 if (!IS_SERVERLESS) {
   app.use('/reports', express.static(REPORTS_DIR));
   app.use('/uploads', express.static(UPLOADS_DIR));
@@ -70,7 +64,7 @@ app.get('/', (req, res) => {
     aiEngineConfigured: Boolean(process.env.AI_ENGINE_URL),
     health: '/health',
     api: '/api',
-    websocket: '/ws',
+    websocket: IS_SERVERLESS ? 'rest-fallback (/api/hr/candidates/:id/message)' : '/ws',
     timestamp: new Date().toISOString()
   });
 });
@@ -90,109 +84,110 @@ app.get('/health', async (req, res) => {
   });
 });
 
-// --- WEBSOCKET LIVE INTERVIEW HANDLER ---
-wss.on('connection', async (ws, req) => {
-  await connectDB();
-
-  const url = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
-  const candidateId = url.searchParams.get('candidateId');
-
-  console.log(`[WS] Client connected for candidate: ${candidateId}`);
-
-  if (!candidateId) {
-    ws.send(JSON.stringify({ type: 'error', content: 'candidateId query parameter required' }));
-    return;
-  }
-
-  const candidate = await CandidateAssessment.findById(candidateId);
-  if (!candidate) {
-    ws.send(JSON.stringify({ type: 'error', content: 'Candidate not found' }));
-    return;
-  }
-
-  // Welcome message
-  const welcomeText = `Hello ${candidate.employeeName}. I am your OMNI-CHECK AI Senior Technical Interviewer for the ${candidate.jobRoleTitle} role. Let us begin with your career background and flagship projects.`;
-  ws.send(JSON.stringify({ type: 'text', content: welcomeText, turn: 1 }));
-
-  ws.on('message', async (messageRaw) => {
-    try {
-      const data = JSON.parse(messageRaw.toString());
-
-      // 1. Silent Proctoring Telemetry
-      if (data.type === 'proctor_alert') {
-        await interviewEngine.logProctorAlert(candidateId, {
-          category: data.category || 'PROCTOR_FLAG',
-          description: data.content || 'Potential integrity event detected',
-          riskWeight: data.riskWeight || 5
-        });
-        return;
-      }
-
-      // 2. Candidate Speech or Text Response
-      if (data.type === 'candidate_response') {
-        const rawText = data.content || '';
-
-        const cleanedText = await interviewEngine.cleanTranscript({
-          rawText,
-          candidate
-        });
-
-        ws.send(JSON.stringify({ type: 'user_text', content: cleanedText }));
-
-        const history = candidate.chatHistory || [];
-        history.push({ role: 'user', content: cleanedText, timestamp: new Date() });
-
-        const turnCount = history.filter(m => m.role === 'user').length;
-
-        const nextQ = await interviewEngine.getNextQuestion({
-          candidate,
-          chatHistory: history,
-          currentTurn: turnCount + 1
-        });
-
-        history.push({ role: 'assistant', content: nextQ.question, timestamp: new Date() });
-
-        await CandidateAssessment.findByIdAndUpdate(candidateId, {
-          chatHistory: history,
-          status: turnCount >= 15 ? 'Completed' : 'In Progress'
-        });
-
-        ws.send(JSON.stringify({
-          type: 'text',
-          content: nextQ.question,
-          milestone: nextQ.milestone,
-          turn: turnCount + 1,
-          isHoneypot: nextQ.isHoneypot
-        }));
-
-        if (turnCount >= 15 || rawText.toLowerCase().includes('end interview') || rawText.toLowerCase().includes('stop interview')) {
-          ws.send(JSON.stringify({
-            type: 'interview_completed',
-            content: `Thank you for your time, ${candidate.employeeName}. This concludes our interview. Generating your comprehensive evaluation report now.`
-          }));
-
-          interviewEngine.evaluateCandidate(candidateId)
-            .then(evaluated => {
-              ws.send(JSON.stringify({ type: 'evaluation_ready', report: evaluated }));
-            })
-            .catch(err => {
-              console.error('[WS Evaluation Error]', err.message);
-            });
-        }
-      }
-    } catch (e) {
-      console.error('[WS Message Error]', e.message);
-      ws.send(JSON.stringify({ type: 'error', content: 'Error processing message: ' + e.message }));
-    }
-  });
-
-  ws.on('close', () => {
-    console.log(`[WS] Connection closed for candidate: ${candidateId}`);
-  });
+// Explicit Express error handler
+app.use((err, req, res, next) => {
+  console.error('[Server Error]', err);
+  if (res.headersSent) return next(err);
+  res.status(500).json({ error: err.message || 'Internal server error' });
 });
 
-// Start standalone HTTP listener only outside Vercel serverless (local dev, Docker, VPS)
+// --- STANDALONE HTTP + WEBSOCKET SERVER (Local Dev / Docker / VPS) ---
 if (!IS_SERVERLESS && require.main === module) {
+  const { WebSocketServer } = require('ws');
+  const server = http.createServer(app);
+  const wss = new WebSocketServer({ server, path: '/ws' });
+
+  wss.on('connection', async (ws, req) => {
+    await connectDB();
+
+    const url = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
+    const candidateId = url.searchParams.get('candidateId');
+
+    console.log(`[WS] Client connected for candidate: ${candidateId}`);
+
+    if (!candidateId) {
+      ws.send(JSON.stringify({ type: 'error', content: 'candidateId query parameter required' }));
+      return;
+    }
+
+    const candidate = await CandidateAssessment.findById(candidateId);
+    if (!candidate) {
+      ws.send(JSON.stringify({ type: 'error', content: 'Candidate not found' }));
+      return;
+    }
+
+    const welcomeText = `Hello ${candidate.employeeName}. I am your OMNI-CHECK AI Senior Technical Interviewer for the ${candidate.jobRoleTitle} role. Let us begin with your career background and flagship projects.`;
+    ws.send(JSON.stringify({ type: 'text', content: welcomeText, turn: 1 }));
+
+    ws.on('message', async (messageRaw) => {
+      try {
+        const data = JSON.parse(messageRaw.toString());
+
+        if (data.type === 'proctor_alert') {
+          await interviewEngine.logProctorAlert(candidateId, {
+            category: data.category || 'PROCTOR_FLAG',
+            description: data.content || 'Potential integrity event detected',
+            riskWeight: data.riskWeight || 5
+          });
+          return;
+        }
+
+        if (data.type === 'candidate_response') {
+          const rawText = data.content || '';
+          const cleanedText = await interviewEngine.cleanTranscript({ rawText, candidate });
+          ws.send(JSON.stringify({ type: 'user_text', content: cleanedText }));
+
+          const history = candidate.chatHistory || [];
+          history.push({ role: 'user', content: cleanedText, timestamp: new Date() });
+          const turnCount = history.filter(m => m.role === 'user').length;
+
+          const nextQ = await interviewEngine.getNextQuestion({
+            candidate,
+            chatHistory: history,
+            currentTurn: turnCount + 1
+          });
+
+          history.push({ role: 'assistant', content: nextQ.question, timestamp: new Date() });
+
+          await CandidateAssessment.findByIdAndUpdate(candidateId, {
+            chatHistory: history,
+            status: turnCount >= 15 ? 'Completed' : 'In Progress'
+          });
+
+          ws.send(JSON.stringify({
+            type: 'text',
+            content: nextQ.question,
+            milestone: nextQ.milestone,
+            turn: turnCount + 1,
+            isHoneypot: nextQ.isHoneypot
+          }));
+
+          if (turnCount >= 15 || rawText.toLowerCase().includes('end interview') || rawText.toLowerCase().includes('stop interview')) {
+            ws.send(JSON.stringify({
+              type: 'interview_completed',
+              content: `Thank you for your time, ${candidate.employeeName}. This concludes our interview. Generating your comprehensive evaluation report now.`
+            }));
+
+            interviewEngine.evaluateCandidate(candidateId)
+              .then(evaluated => {
+                ws.send(JSON.stringify({ type: 'evaluation_ready', report: evaluated }));
+              })
+              .catch(err => {
+                console.error('[WS Evaluation Error]', err.message);
+              });
+          }
+        }
+      } catch (e) {
+        console.error('[WS Message Error]', e.message);
+        ws.send(JSON.stringify({ type: 'error', content: 'Error processing message: ' + e.message }));
+      }
+    });
+
+    ws.on('close', () => {
+      console.log(`[WS] Connection closed for candidate: ${candidateId}`);
+    });
+  });
+
   const PORT = process.env.PORT || 5000;
   connectDB().then(() => {
     server.listen(PORT, '0.0.0.0', () => {
@@ -206,7 +201,6 @@ if (!IS_SERVERLESS && require.main === module) {
   });
 }
 
-// Export http.Server (handles both Express HTTP routes and ws upgrades on Vercel Fluid Compute)
-module.exports = server;
+// Export the Express app directly (callable (req, res) handler for Vercel Node.js Functions)
+module.exports = app;
 module.exports.app = app;
-module.exports.server = server;

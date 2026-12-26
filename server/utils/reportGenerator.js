@@ -1,4 +1,3 @@
-const PDFDocument = require('pdfkit');
 const fs = require('fs');
 const path = require('path');
 const { MODES, DEFAULT_MODE, getModeConfig } = require('../data/modesConfig');
@@ -67,6 +66,7 @@ function generateAssessmentPDF({ employee = {}, assessment = {}, metrics = {}, f
       }
 
       ensureDir(REPORTS_DIR);
+      const PDFDocument = require('pdfkit');
       const filePath = path.join(REPORTS_DIR, filename);
       const doc = new PDFDocument({ margin: 40, size: 'A4', bufferPages: true });
       const stream = fs.createWriteStream(filePath);
