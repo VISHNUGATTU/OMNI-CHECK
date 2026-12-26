@@ -15,7 +15,7 @@ import {
 } from 'lucide-react';
 import { startInvestigation, getInvestigations } from '../services/api';
 import EvidenceGraphVisualizer from '../components/compliance/EvidenceGraphVisualizer';
-import { OmniCheckLoader } from '../components/brand/OmniCheckBrand';
+import { OmniCheckLoader, OmniCheckMiniLoader } from '../components/brand/OmniCheckBrand';
 
 const SAMPLE_POLICIES = {
   finance: {
@@ -269,12 +269,14 @@ export default function ComplianceInvestigation() {
               disabled={isProcessing}
               className="btn-primary btn-primary-shimmer w-full py-3.5 text-sm font-bold"
             >
-              <Play className="w-4 h-4" />
-              <span>
-                {isProcessing
-                  ? `Running Stage ${activeStage}/4...`
-                  : 'Launch Investigation Kernel'}
-              </span>
+              {isProcessing ? (
+                <OmniCheckMiniLoader size={16} label={`Running Stage ${activeStage}/4...`} />
+              ) : (
+                <>
+                  <Play className="w-4 h-4" />
+                  <span>Launch Investigation Kernel</span>
+                </>
+              )}
             </button>
           </div>
 

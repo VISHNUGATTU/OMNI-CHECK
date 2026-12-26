@@ -10,7 +10,7 @@ import {
   Radar,
 } from 'lucide-react';
 import { getJobs, createJob, enrollCandidate, uploadResume, getCandidates } from '../services/api';
-import { OmniCheckLoader } from '../components/brand/OmniCheckBrand';
+import { OmniCheckLoader, OmniCheckMiniLoader } from '../components/brand/OmniCheckBrand';
 
 export default function HRSuite() {
   const navigate = useNavigate();
@@ -420,7 +420,11 @@ Education: B.Tech in Computer Science.`);
               </div>
 
               <button type="submit" disabled={submitting} className="btn-primary w-full py-3">
-                {submitting ? 'Saving Requisition...' : 'Save Job Requisition'}
+                {submitting ? (
+                  <OmniCheckMiniLoader size={16} label="Saving Requisition..." />
+                ) : (
+                  'Save Job Requisition'
+                )}
               </button>
             </form>
           </div>

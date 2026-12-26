@@ -40,10 +40,9 @@ import {
 import { FiGithub, FiLinkedin } from 'react-icons/fi';
 
 const NAV_LINKS = [
-  { label: 'Live Engine', href: '#live-circuit' },
+  { label: 'Engine', href: '#live-circuit' },
   { label: 'Telemetry', href: '#platform' },
-  { label: 'Capabilities', href: '#modules' },
-  { label: 'How It Works', href: '#rollout' },
+  { label: 'Modules', href: '#modules' },
   { label: 'Pricing', href: '#pricing' },
   { label: 'Contact', href: '#contact' },
 ];
@@ -629,53 +628,53 @@ export default function MarketingLanding() {
   return (
     <div className="min-h-screen bg-[#FAF9F6] text-stone-800 font-sans antialiased overflow-x-clip">
       {/* ========================================================= */}
-      {/* CRISP LIGHT STICKY NAVBAR (ZERO CURRENCY IN HEADER)       */}
+      {/* CRISP SINGLE-LINE LIGHT STICKY NAVBAR                     */}
       {/* ========================================================= */}
       <header
         className={`fixed top-0 inset-x-0 z-50 transition-all duration-300 ${
           scrolled
-            ? 'bg-white/[0.94] backdrop-blur-xl border-b border-[#E7E4DC] shadow-card'
-            : 'bg-white/75 backdrop-blur-md border-b border-[#E7E4DC]/70'
+            ? 'bg-white/[0.95] backdrop-blur-xl border-b border-[#E7E4DC] shadow-card'
+            : 'bg-white/85 backdrop-blur-md border-b border-[#E7E4DC]/80'
         }`}
       >
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex items-center justify-between h-16 sm:h-20">
-            <OmniCheckWordmark
-              to="/"
-              badge="OS v2.0"
-              subtitle="Compliance & Talent Kernel"
-            />
+          <div className="flex items-center justify-between gap-4 h-[72px]">
+            {/* Left: Single-line Company Logo + Wordmark */}
+            <div className="shrink-0">
+              <OmniCheckWordmark to="/" size="md" />
+            </div>
 
-            {/* Section Links */}
-            <nav className="hidden lg:flex items-center gap-1" aria-label="Marketing Navigation">
+            {/* Center: Concise 1-word Single-Line Pill Navigation */}
+            <nav
+              className="hidden lg:flex items-center gap-1 p-1 rounded-full bg-[#FAF9F6] border border-[#E7E4DC]"
+              aria-label="Marketing Navigation"
+            >
               {NAV_LINKS.map((item) => (
                 <a
                   key={item.href}
                   href={item.href}
-                  className="px-3.5 py-2 rounded-lg text-sm font-medium text-stone-600 hover:text-[#141311] hover:bg-[#F4F1EA] transition-colors"
+                  className="h-9 inline-flex items-center px-4 rounded-full text-sm font-medium text-stone-600 hover:text-[#141311] hover:bg-white transition-all whitespace-nowrap"
                 >
                   {item.label}
                 </a>
               ))}
             </nav>
 
-            {/* Right Status + CTAs */}
-            <div className="hidden md:flex items-center gap-3">
-              <span className="hidden xl:inline-flex items-center gap-1.5 px-3 py-1 rounded-full font-mono text-[11px] font-semibold border bg-emerald-50 text-emerald-800 border-emerald-200">
-                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                {serverStatus.online ? `KERNEL ${serverStatus.latencyMs}ms` : 'KERNEL ONLINE'}
-              </span>
-
+            {/* Right: Uniform-Height Single-Line Action Controls */}
+            <div className="hidden md:flex items-center gap-2.5 shrink-0">
               <Link
                 to="/login"
-                className="px-4 py-2 rounded-xl text-sm font-semibold border border-[#E7E4DC] bg-white text-stone-700 hover:bg-[#FAF9F6] hover:border-emerald-300 hover:text-[#141311] transition-colors"
+                className="h-10 inline-flex items-center justify-center px-4 rounded-xl text-sm font-semibold border border-[#E7E4DC] bg-white text-[#141311] hover:bg-[#FAF9F6] hover:border-emerald-400 transition-colors whitespace-nowrap"
               >
                 Sign In
               </Link>
 
-              <Link to="/platform" className="btn-primary btn-primary-shimmer px-5 py-2.5 text-sm">
+              <Link
+                to="/platform"
+                className="btn-primary btn-primary-shimmer h-10 px-5 text-sm whitespace-nowrap"
+              >
                 <span>Launch Platform</span>
-                <ArrowRight className="h-4 w-4" />
+                <ArrowRight className="h-4 w-4 shrink-0" />
               </Link>
             </div>
 
@@ -683,7 +682,7 @@ export default function MarketingLanding() {
             <button
               type="button"
               onClick={() => setMobileMenuOpen((v) => !v)}
-              className="md:hidden p-2 rounded-xl border bg-[#FAF9F6] border-[#E7E4DC] text-[#141311]"
+              className="md:hidden h-10 w-10 inline-flex items-center justify-center rounded-xl border bg-[#FAF9F6] border-[#E7E4DC] text-[#141311] shrink-0"
               aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
               aria-expanded={mobileMenuOpen}
             >

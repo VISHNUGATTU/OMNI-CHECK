@@ -4,7 +4,7 @@ import { API_BASE_URL, API_ORIGIN } from '../services/api';
 import { MODE_THEMES, getClientModeTheme } from '../data/modeThemes';
 import ModeIcon from '../components/ui/ModeIcon';
 import TopicIcon from '../components/ui/TopicIcon';
-import { OmniCheckLoader } from '../components/brand/OmniCheckBrand';
+import { OmniCheckLoader, OmniCheckMiniLoader } from '../components/brand/OmniCheckBrand';
 import {
   FiSliders,
   FiFileText,
@@ -607,9 +607,15 @@ export default function HRDashboard() {
                   HR GOVERNANCE CONSOLE
                 </span>
                 <span className={`inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full text-xs font-bold border ${activeColors.badgeBg} ${activeColors.badgeText} ${activeColors.badgeBorder}`}>
-                  <span className="w-1.5 h-1.5 rounded-full bg-current animate-pulse" />
-                  <ModeIcon mode={activeMode} className="w-3.5 h-3.5" />
-                  <span>{activeModeTheme.name}</span>
+                  {isChangingMode ? (
+                    <OmniCheckMiniLoader size={14} label="Syncing Mode..." />
+                  ) : (
+                    <>
+                      <span className="w-1.5 h-1.5 rounded-full bg-current animate-pulse" />
+                      <ModeIcon mode={activeMode} className="w-3.5 h-3.5" />
+                      <span>{activeModeTheme.name}</span>
+                    </>
+                  )}
                 </span>
               </div>
               <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-[#141311] tracking-tight mt-1.5">
@@ -900,8 +906,14 @@ export default function HRDashboard() {
                     disabled={isSavingTopics}
                     className="btn-primary px-4 py-2 text-xs font-bold rounded-xl flex items-center gap-2 cursor-pointer disabled:opacity-50"
                   >
-                    <FiSave className="w-3.5 h-3.5" />
-                    <span>{isSavingTopics ? 'Saving...' : 'Save Question Flow'}</span>
+                    {isSavingTopics ? (
+                      <OmniCheckMiniLoader size={15} label="Saving..." />
+                    ) : (
+                      <>
+                        <FiSave className="w-3.5 h-3.5" />
+                        <span>Save Question Flow</span>
+                      </>
+                    )}
                   </button>
                 </div>
               </div>
@@ -1601,7 +1613,13 @@ export default function HRDashboard() {
               </div>
 
               {manualStatus && (
-                <div className="text-xs font-semibold text-emerald-700">{manualStatus}</div>
+                <div className="text-xs font-semibold text-emerald-700">
+                  {manualStatus === 'Saving...' ? (
+                    <OmniCheckMiniLoader size={14} label="Saving profile..." />
+                  ) : (
+                    manualStatus
+                  )}
+                </div>
               )}
 
               <div className="flex items-center justify-end gap-2 pt-2">

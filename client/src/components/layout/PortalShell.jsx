@@ -149,7 +149,7 @@ export default function PortalShell({ activeMode = 'retention', children }) {
 
       {/* Brand Header */}
       <div className="relative z-10 h-16 px-5 flex items-center justify-between border-b border-[#E7E4DC]">
-        <OmniCheckWordmark size="sm" to="/platform" badge="OS" />
+        <OmniCheckWordmark size="sm" to="/platform" />
         <button
           type="button"
           onClick={() => setSidebarOpen(false)}
@@ -279,47 +279,42 @@ export default function PortalShell({ activeMode = 'retention', children }) {
             </div>
           </div>
 
-          {/* Right Controls: Active Mode Pill + Profile Menu */}
-          <div className="flex items-center gap-2.5 sm:gap-3 shrink-0">
+          {/* Right Controls: Single-Line Uniform-Height Mode Pill + Profile Menu */}
+          <div className="flex items-center gap-2.5 shrink-0">
             <Link
               to="/hr"
-              className="hidden sm:inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-semibold bg-[#FAF9F6] hover:bg-emerald-50 text-stone-700 hover:text-emerald-800 border border-[#E7E4DC] hover:border-emerald-300 transition-colors"
+              className="hidden sm:inline-flex items-center gap-2 h-9 px-3.5 rounded-full text-xs font-semibold bg-[#FAF9F6] hover:bg-emerald-50 text-stone-700 hover:text-emerald-800 border border-[#E7E4DC] hover:border-emerald-300 transition-colors whitespace-nowrap"
               title="Configure active HR mode"
             >
-              <ModeIcon mode={activeMode} className="w-3.5 h-3.5 text-emerald-700" />
-              <span className="text-stone-500">Mode:</span>
+              <ModeIcon mode={activeMode} className="w-3.5 h-3.5 text-emerald-700 shrink-0" />
               <span className="font-mono font-bold text-[#141311]">
                 {modeTheme.shortTitle || modeTheme.name}
               </span>
             </Link>
 
-            {/* Profile Dropdown */}
+            {/* Single-Line Profile Dropdown Trigger */}
             <div className="relative" ref={profileRef}>
               <button
                 type="button"
                 onClick={() => setProfileOpen((v) => !v)}
-                className="inline-flex items-center gap-2.5 pl-1.5 pr-3 py-1 rounded-full bg-white hover:bg-[#FAF9F6] border border-[#E7E4DC] transition-colors"
+                className="inline-flex items-center gap-2 h-9 pl-1.5 pr-3 rounded-full bg-white hover:bg-[#FAF9F6] border border-[#E7E4DC] transition-colors whitespace-nowrap"
                 aria-expanded={profileOpen}
               >
-                <span className="h-7 w-7 rounded-full bg-gradient-to-br from-[#141311] via-[#065F46] to-[#059669] text-white font-mono text-[11px] font-bold flex items-center justify-center">
+                <span className="h-6 w-6 rounded-full bg-gradient-to-br from-[#141311] via-[#065F46] to-[#059669] text-white font-mono text-[10px] font-bold flex items-center justify-center shrink-0">
                   {initials}
                 </span>
-                <span className="hidden md:flex flex-col text-left leading-tight">
-                  <span className="text-xs font-bold text-[#141311] max-w-[120px] truncate">
-                    {user.name}
-                  </span>
-                  <span className="font-mono text-[9.5px] text-stone-500 uppercase">
-                    {user.roleLabel}
-                  </span>
+                <span className="hidden md:inline text-xs font-bold text-[#141311] max-w-[130px] truncate">
+                  {user.name}
                 </span>
-                <ChevronDown className="h-3.5 w-3.5 text-stone-400" />
+                <ChevronDown className="h-3.5 w-3.5 text-stone-400 shrink-0" />
               </button>
 
               {profileOpen && (
                 <div className="absolute right-0 mt-2 w-60 rounded-2xl bg-white border border-[#E7E4DC] shadow-lift py-2 z-50 animate-fadeIn">
                   <div className="px-4 py-2.5 border-b border-[#E7E4DC]">
                     <div className="text-xs font-bold text-[#141311] truncate">{user.name}</div>
-                    <div className="font-mono text-[10px] text-stone-500 truncate">{user.email}</div>
+                    <div className="font-mono text-[10px] text-emerald-700 uppercase font-semibold mt-0.5">{user.roleLabel}</div>
+                    <div className="font-mono text-[10px] text-stone-500 truncate mt-0.5">{user.email}</div>
                   </div>
                   <div className="p-1.5 space-y-0.5 text-xs">
                     <Link

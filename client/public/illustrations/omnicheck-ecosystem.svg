@@ -1,0 +1,121 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 420" width="640" height="420" fill="none">
+  <title>OMNI-CHECK Unified Operating System Visual Architecture</title>
+  <defs>
+    <filter id="sh" x="-12%" y="-12%" width="124%" height="130%">
+      <feDropShadow dx="0" dy="8" stdDeviation="10" flood-color="#141311" flood-opacity="0.06" />
+    </filter>
+    <radialGradient id="aura" cx="316" cy="212" r="118" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#10B981" stop-opacity="0.18" />
+      <stop offset="60%" stop-color="#F59E0B" stop-opacity="0.09" />
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0" />
+    </radialGradient>
+    <mask id="ring-m" maskUnits="userSpaceOnUse" x="0" y="0" width="512" height="512">
+      <rect width="512" height="512" fill="#FFFFFF" />
+      <circle cx="170" cy="107" r="42" fill="#000000" />
+      <circle cx="170" cy="405" r="42" fill="#000000" />
+    </mask>
+    <mask id="hol-m" maskUnits="userSpaceOnUse" x="0" y="0" width="512" height="512">
+      <rect width="512" height="512" fill="#FFFFFF" />
+      <circle cx="256" cy="256" r="38" fill="#000000" />
+    </mask>
+  </defs>
+
+  <rect width="640" height="420" rx="22" fill="#FAF9F6" />
+  <circle cx="316" cy="212" r="118" fill="url(#aura)" />
+
+  <text x="24" y="34" fill="#78716C" font-size="9.5" font-family="monospace" font-weight="bold" letter-spacing="1.8">ENTERPRISE INPUTS</text>
+  <text x="316" y="34" text-anchor="middle" fill="#065F46" font-size="9.5" font-family="monospace" font-weight="bold" letter-spacing="1.8">OMNI-CHECK KERNEL</text>
+  <text x="616" y="34" text-anchor="end" fill="#B45309" font-size="9.5" font-family="monospace" font-weight="bold" letter-spacing="1.8">VERIFIED OUTPUTS</text>
+
+  <path d="M 184 128 C 228 128, 224 196, 260 202" stroke="#059669" stroke-width="2.6" stroke-dasharray="8 8" fill="none" />
+  <path d="M 184 298 C 228 298, 224 228, 260 222" stroke="#065F46" stroke-width="2.6" stroke-dasharray="8 8" fill="none" />
+  <path d="M 372 198 C 412 194, 408 92, 444 92" stroke="#059669" stroke-width="2.6" stroke-dasharray="8 8" fill="none" />
+  <path d="M 374 212 L 444 212" stroke="#D97706" stroke-width="2.6" stroke-dasharray="8 8" fill="none" />
+  <path d="M 372 226 C 412 230, 408 332, 444 332" stroke="#141311" stroke-width="2.4" stroke-dasharray="8 8" fill="none" />
+
+  <g filter="url(#sh)">
+    <rect x="24" y="64" width="160" height="128" rx="16" fill="#FFFFFF" stroke="#E7E4DC" stroke-width="1.4" />
+    <path d="M 40 82 H 72 L 82 92 V 130 H 40 Z" fill="#FAF9F6" stroke="#D6D1C4" stroke-width="1.3" />
+    <path d="M 72 82 V 92 H 82" fill="#E7E4DC" />
+    <rect x="47" y="99" width="26" height="4" rx="2" fill="#059669" />
+    <rect x="47" y="108" width="22" height="3.5" rx="1.75" fill="#A8A29E" />
+    <rect x="47" y="116" width="28" height="3.5" rx="1.75" fill="#D97706" />
+    <text x="94" y="97" fill="#065F46" font-size="8.5" font-family="monospace" font-weight="bold">DOCS &amp; RULES</text>
+    <text x="94" y="114" fill="#141311" font-size="12" font-weight="bold">Policies</text>
+    <text x="94" y="129" fill="#78716C" font-size="9.5">PDF • DOCX</text>
+    <rect x="38" y="146" width="54" height="22" rx="7" fill="#ECFDF5" stroke="#A7F3D0" />
+    <text x="65" y="160" text-anchor="middle" fill="#065F46" font-size="9" font-family="monospace" font-weight="bold">GDPR</text>
+    <rect x="98" y="146" width="70" height="22" rx="7" fill="#FFFBEB" stroke="#FDE68A" />
+    <text x="133" y="160" text-anchor="middle" fill="#B45309" font-size="9" font-family="monospace" font-weight="bold">SOC 2</text>
+  </g>
+
+  <g filter="url(#sh)">
+    <rect x="24" y="234" width="160" height="128" rx="16" fill="#FFFFFF" stroke="#E7E4DC" stroke-width="1.4" />
+    <rect x="40" y="252" width="42" height="46" rx="11" fill="#F4F1EA" stroke="#E7E4DC" />
+    <circle cx="61" cy="268" r="8" fill="#141311" />
+    <path d="M 48 291 C 48 282, 74 282, 74 291" fill="#059669" />
+    <circle cx="76" cy="258" r="3.5" fill="#10B981" />
+    <text x="94" y="266" fill="#B45309" font-size="8.5" font-family="monospace" font-weight="bold">TALENT &amp; HR</text>
+    <text x="94" y="283" fill="#141311" font-size="12" font-weight="bold">Candidates</text>
+    <text x="94" y="298" fill="#78716C" font-size="9.5">Resume • Cam</text>
+    <rect x="40" y="314" width="128" height="6" rx="3" fill="#F4F1EA" />
+    <rect x="40" y="314" width="102" height="6" rx="3" fill="#059669" />
+    <rect x="40" y="328" width="128" height="6" rx="3" fill="#F4F1EA" />
+    <rect x="40" y="328" width="84" height="6" rx="3" fill="#D97706" />
+    <text x="40" y="350" fill="#78716C" font-size="8.5" font-family="monospace">RESUME + LIVE VIDEO</text>
+  </g>
+
+  <circle cx="316" cy="212" r="78" stroke="#059669" stroke-opacity="0.32" stroke-width="1.5" stroke-dasharray="6 8" fill="none" />
+  <circle cx="316" cy="212" r="64" stroke="#D97706" stroke-opacity="0.38" stroke-width="1.3" stroke-dasharray="10 6 3 6" fill="none" />
+  <circle cx="316" cy="212" r="54" fill="#FFFFFF" stroke="#E7E4DC" stroke-width="2" filter="url(#sh)" />
+  <g transform="translate(278 174) scale(0.148)">
+    <path d="M 391.5 361.9 A 172 172 0 1 1 391.5 150.1" stroke="#141311" stroke-width="38" stroke-linecap="butt" mask="url(#ring-m)" />
+    <g mask="url(#hol-m)">
+      <line x1="170" y1="107" x2="256" y2="256" stroke="#065F46" stroke-width="24" />
+      <line x1="170" y1="405" x2="256" y2="256" stroke="#065F46" stroke-width="24" />
+      <line x1="256" y1="256" x2="428" y2="256" stroke="#D97706" stroke-width="24" />
+      <circle cx="256" cy="256" r="54" stroke="#059669" stroke-width="32" />
+    </g>
+    <circle cx="170" cy="107" r="28" fill="#059669" />
+    <circle cx="170" cy="405" r="28" fill="#059669" />
+    <circle cx="428" cy="256" r="32" fill="#F59E0B" />
+  </g>
+  <rect x="252" y="302" width="128" height="24" rx="12" fill="#141311" />
+  <text x="316" y="317" text-anchor="middle" fill="#FFFFFF" font-size="9" font-family="monospace" font-weight="bold" letter-spacing="1">CONTROL KERNEL</text>
+
+  <g filter="url(#sh)">
+    <rect x="444" y="48" width="172" height="88" rx="15" fill="#FFFFFF" stroke="#E7E4DC" stroke-width="1.4" />
+    <text x="458" y="70" fill="#065F46" font-size="8.5" font-family="monospace" font-weight="bold">01 • KLEENE AUDIT</text>
+    <text x="458" y="88" fill="#141311" font-size="11.5" font-weight="bold">Zero-Guess Proof</text>
+    <rect x="458" y="100" width="46" height="22" rx="6" fill="#ECFDF5" stroke="#6EE7B7" />
+    <text x="481" y="114" text-anchor="middle" fill="#065F46" font-size="8.5" font-family="monospace" font-weight="bold">TRUE</text>
+    <rect x="510" y="100" width="46" height="22" rx="6" fill="#FFFBEB" stroke="#FCD34D" />
+    <text x="533" y="114" text-anchor="middle" fill="#B45309" font-size="8.5" font-family="monospace" font-weight="bold">UNK</text>
+    <rect x="562" y="100" width="42" height="22" rx="6" fill="#FFF1F2" stroke="#FDA4AF" />
+    <text x="583" y="114" text-anchor="middle" fill="#BE123C" font-size="8.5" font-family="monospace" font-weight="bold">ERR</text>
+  </g>
+
+  <g filter="url(#sh)">
+    <rect x="444" y="168" width="172" height="88" rx="15" fill="#FFFFFF" stroke="#E7E4DC" stroke-width="1.4" />
+    <circle cx="472" cy="212" r="18" fill="#FAF9F6" stroke="#A7F3D0" stroke-width="1.5" />
+    <circle cx="472" cy="212" r="10" fill="none" stroke="#6EE7B7" stroke-width="1" stroke-dasharray="3 3" />
+    <circle cx="472" cy="212" r="3.5" fill="#059669" />
+    <circle cx="481" cy="204" r="2.8" fill="#D97706" />
+    <text x="500" y="191" fill="#B45309" font-size="8.5" font-family="monospace" font-weight="bold">02 • PROCTOR AI</text>
+    <text x="500" y="209" fill="#141311" font-size="11.5" font-weight="bold">15 Milestones</text>
+    <rect x="500" y="220" width="102" height="20" rx="6" fill="#FFFBEB" stroke="#FDE68A" />
+    <text x="551" y="233" text-anchor="middle" fill="#92400E" font-size="8.5" font-family="monospace" font-weight="bold">HONEYPOT HONEST</text>
+  </g>
+
+  <g filter="url(#sh)">
+    <rect x="444" y="288" width="172" height="88" rx="15" fill="#FFFFFF" stroke="#E7E4DC" stroke-width="1.4" />
+    <text x="458" y="310" fill="#141311" font-size="8.5" font-family="monospace" font-weight="bold">03 • READYQUEUE</text>
+    <text x="458" y="328" fill="#141311" font-size="11.5" font-weight="bold">0.0s Turn Latency</text>
+    <rect x="458" y="340" width="44" height="22" rx="6" fill="#141311" />
+    <text x="480" y="354" text-anchor="middle" fill="#FFFFFF" font-size="8.5" font-family="monospace" font-weight="bold">T1-Q1</text>
+    <rect x="507" y="340" width="46" height="22" rx="6" fill="#ECFDF5" stroke="#6EE7B7" />
+    <text x="530" y="354" text-anchor="middle" fill="#065F46" font-size="8.5" font-family="monospace" font-weight="bold">MCQ-1</text>
+    <rect x="558" y="340" width="46" height="22" rx="6" fill="#FAF9F6" stroke="#E7E4DC" />
+    <text x="581" y="354" text-anchor="middle" fill="#57534E" font-size="8.5" font-family="monospace" font-weight="bold">T1-FU</text>
+  </g>
+</svg>

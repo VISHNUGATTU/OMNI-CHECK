@@ -1,10 +1,11 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
+  OmniCheckLogo,
   OmniCheckWordmark,
-  KineticLogoCenterpiece,
   OmniCheckLoader,
 } from '../components/brand/OmniCheckBrand';
+import OmniCheckVisualScenes from '../components/brand/OmniCheckVisualScenes';
 import { AnimatedPanel } from '../components/ui/MotionPrimitives';
 import {
   ArrowRight,
@@ -17,9 +18,9 @@ import {
   Users,
   Terminal,
   CheckCircle2,
-  Activity,
+  GitBranch,
   Radar,
-  Cpu,
+  Zap,
 } from 'lucide-react';
 
 const AUTH_ROLES = [
@@ -27,55 +28,49 @@ const AUTH_ROLES = [
     id: 'hr',
     label: 'Enterprise HR',
     shortLabel: 'HR Admin',
+    visualTab: 'Unified OS',
     accent: 'emerald',
     targetRoute: '/platform',
-    badge: 'COMMAND CONSOLE ACCESS',
-    headline: 'Orchestrate Hiring, Retention & Workforce Intelligence.',
-    description:
-      'Control global evaluation modes, launch proctored 15-milestone interviews, inspect executive analytics, and manage employee rosters from one luminous light command center.',
+    title: 'One Control Kernel for Compliance & Talent.',
+    highlights: [
+      { label: 'Kleene Policy Audits', icon: ShieldCheck },
+      { label: '15-Milestone Proctoring', icon: Radar },
+      { label: '0.0s ReadyQueue Tests', icon: Zap },
+    ],
     emailPlaceholder: 'hr.director@enterprise.com',
     defaultName: 'Enterprise HR Admin',
-    telemetry: [
-      { label: 'Active Modules', value: '4 Unified Kernels', icon: Cpu },
-      { label: 'Evaluation Speed', value: '0.0s Turn Latency', icon: Activity },
-      { label: 'Audit Reports', value: 'Auto PDF + PROV-O', icon: ShieldCheck },
-    ],
   },
   {
     id: 'auditor',
     label: 'Compliance Auditor',
     shortLabel: 'Auditor',
+    visualTab: 'Compliance Graph',
     accent: 'amber',
     targetRoute: '/compliance',
-    badge: 'KLEENE COMPLIANCE KERNEL',
-    headline: 'Compile Policies Into Deterministic Mathematical Proof.',
-    description:
-      'Run 3-valued Kleene logic audits across contracts, SOPs, and regulatory filings with interactive W3C PROV-O evidence graphs and automated cross-document contradiction flags.',
+    title: 'Policies Compiled Into Provable Evidence Graphs.',
+    highlights: [
+      { label: '3-Valued Logic {T, F, U}', icon: ShieldCheck },
+      { label: 'W3C PROV-O Lineage', icon: GitBranch },
+      { label: '0% Hallucinated Verdicts', icon: CheckCircle2 },
+    ],
     emailPlaceholder: 'compliance.lead@enterprise.com',
     defaultName: 'Chief Compliance Auditor',
-    telemetry: [
-      { label: 'Rule Engine', value: '3-Valued Kleene', icon: Radar },
-      { label: 'Hallucination Risk', value: '0.0% Deterministic', icon: ShieldCheck },
-      { label: 'Graph Standard', value: 'W3C PROV-O', icon: Activity },
-    ],
   },
   {
     id: 'candidate',
     label: 'Candidate / Employee',
     shortLabel: 'Candidate',
+    visualTab: 'Zero-Wait Talent',
     accent: 'forest',
     targetRoute: '/employee',
-    badge: 'ADAPTIVE ASSESSMENT PORTAL',
-    headline: 'Resume-Grounded Interviews With Zero Waiting.',
-    description:
-      'Upload your resume PDF to pre-warm personalized technical probes and interactive coding challenges delivered instantaneously through our dual-track readyQueue.',
+    title: 'Resume-Grounded Assessments at Zero Latency.',
+    highlights: [
+      { label: '4 Questions Pre-Warmed', icon: Terminal },
+      { label: 'Isolated Topic Threads', icon: ShieldCheck },
+      { label: 'Interactive Coding MCQs', icon: Users },
+    ],
     emailPlaceholder: 'candidate@domain.com',
     defaultName: 'Verified Candidate',
-    telemetry: [
-      { label: 'Resume Prewarm', value: '4 Qs Cached Pre-Turn 1', icon: Terminal },
-      { label: 'Topic Isolation', value: '0% Context Bleed', icon: ShieldCheck },
-      { label: 'Session Privacy', value: 'Encrypted Isolation', icon: Users },
-    ],
   },
 ];
 
@@ -118,7 +113,7 @@ export default function LoginPage() {
 
     setTimeout(() => {
       navigate(activeRole.targetRoute);
-    }, 650);
+    }, 750);
   };
 
   const handleSubmit = (e) => {
@@ -141,76 +136,87 @@ export default function LoginPage() {
   return (
     <div className="min-h-screen grid grid-cols-1 lg:grid-cols-12 bg-[#FAF9F6]">
       {/* ========================================================= */}
-      {/* LEFT STAGE: LUMINOUS WARM ALABASTER EDITORIAL STAGE       */}
+      {/* LEFT STAGE: INTERACTIVE VISUAL ARCHITECTURE SHOWCASE      */}
       {/* ========================================================= */}
-      <section className="lg:col-span-6 xl:col-span-7 light-hero border-b lg:border-b-0 lg:border-r border-[#E7E4DC] relative overflow-hidden flex flex-col justify-between p-6 sm:p-10 lg:p-14">
-        <div className="absolute inset-0 dot-grid-light opacity-60 pointer-events-none" />
-        {/* Soft Floating Ambient Mint & Champagne Orbs */}
+      <section className="lg:col-span-7 xl:col-span-7 light-hero border-b lg:border-b-0 lg:border-r border-[#E7E4DC] relative overflow-hidden flex flex-col justify-between p-6 sm:p-8 lg:p-10 xl:p-12">
+        <div className="absolute inset-0 dot-grid-light opacity-50 pointer-events-none" />
         <div
           className="pointer-events-none absolute -top-24 -left-24 h-80 w-80 rounded-full blur-3xl animate-floatSlow"
           style={{
-            background: 'radial-gradient(circle, rgba(16, 185, 129, 0.16) 0%, transparent 72%)',
+            background: 'radial-gradient(circle, rgba(16, 185, 129, 0.14) 0%, transparent 72%)',
           }}
         />
         <div
           className="pointer-events-none absolute -bottom-24 right-0 h-80 w-80 rounded-full blur-3xl animate-floatSlow"
           style={{
             animationDelay: '3s',
-            background: 'radial-gradient(circle, rgba(245, 158, 11, 0.15) 0%, transparent 72%)',
+            background: 'radial-gradient(circle, rgba(245, 158, 11, 0.14) 0%, transparent 72%)',
           }}
         />
 
-        {/* Top Brand + Return Link */}
+        {/* Crisp Single-Line Top Bar */}
         <div className="relative z-10 flex items-center justify-between gap-4">
-          <OmniCheckWordmark
-            to="/"
-            badge="OS v2.0"
-            subtitle="Enterprise Auth Kernel"
-          />
+          <OmniCheckWordmark to="/" size="md" />
           <Link
             to="/"
-            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-white hover:bg-[#FAF9F6] border border-[#E7E4DC] text-xs font-semibold text-stone-700 hover:text-[#141311] transition-colors shadow-2xs"
+            className="h-9 inline-flex items-center gap-1.5 px-3.5 rounded-full bg-white hover:bg-[#FAF9F6] border border-[#E7E4DC] text-xs font-semibold text-stone-700 hover:text-[#141311] transition-colors shadow-2xs whitespace-nowrap"
           >
-            <ArrowLeft className="h-3.5 w-3.5" />
-            <span>Overview</span>
+            <ArrowLeft className="h-3.5 w-3.5 shrink-0" />
+            <span>Back to Website</span>
           </Link>
         </div>
 
-        {/* Center Kinetic Emblem + Role-Synced Copy */}
-        <div className="relative z-10 my-10 lg:my-auto max-w-xl">
-          <div className="mb-7">
-            <KineticLogoCenterpiece size="md" accent={activeRole.accent} />
+        {/* Center Visual Illustration Stage */}
+        <div className="relative z-10 my-8 lg:my-auto space-y-5 max-w-2xl mx-auto w-full">
+          {/* Interactive Scene Switcher Pills synced with Auth Role */}
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="inline-flex items-center gap-1 p-1 rounded-full bg-white border border-[#E7E4DC] shadow-2xs">
+              {AUTH_ROLES.map((r, idx) => (
+                <button
+                  key={r.id}
+                  type="button"
+                  onClick={() => setRoleIdx(idx)}
+                  className={`h-8 px-3.5 rounded-full text-xs font-semibold transition-all cursor-pointer whitespace-nowrap ${
+                    roleIdx === idx
+                      ? 'bg-[#141311] text-white shadow-2xs'
+                      : 'text-stone-600 hover:text-[#141311]'
+                  }`}
+                >
+                  {r.visualTab}
+                </button>
+              ))}
+            </div>
+
+            <span className="hidden sm:inline-flex items-center gap-1.5 font-mono text-[10.5px] font-bold uppercase tracking-wider text-emerald-800">
+              <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
+              LIVE VISUAL DIAGRAM
+            </span>
           </div>
 
-          <AnimatedPanel panelKey={activeRole.id} className="space-y-5">
-            <span className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white border border-emerald-200 font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-emerald-800 shadow-2xs">
-              <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
-              {activeRole.badge}
-            </span>
+          {/* Elevated Architectural SVG Illustration Frame */}
+          <div className="rounded-3xl bg-white border border-[#E7E4DC] p-3 sm:p-4 shadow-lift">
+            <AnimatedPanel panelKey={activeRole.id}>
+              <OmniCheckVisualScenes scene={activeRole.id} />
+            </AnimatedPanel>
+          </div>
 
-            <h1 className="font-display font-extrabold text-3xl sm:text-4xl xl:text-[2.65rem] leading-[1.1] text-[#141311] tracking-tight">
-              {activeRole.headline}
+          {/* Concise Visual Caption + 3 Crisp Feature Chips (No Wall of Text) */}
+          <AnimatedPanel panelKey={`cap-${activeRole.id}`} className="space-y-3">
+            <h1 className="font-display font-extrabold text-xl sm:text-2xl text-[#141311] tracking-tight">
+              {activeRole.title}
             </h1>
 
-            <p className="text-sm sm:text-base text-stone-600 leading-relaxed">
-              {activeRole.description}
-            </p>
-
-            {/* Capability Telemetry Cards (Crisp White) */}
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2">
-              {activeRole.telemetry.map((t) => {
-                const Icon = t.icon;
+            <div className="flex flex-wrap items-center gap-2.5">
+              {activeRole.highlights.map((item) => {
+                const Icon = item.icon;
                 return (
-                  <div
-                    key={t.label}
-                    className="p-3.5 rounded-2xl bg-white/[0.92] border border-[#E7E4DC] shadow-card"
+                  <span
+                    key={item.label}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white border border-[#E7E4DC] text-xs font-semibold text-stone-700 shadow-2xs whitespace-nowrap"
                   >
-                    <Icon className="h-4 w-4 text-emerald-700 mb-2" />
-                    <div className="font-mono text-[10px] uppercase tracking-wider text-stone-500">
-                      {t.label}
-                    </div>
-                    <div className="text-xs font-bold text-[#141311] mt-0.5">{t.value}</div>
-                  </div>
+                    <Icon className="h-3.5 w-3.5 text-emerald-700 shrink-0" />
+                    <span>{item.label}</span>
+                  </span>
                 );
               })}
             </div>
@@ -218,32 +224,37 @@ export default function LoginPage() {
         </div>
 
         {/* Bottom Live Operational Strip */}
-        <div className="relative z-10 pt-6 border-t border-[#E7E4DC] flex flex-wrap items-center justify-between gap-3 font-mono text-[11px] text-stone-500">
+        <div className="relative z-10 pt-5 border-t border-[#E7E4DC] flex flex-wrap items-center justify-between gap-3 font-mono text-[10.5px] text-stone-500">
           <span className="inline-flex items-center gap-2 text-emerald-800 font-semibold">
-            <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
-            ALL KERNEL SERVICES OPERATIONAL
+            <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
+            ORCHESTRATED MULTI-AGENT CONTROL KERNEL
           </span>
-          <span>TLS 1.3 • AES-256-GCM • W3C PROV-O</span>
+          <span>TLS 1.3 • W3C PROV-O • 3-VALUED LOGIC</span>
         </div>
       </section>
 
       {/* ========================================================= */}
       {/* RIGHT STAGE: CRISP WHITE AUTH CARD ON #FAF9F6 CANVAS      */}
       {/* ========================================================= */}
-      <section className="lg:col-span-6 xl:col-span-5 flex items-center justify-center p-6 sm:p-10 lg:p-12 bg-[#FAF9F6] relative">
+      <section className="lg:col-span-5 xl:col-span-5 flex items-center justify-center p-6 sm:p-10 lg:p-12 bg-[#FAF9F6] relative">
         <div className="w-full max-w-md card shadow-lift overflow-hidden">
           {/* Top Emerald-to-Gold Aura Bar */}
           <div className="h-1.5 w-full bg-gradient-to-r from-[#141311] via-[#059669] to-[#D97706]" />
 
           <div className="p-7 sm:p-9 space-y-6">
-            <div>
-              <span className="eyebrow text-emerald-700">Workspace Access</span>
-              <h2 className="font-display font-extrabold text-2xl sm:text-3xl text-[#141311] mt-1">
-                Sign in to OMNI-CHECK
-              </h2>
-              <p className="text-xs sm:text-sm text-stone-500 mt-1">
-                Select your operational role to launch your tailored workspace.
-              </p>
+            {/* Compact Animated Company Mark Header */}
+            <div className="flex items-center gap-3.5">
+              <div className="h-12 w-12 rounded-2xl bg-[#FAF9F6] border border-[#E7E4DC] flex items-center justify-center shrink-0">
+                <OmniCheckLogo size={34} animated />
+              </div>
+              <div>
+                <h2 className="font-display font-extrabold text-2xl text-[#141311] leading-tight">
+                  Sign in to OMNI-CHECK
+                </h2>
+                <p className="text-xs text-stone-500 mt-0.5">
+                  Choose your role to enter your tailored workspace.
+                </p>
+              </div>
             </div>
 
             {/* Animated Sliding Segmented Role Switcher */}
@@ -267,7 +278,7 @@ export default function LoginPage() {
                   role="tab"
                   aria-selected={roleIdx === idx}
                   onClick={() => setRoleIdx(idx)}
-                  className={`relative z-10 py-2 px-2 text-xs font-bold rounded-lg transition-colors ${
+                  className={`relative z-10 py-2 px-2 text-xs font-bold rounded-lg transition-colors whitespace-nowrap ${
                     roleIdx === idx ? 'text-[#141311]' : 'text-stone-500 hover:text-stone-800'
                   }`}
                 >
@@ -348,7 +359,7 @@ export default function LoginPage() {
                 type="submit"
                 className="btn-primary btn-primary-shimmer w-full py-3.5 text-sm font-bold"
               >
-                <span>Authenticate as {activeRole.shortLabel}</span>
+                <span>Sign In as {activeRole.shortLabel}</span>
                 <ArrowRight className="h-4 w-4" />
               </button>
             </form>
@@ -357,7 +368,7 @@ export default function LoginPage() {
             <div className="relative flex items-center justify-center">
               <div className="border-t border-[#E7E4DC] w-full" />
               <span className="bg-white px-3 font-mono text-[10px] uppercase tracking-wider text-stone-400 shrink-0">
-                Or Instant Evaluation
+                Or Instant Demo
               </span>
               <div className="border-t border-[#E7E4DC] w-full" />
             </div>

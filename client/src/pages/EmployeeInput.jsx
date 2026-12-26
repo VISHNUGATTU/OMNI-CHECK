@@ -5,7 +5,7 @@ import { ROLES_DATA, getSkillsForRole } from '../data/rolesData';
 import { getClientModeTheme } from '../data/modeThemes';
 import ModeIcon from '../components/ui/ModeIcon';
 import ThoughtLine from './ThoughtLine';
-import { KineticLogoCenterpiece, OmniCheckLoader } from '../components/brand/OmniCheckBrand';
+import { KineticLogoCenterpiece, OmniCheckLoader, OmniCheckMiniLoader } from '../components/brand/OmniCheckBrand';
 import {
   FiTarget,
   FiCheckCircle,
@@ -461,20 +461,32 @@ export default function EmployeeInput({ activeMode = 'retention', onStartAssessm
               <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-mono font-semibold border ${
                 mcqCacheStatus === 'cached'
                   ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
-                  : 'bg-amber-50 text-amber-800 border-amber-200 animate-pulse'
+                  : 'bg-amber-50 text-amber-800 border-amber-200'
               }`}>
-                <FiCode className="w-3 h-3" />
-                <span>{mcqCacheStatus === 'cached' ? 'MCQs Cached' : 'Caching MCQs…'}</span>
+                {mcqCacheStatus === 'cached' ? (
+                  <>
+                    <FiCode className="w-3 h-3" />
+                    <span>MCQs Cached</span>
+                  </>
+                ) : (
+                  <OmniCheckMiniLoader size={13} label="Caching MCQs…" />
+                )}
               </span>
             )}
             {questionCacheStatus !== 'idle' && (
               <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-mono font-semibold border ${
                 questionCacheStatus === 'cached'
                   ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
-                  : 'bg-amber-50 text-amber-800 border-amber-200 animate-pulse'
+                  : 'bg-amber-50 text-amber-800 border-amber-200'
               }`}>
-                <FiActivity className="w-3 h-3" />
-                <span>{questionCacheStatus === 'cached' ? 'Resume Qs Cached' : 'Generating Resume Qs…'}</span>
+                {questionCacheStatus === 'cached' ? (
+                  <>
+                    <FiActivity className="w-3 h-3" />
+                    <span>Resume Qs Cached</span>
+                  </>
+                ) : (
+                  <OmniCheckMiniLoader size={13} label="Generating Resume Qs…" />
+                )}
               </span>
             )}
           </div>

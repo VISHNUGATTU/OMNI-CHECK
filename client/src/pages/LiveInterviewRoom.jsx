@@ -17,13 +17,14 @@ import {
   getMilestones,
   WS_BASE_URL,
 } from '../services/api';
-import { OmniCheckLoader } from '../components/brand/OmniCheckBrand';
+import { OmniCheckLoader, OmniCheckMiniLoader } from '../components/brand/OmniCheckBrand';
 
 export default function LiveInterviewRoom() {
   const { id: candidateId } = useParams();
   const navigate = useNavigate();
 
   const [candidate, setCandidate] = useState(null);
+  const [loadingRoom, setLoadingRoom] = useState(true);
   const [messages, setMessages] = useState([]);
   const [inputText, setInputText] = useState('');
   const [isRecording, setIsRecording] = useState(false);
@@ -70,7 +71,8 @@ export default function LiveInterviewRoom() {
           setCurrentTurn(Math.min(15, userCount + 1));
         }
       })
-      .catch((err) => console.error(err));
+      .catch((err) => console.error(err))
+      .finally(() => setLoadingRoom(false));
 
     getMilestones()
       .then((res) => setMilestones(res.data))
@@ -227,6 +229,17 @@ export default function LiveInterviewRoom() {
     }
   };
 
+  if (loadingRoom) {
+    return (
+      <OmniCheckLoader
+        fullScreen
+        accent="emerald"
+        label="INITIALIZING PROCTORED INTERVIEW ROOM..."
+        sublabel="Synchronizing candidate dossier, 15-milestone roadmap, and vision telemetry."
+      />
+    );
+  }
+
   if (evaluating) {
     return (
       <OmniCheckLoader
@@ -277,7 +290,11 @@ export default function LiveInterviewRoom() {
           disabled={isProcessing}
           className="btn-primary text-xs px-4 py-2.5"
         >
-          {isProcessing ? 'Evaluating Session...' : 'Conclude & Evaluate'}
+          {isProcessing ? (
+            <OmniCheckMiniLoader size={15} label="Processing..." />
+          ) : (
+            'Conclude & Evaluate'
+          )}
         </button>
       </div>
 
@@ -432,6 +449,16 @@ export default function LiveInterviewRoom() {
                 </div>
               );
             })}
+            {isProcessing && (
+              <div className="flex justify-start animate-fadeIn">
+                <div className="max-w-[82%] px-4 py-3 rounded-2xl rounded-tl-none bg-white border border-emerald-200 text-xs text-stone-700 shadow-2xs">
+                  <OmniCheckMiniLoader
+                    size={18}
+                    label="OMNI-CHECK Interviewer synthesizing next milestone..."
+                  />
+                </div>
+              </div>
+            )}
             <div ref={messagesEndRef} />
           </div>
 
@@ -466,7 +493,7 @@ export default function LiveInterviewRoom() {
               className="btn-primary p-3"
               aria-label="Send response"
             >
-              <Send className="w-5 h-5" />
+              {isProcessing ? <OmniCheckMiniLoader size={16} /> : <Send className="w-5 h-5" />}
             </button>
           </form>
         </div>

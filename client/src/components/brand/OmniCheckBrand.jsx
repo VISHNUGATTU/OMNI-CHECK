@@ -38,7 +38,6 @@ const ACCENT_MAP = {
     text: 'text-rose-800',
     bar: 'from-rose-600 via-amber-500 to-stone-800',
   },
-  // Graceful aliases for any legacy prop values so zero blue ever appears
   cobalt: null,
   indigo: null,
   cyan: null,
@@ -54,8 +53,11 @@ function resolvePalette(accent) {
  * Orchestrated Multi-agent Network ("C" control orbit + 2 input agent nodes)
  * feeding via W3C PROV-O provenance bridges into the central "O" Control Kernel,
  * emitting a verified Burnished Gold deterministic verdict through the open gate.
+ *
+ * When `animated` is true, live provenance energy pulses travel from both input
+ * agent nodes into the central "O" kernel and fire out into the Gold verdict node.
  */
-export function OmniCheckLogo({ className = 'h-9 w-9', size }) {
+export function OmniCheckLogo({ className = 'h-9 w-9', size, animated = false }) {
   const uid = useId().replace(/:/g, '');
   const style = size ? { width: size, height: size } : undefined;
 
@@ -96,6 +98,14 @@ export function OmniCheckLogo({ className = 'h-9 w-9', size }) {
           <rect width="512" height="512" fill="#FFFFFF" />
           <circle cx="256" cy="256" r="38" fill="#000000" />
         </mask>
+
+        {animated && (
+          <>
+            <path id={`oc-flow-top-${uid}`} d="M 170 107 L 256 256" />
+            <path id={`oc-flow-bot-${uid}`} d="M 170 405 L 256 256" />
+            <path id={`oc-flow-out-${uid}`} d="M 256 256 L 428 256" />
+          </>
+        )}
       </defs>
 
       {/* Outer Carbon "C" Network Orbit */}
@@ -113,18 +123,59 @@ export function OmniCheckLogo({ className = 'h-9 w-9', size }) {
         <line x1="170" y1="405" x2="256" y2="256" stroke={`url(#oc-forest-${uid})`} strokeWidth="24" />
         <line x1="256" y1="256" x2="428" y2="256" stroke={`url(#oc-gold-${uid})`} strokeWidth="24" />
         <circle cx="256" cy="256" r="54" stroke={`url(#oc-emerald-${uid})`} strokeWidth="32" />
+
+        {/* Live Animated Provenance Packets Flowing Through the Official Logo */}
+        {animated && (
+          <>
+            <circle r="11" fill="#6EE7B7">
+              <animateMotion dur="1.4s" repeatCount="indefinite">
+                <mpath href={`#oc-flow-top-${uid}`} />
+              </animateMotion>
+            </circle>
+            <circle r="11" fill="#6EE7B7">
+              <animateMotion dur="1.4s" begin="0.2s" repeatCount="indefinite">
+                <mpath href={`#oc-flow-bot-${uid}`} />
+              </animateMotion>
+            </circle>
+            <circle r="12" fill="#FEF3C7">
+              <animateMotion dur="1.4s" begin="0.7s" repeatCount="indefinite">
+                <mpath href={`#oc-flow-out-${uid}`} />
+              </animateMotion>
+            </circle>
+          </>
+        )}
       </g>
 
       {/* Three Orchestrated Triad Nodes (120° Symmetry) */}
-      <circle cx="170" cy="107" r="28" fill={`url(#oc-emerald-${uid})`} />
-      <circle cx="170" cy="405" r="28" fill={`url(#oc-emerald-${uid})`} />
-      <circle cx="428" cy="256" r="32" fill={`url(#oc-gold-${uid})`} />
+      <circle cx="170" cy="107" r="28" fill={`url(#oc-emerald-${uid})`}>
+        {animated && (
+          <animate attributeName="r" values="26;32;26" dur="1.4s" repeatCount="indefinite" />
+        )}
+      </circle>
+      <circle cx="170" cy="405" r="28" fill={`url(#oc-emerald-${uid})`}>
+        {animated && (
+          <animate attributeName="r" values="26;32;26" dur="1.4s" begin="0.2s" repeatCount="indefinite" />
+        )}
+      </circle>
+      <circle cx="428" cy="256" r="32" fill={`url(#oc-gold-${uid})`}>
+        {animated && (
+          <animate attributeName="r" values="30;37;30" dur="1.4s" begin="0.7s" repeatCount="indefinite" />
+        )}
+      </circle>
+
+      {/* Expanding Kernel Pulse Ring During Active Loading */}
+      {animated && (
+        <circle cx="256" cy="256" r="54" stroke="#10B981" strokeWidth="8" fill="none" opacity="0">
+          <animate attributeName="r" values="54;94" dur="1.4s" begin="0.45s" repeatCount="indefinite" />
+          <animate attributeName="opacity" values="0.75;0" dur="1.4s" begin="0.45s" repeatCount="indefinite" />
+        </circle>
+      )}
     </svg>
   );
 }
 
 /**
- * 2. OmniCheckWordmark — Standalone company mark + bold two-tone Outfit wordmark + badge + subtitle.
+ * 2. OmniCheckWordmark — Standalone company mark + crisp single-line Outfit wordmark.
  */
 export function OmniCheckWordmark({
   to = null,
@@ -134,28 +185,28 @@ export function OmniCheckWordmark({
   className = '',
 }) {
   const iconSize = size === 'sm' ? 'h-8 w-8' : size === 'lg' ? 'h-11 w-11' : 'h-9 w-9';
-  const titleSize = size === 'sm' ? 'text-base' : size === 'lg' ? 'text-2xl' : 'text-lg';
+  const titleSize = size === 'sm' ? 'text-base' : size === 'lg' ? 'text-2xl' : 'text-[1.15rem]';
 
   const content = (
-    <span className={`group inline-flex items-center gap-3 select-none ${className}`}>
-      <span className="inline-flex items-center justify-center transition-transform duration-300 group-hover:scale-[1.06]">
+    <span className={`group inline-flex items-center gap-2.5 select-none whitespace-nowrap ${className}`}>
+      <span className="inline-flex items-center justify-center transition-transform duration-300 group-hover:scale-[1.06] shrink-0">
         <OmniCheckLogo className={iconSize} />
       </span>
       <span className="flex flex-col leading-none">
-        <span className="inline-flex items-center gap-2">
+        <span className="inline-flex items-center gap-2 whitespace-nowrap">
           <span className={`font-display font-extrabold tracking-tight ${titleSize}`}>
             <span className="text-[#141311]">OMNI</span>
             <span className="text-emerald-600">-</span>
             <span className="gradient-text">CHECK</span>
           </span>
           {badge && (
-            <span className="px-2 py-0.5 rounded-full font-mono text-[10px] font-semibold uppercase tracking-wider border bg-emerald-50 text-emerald-800 border-emerald-200">
+            <span className="px-2 py-0.5 rounded-full font-mono text-[10px] font-semibold uppercase tracking-wider border bg-emerald-50 text-emerald-800 border-emerald-200 whitespace-nowrap">
               {badge}
             </span>
           )}
         </span>
         {subtitle && (
-          <span className="mt-1 font-mono text-[9.5px] font-medium uppercase tracking-[0.16em] text-stone-500">
+          <span className="mt-1 font-mono text-[9.5px] font-medium uppercase tracking-[0.16em] text-stone-500 whitespace-nowrap">
             {subtitle}
           </span>
         )}
@@ -165,7 +216,7 @@ export function OmniCheckWordmark({
 
   if (to) {
     return (
-      <Link to={to} aria-label="OMNI-CHECK Home" className="focus-visible:outline-none">
+      <Link to={to} aria-label="OMNI-CHECK Home" className="focus-visible:outline-none inline-flex items-center">
         {content}
       </Link>
     );
@@ -174,21 +225,22 @@ export function OmniCheckWordmark({
 }
 
 /**
- * 3. KineticLogoCenterpiece — Frosted light crystal glass lens with counter-rotating
- * dashed orbital rings (emerald & burnished gold) and soft luminous aura.
+ * 3. KineticLogoCenterpiece — Frosted light crystal glass lens housing the live
+ * animated OMNI-CHECK logo surrounded by counter-rotating emerald & gold orbital rings.
  */
 export function KineticLogoCenterpiece({
   size = 'md',
   accent = 'emerald',
+  animated = true,
   className = '',
 }) {
   const palette = resolvePalette(accent);
   const dims =
     size === 'sm'
-      ? { box: 108, lens: 62, logo: 44 }
+      ? { box: 108, lens: 64, logo: 44 }
       : size === 'lg'
-      ? { box: 196, lens: 108, logo: 76 }
-      : { box: 148, lens: 82, logo: 58 };
+      ? { box: 196, lens: 112, logo: 78 }
+      : { box: 148, lens: 84, logo: 58 };
 
   return (
     <div
@@ -205,9 +257,7 @@ export function KineticLogoCenterpiece({
       />
 
       {/* Expanding Precision Sonar Ring */}
-      <div
-        className="absolute inset-4 rounded-full border border-emerald-500/25 omni-pulse-ring pointer-events-none"
-      />
+      <div className="absolute inset-4 rounded-full border border-emerald-500/25 omni-pulse-ring pointer-events-none" />
 
       {/* Outer Clockwise Dashed Telemetry Ring */}
       <svg
@@ -251,7 +301,7 @@ export function KineticLogoCenterpiece({
         className="relative z-10 rounded-full flex items-center justify-center border border-[#E7E4DC] bg-white/[0.96] backdrop-blur-xl shadow-lift"
         style={{ width: dims.lens, height: dims.lens }}
       >
-        <OmniCheckLogo size={dims.logo} />
+        <OmniCheckLogo size={dims.logo} animated={animated} />
       </div>
     </div>
   );
@@ -280,7 +330,7 @@ export function OmniCheckLoader({
           : 'w-full py-12 px-6'
       } ${className}`}
     >
-      <KineticLogoCenterpiece size={size} accent={accent} />
+      <KineticLogoCenterpiece size={size} accent={accent} animated />
 
       <div className="mt-5 flex flex-col items-center gap-2">
         <div
@@ -307,5 +357,23 @@ export function OmniCheckLoader({
         </div>
       </div>
     </div>
+  );
+}
+
+/**
+ * 5. OmniCheckMiniLoader — Compact animated logo indicator for inline buttons,
+ * saving chips, caching badges, and live chat thinking indicators.
+ */
+export function OmniCheckMiniLoader({ size = 20, label = null, className = '' }) {
+  return (
+    <span className={`inline-flex items-center gap-2 ${className}`} role="status" aria-live="polite">
+      <span
+        className="relative inline-flex items-center justify-center rounded-full bg-white/95 border border-[#E7E4DC] p-0.5 shadow-2xs shrink-0"
+        style={{ width: size + 6, height: size + 6 }}
+      >
+        <OmniCheckLogo size={size} animated />
+      </span>
+      {label && <span>{label}</span>}
+    </span>
   );
 }
