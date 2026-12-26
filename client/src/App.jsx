@@ -45,8 +45,7 @@ export default function App() {
         fallback={
           <OmniCheckLoader
             fullScreen
-            dark
-            accent="cobalt"
+            accent="emerald"
             label="LOADING OMNI-CHECK..."
           />
         }
@@ -68,7 +67,7 @@ export default function App() {
           fallback={
             <OmniCheckLoader
               fullScreen
-              accent="cobalt"
+              accent="emerald"
               label="LOADING WORKSPACE..."
             />
           }

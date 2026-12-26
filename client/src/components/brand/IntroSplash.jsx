@@ -2,8 +2,8 @@ import React, { useEffect, useState } from 'react';
 import { KineticLogoCenterpiece, OmniCheckWordmark } from './OmniCheckBrand';
 
 /**
- * Full-screen Midnight Sapphire opening kernel splash using KineticLogoCenterpiece.
- * Runs cleanly on platform entry with zero video dependencies and click-to-skip.
+ * Full-screen Luminous Ivory opening kernel splash using the frosted-crystal KineticLogoCenterpiece.
+ * Click anywhere to skip immediately; respects prefers-reduced-motion.
  */
 export default function IntroSplash({ onComplete }) {
   const [fading, setFading] = useState(false);
@@ -16,7 +16,7 @@ export default function IntroSplash({ onComplete }) {
 
     const fadeTimer = setTimeout(() => {
       setFading(true);
-    }, prefersReducedMotion ? 250 : 1450);
+    }, prefersReducedMotion ? 220 : 1250);
 
     return () => clearTimeout(fadeTimer);
   }, []);
@@ -26,7 +26,7 @@ export default function IntroSplash({ onComplete }) {
     const removeTimer = setTimeout(() => {
       setDone(true);
       if (onComplete) onComplete();
-    }, 480);
+    }, 420);
     return () => clearTimeout(removeTimer);
   }, [fading, onComplete]);
 
@@ -34,23 +34,22 @@ export default function IntroSplash({ onComplete }) {
 
   return (
     <div
-      className={`fixed inset-0 z-[100] dark-hero flex flex-col items-center justify-center transition-opacity duration-500 ease-out select-none cursor-pointer ${
+      className={`fixed inset-0 z-[100] light-hero flex flex-col items-center justify-center transition-opacity duration-500 ease-out select-none cursor-pointer ${
         fading ? 'opacity-0 pointer-events-none' : 'opacity-100'
       }`}
       onClick={() => setFading(true)}
       aria-hidden="true"
     >
-      <div className="absolute inset-0 coord-grid opacity-45 pointer-events-none" />
+      <div className="absolute inset-0 dot-grid-light opacity-50 pointer-events-none" />
       <div className="relative z-10 flex flex-col items-center gap-6 px-6 animate-fadeUp">
-        <KineticLogoCenterpiece size="lg" accent="cobalt" />
+        <KineticLogoCenterpiece size="lg" accent="emerald" />
         <OmniCheckWordmark
-          variant="dark"
           size="lg"
           badge="OS v2.0"
           subtitle="Deterministic Compliance & Autonomous HR Kernel"
         />
-        <div className="flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.22em] text-cyan-300/80">
-          <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
+        <div className="flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.22em] text-emerald-800">
+          <span className="h-1.5 w-1.5 rounded-full bg-emerald-600 animate-pulse" />
           <span>INITIALIZING MULTI-AGENT KERNEL...</span>
         </div>
       </div>

@@ -9,8 +9,8 @@ import { MODE_THEMES, DEFAULT_CLIENT_MODE } from '../data/modeThemes';
 
 const MODE_ACCENT_MAP = {
   hiring: 'emerald',
-  assessment: 'cobalt',
-  retention: 'indigo',
+  assessment: 'forest',
+  retention: 'amber',
   layoff: 'rose',
 };
 
@@ -23,7 +23,6 @@ export default function EmployeePortal() {
   const [assessmentSession, setAssessmentSession] = useState(null);
   const [isLoadingMode, setIsLoadingMode] = useState(!validUrlMode);
 
-  // Sync mode with server configuration when not overridden by URL param
   useEffect(() => {
     if (validUrlMode) return undefined;
     let mounted = true;
@@ -46,7 +45,7 @@ export default function EmployeePortal() {
   }, [validUrlMode]);
 
   const activeMode = validUrlMode || serverMode;
-  const loaderAccent = MODE_ACCENT_MAP[activeMode] || 'cobalt';
+  const loaderAccent = MODE_ACCENT_MAP[activeMode] || 'emerald';
 
   if (isLoadingMode) {
     return (
@@ -60,7 +59,7 @@ export default function EmployeePortal() {
   }
 
   return (
-    <div className="min-h-[calc(100vh-4rem)] bg-[#F4F7FC] text-slate-900">
+    <div className="min-h-[calc(100vh-4rem)] bg-[#FAF9F6] text-stone-800">
       {!assessmentSession ? (
         <EmployeeInput
           activeMode={activeMode}

@@ -6,7 +6,7 @@ export default function EvidenceGraphVisualizer({ graphData }) {
 
   if (!graphData || !graphData.nodes || graphData.nodes.length === 0) {
     return (
-      <div className="p-8 text-center text-slate-500 border border-dashed border-[#E2EAF4] bg-[#F4F7FC] rounded-2xl text-xs">
+      <div className="p-8 text-center text-stone-500 border border-dashed border-[#E7E4DC] bg-[#FAF9F6] rounded-2xl text-xs">
         No evidence graph generated for this investigation.
       </div>
     );
@@ -17,15 +17,15 @@ export default function EvidenceGraphVisualizer({ graphData }) {
   const getNodeColor = (type) => {
     switch (type) {
       case 'Document':
-        return 'bg-cyan-50/70 text-cyan-900 border-cyan-200';
+        return 'bg-[#FAF9F6] text-[#141311] border-[#E7E4DC]';
       case 'Policy':
-        return 'bg-indigo-50/70 text-indigo-900 border-indigo-200';
+        return 'bg-amber-50/70 text-amber-950 border-amber-200';
       case 'Entity':
-        return 'bg-emerald-50/70 text-emerald-900 border-emerald-200';
+        return 'bg-emerald-50/70 text-emerald-950 border-emerald-200';
       case 'Claim':
-        return 'bg-amber-50/70 text-amber-900 border-amber-200';
+        return 'bg-orange-50/70 text-orange-950 border-orange-200';
       default:
-        return 'bg-[#F4F7FC] text-slate-800 border-[#E2EAF4]';
+        return 'bg-[#FAF9F6] text-stone-800 border-[#E7E4DC]';
     }
   };
 
@@ -33,25 +33,25 @@ export default function EvidenceGraphVisualizer({ graphData }) {
     switch (relation) {
       case 'SUPPORTS':
         return (
-          <span className="font-mono text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
+          <span className="font-mono text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200">
             SUPPORTS
           </span>
         );
       case 'CONTRADICTS':
         return (
-          <span className="font-mono text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200">
+          <span className="font-mono text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-rose-50 text-rose-800 border border-rose-200">
             CONTRADICTS
           </span>
         );
       case 'DERIVED_FROM':
         return (
-          <span className="font-mono text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-cyan-50 text-cyan-800 border border-cyan-200">
+          <span className="font-mono text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-900 border border-amber-200">
             DERIVED_FROM
           </span>
         );
       default:
         return (
-          <span className="font-mono text-[10px] font-semibold px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-600 border border-slate-200">
+          <span className="font-mono text-[10px] font-semibold px-2.5 py-0.5 rounded-full bg-stone-100 text-stone-700 border border-stone-200">
             {relation}
           </span>
         );
@@ -62,20 +62,20 @@ export default function EvidenceGraphVisualizer({ graphData }) {
     <div className="space-y-5">
       {/* Legend */}
       <div className="flex flex-wrap items-center gap-2 text-xs">
-        <span className="font-mono text-[11px] uppercase tracking-wider text-slate-500 font-semibold mr-1">
+        <span className="font-mono text-[11px] uppercase tracking-wider text-stone-500 font-semibold mr-1">
           W3C PROV-O Entities:
         </span>
-        <span className="px-2.5 py-1 rounded-lg bg-cyan-50 text-cyan-800 border border-cyan-200 inline-flex items-center gap-1.5 font-medium">
-          <FileText className="w-3.5 h-3.5" /> Document
+        <span className="px-2.5 py-1 rounded-lg bg-[#FAF9F6] text-[#141311] border border-[#E7E4DC] inline-flex items-center gap-1.5 font-medium">
+          <FileText className="w-3.5 h-3.5 text-stone-600" /> Document
         </span>
-        <span className="px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-800 border border-indigo-200 inline-flex items-center gap-1.5 font-medium">
-          <ShieldCheck className="w-3.5 h-3.5" /> Policy Rule
+        <span className="px-2.5 py-1 rounded-lg bg-amber-50 text-amber-900 border border-amber-200 inline-flex items-center gap-1.5 font-medium">
+          <ShieldCheck className="w-3.5 h-3.5 text-amber-700" /> Policy Rule
         </span>
-        <span className="px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-800 border border-emerald-200 inline-flex items-center gap-1.5 font-medium">
-          <CheckCircle2 className="w-3.5 h-3.5" /> Fact Node
+        <span className="px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-900 border border-emerald-200 inline-flex items-center gap-1.5 font-medium">
+          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-700" /> Fact Node
         </span>
-        <span className="px-2.5 py-1 rounded-lg bg-amber-50 text-amber-800 border border-amber-200 inline-flex items-center gap-1.5 font-medium">
-          <HelpCircle className="w-3.5 h-3.5" /> Claim / Evidence
+        <span className="px-2.5 py-1 rounded-lg bg-orange-50 text-orange-900 border border-orange-200 inline-flex items-center gap-1.5 font-medium">
+          <HelpCircle className="w-3.5 h-3.5 text-orange-700" /> Claim / Evidence
         </span>
       </div>
 
@@ -88,15 +88,15 @@ export default function EvidenceGraphVisualizer({ graphData }) {
             onClick={() => setSelectedNode(node)}
             className={`text-left p-3.5 rounded-xl border transition-all cursor-pointer ${
               selectedNode?.id === node.id
-                ? 'ring-2 ring-blue-500/40 bg-blue-50/70 border-blue-400 shadow-xs'
+                ? 'ring-2 ring-emerald-500/35 bg-emerald-50/70 border-emerald-400 shadow-xs'
                 : `${getNodeColor(node.type)} hover:shadow-xs`
             }`}
           >
             <div className="flex items-center justify-between mb-1.5 font-mono text-[10px]">
               <span className="uppercase tracking-wider font-bold opacity-80">{node.type}</span>
-              <span className="text-slate-500">ID: {node.id}</span>
+              <span className="text-stone-500">ID: {node.id}</span>
             </div>
-            <div className="font-semibold text-xs sm:text-sm text-[#060C1D] line-clamp-2">
+            <div className="font-semibold text-xs sm:text-sm text-[#141311] line-clamp-2">
               {node.label}
             </div>
             {node.properties?.severity && (
@@ -109,24 +109,24 @@ export default function EvidenceGraphVisualizer({ graphData }) {
       </div>
 
       {/* Provenance Edges Matrix */}
-      <div className="rounded-2xl border border-[#E2EAF4] bg-white overflow-hidden">
-        <div className="px-4 py-3 bg-[#F4F7FC] border-b border-[#E2EAF4] font-semibold text-xs text-[#060C1D] flex items-center justify-between">
+      <div className="rounded-2xl border border-[#E7E4DC] bg-white overflow-hidden">
+        <div className="px-4 py-3 bg-[#FAF9F6] border-b border-[#E7E4DC] font-semibold text-xs text-[#141311] flex items-center justify-between">
           <span>Provenance Edges &amp; Semantic Relationships ({edges.length})</span>
-          <span className="font-mono text-[10px] text-slate-500 uppercase">Lineage Matrix</span>
+          <span className="font-mono text-[10px] text-stone-500 uppercase">Lineage Matrix</span>
         </div>
-        <div className="divide-y divide-[#E2EAF4] max-h-64 overflow-y-auto">
+        <div className="divide-y divide-[#E7E4DC] max-h-64 overflow-y-auto">
           {edges.map((edge) => {
             const sourceNode = nodes.find((n) => n.id === edge.source);
             const targetNode = nodes.find((n) => n.id === edge.target);
 
             return (
-              <div key={edge.id} className="p-3 flex flex-wrap items-center justify-between gap-2 text-xs hover:bg-[#F4F7FC]/70">
+              <div key={edge.id} className="p-3 flex flex-wrap items-center justify-between gap-2 text-xs hover:bg-[#FAF9F6]">
                 <div className="flex items-center gap-2 min-w-0">
-                  <span className="font-mono text-slate-700 bg-[#F4F7FC] border border-[#E2EAF4] px-2 py-0.5 rounded truncate max-w-[160px]">
+                  <span className="font-mono text-stone-700 bg-[#FAF9F6] border border-[#E7E4DC] px-2 py-0.5 rounded truncate max-w-[160px]">
                     {sourceNode?.label || edge.source}
                   </span>
-                  <span className="text-slate-400 font-mono">→</span>
-                  <span className="font-mono text-slate-700 bg-[#F4F7FC] border border-[#E2EAF4] px-2 py-0.5 rounded truncate max-w-[160px]">
+                  <span className="text-stone-400 font-mono">→</span>
+                  <span className="font-mono text-stone-700 bg-[#FAF9F6] border border-[#E7E4DC] px-2 py-0.5 rounded truncate max-w-[160px]">
                     {targetNode?.label || edge.target}
                   </span>
                 </div>
@@ -144,21 +144,21 @@ export default function EvidenceGraphVisualizer({ graphData }) {
 
       {/* Node Inspector */}
       {selectedNode && (
-        <div className="p-4 rounded-2xl border border-blue-200 bg-blue-50/40 text-xs space-y-2.5">
+        <div className="p-4 rounded-2xl border border-emerald-200 bg-emerald-50/40 text-xs space-y-2.5">
           <div className="flex items-center justify-between">
-            <span className="font-mono font-bold text-blue-800 uppercase tracking-wider">
+            <span className="font-mono font-bold text-emerald-900 uppercase tracking-wider">
               Node Inspector: {selectedNode.label}
             </span>
             <button
               type="button"
               onClick={() => setSelectedNode(null)}
-              className="p-1 rounded-lg hover:bg-blue-100 text-slate-500 hover:text-[#060C1D]"
+              className="p-1 rounded-lg hover:bg-emerald-100 text-stone-500 hover:text-[#141311]"
               aria-label="Close node inspector"
             >
               <X className="h-4 w-4" />
             </button>
           </div>
-          <pre className="p-3 bg-[#060C1D] rounded-xl text-cyan-200 font-mono text-[11px] overflow-x-auto">
+          <pre className="p-3 code-surface text-[11px] overflow-x-auto">
             {JSON.stringify(selectedNode.properties, null, 2)}
           </pre>
         </div>

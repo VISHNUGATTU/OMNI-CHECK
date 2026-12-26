@@ -2,70 +2,55 @@ import React, { useId } from 'react';
 import { Link } from 'react-router-dom';
 
 const ACCENT_MAP = {
-  cobalt: {
-    auraFrom: 'rgba(37, 99, 235, 0.36)',
-    auraTo: 'rgba(6, 182, 212, 0.28)',
-    ringOuter: '#38BDF8',
-    ringInner: '#6366F1',
-    dot: '#22D3EE',
-    text: 'text-blue-600',
-    textDark: 'text-cyan-300',
-    bar: 'from-indigo-700 via-blue-600 to-cyan-500',
-  },
-  indigo: {
-    auraFrom: 'rgba(79, 70, 229, 0.38)',
-    auraTo: 'rgba(37, 99, 235, 0.25)',
-    ringOuter: '#818CF8',
-    ringInner: '#22D3EE',
-    dot: '#818CF8',
-    text: 'text-indigo-700',
-    textDark: 'text-indigo-300',
-    bar: 'from-indigo-800 via-indigo-500 to-blue-500',
-  },
-  cyan: {
-    auraFrom: 'rgba(6, 182, 212, 0.36)',
-    auraTo: 'rgba(37, 99, 235, 0.24)',
-    ringOuter: '#22D3EE',
-    ringInner: '#3B82F6',
-    dot: '#06B6D4',
-    text: 'text-cyan-700',
-    textDark: 'text-cyan-300',
-    bar: 'from-blue-600 via-cyan-500 to-teal-400',
-  },
   emerald: {
-    auraFrom: 'rgba(16, 185, 129, 0.34)',
-    auraTo: 'rgba(6, 182, 212, 0.24)',
-    ringOuter: '#34D399',
-    ringInner: '#06B6D4',
-    dot: '#10B981',
-    text: 'text-emerald-700',
-    textDark: 'text-emerald-300',
-    bar: 'from-emerald-600 via-teal-500 to-cyan-500',
+    auraFrom: 'rgba(16, 185, 129, 0.24)',
+    auraTo: 'rgba(245, 158, 11, 0.14)',
+    ringOuter: '#059669',
+    ringInner: '#D97706',
+    dot: '#059669',
+    text: 'text-emerald-800',
+    bar: 'from-stone-900 via-emerald-600 to-amber-500',
   },
-  violet: {
-    auraFrom: 'rgba(124, 58, 237, 0.35)',
-    auraTo: 'rgba(37, 99, 235, 0.25)',
-    ringOuter: '#A78BFA',
-    ringInner: '#38BDF8',
-    dot: '#8B5CF6',
-    text: 'text-violet-700',
-    textDark: 'text-violet-300',
-    bar: 'from-indigo-800 via-violet-600 to-blue-500',
+  amber: {
+    auraFrom: 'rgba(245, 158, 11, 0.24)',
+    auraTo: 'rgba(16, 185, 129, 0.14)',
+    ringOuter: '#D97706',
+    ringInner: '#059669',
+    dot: '#D97706',
+    text: 'text-amber-800',
+    bar: 'from-amber-600 via-emerald-600 to-stone-900',
+  },
+  forest: {
+    auraFrom: 'rgba(6, 95, 70, 0.22)',
+    auraTo: 'rgba(16, 185, 129, 0.14)',
+    ringOuter: '#065F46',
+    ringInner: '#10B981',
+    dot: '#065F46',
+    text: 'text-emerald-900',
+    bar: 'from-emerald-900 via-emerald-600 to-teal-500',
   },
   rose: {
-    auraFrom: 'rgba(244, 63, 94, 0.32)',
-    auraTo: 'rgba(99, 102, 241, 0.22)',
-    ringOuter: '#FB7185',
-    ringInner: '#6366F1',
-    dot: '#F43F5E',
-    text: 'text-rose-700',
-    textDark: 'text-rose-300',
-    bar: 'from-rose-600 via-indigo-600 to-blue-500',
+    auraFrom: 'rgba(225, 29, 72, 0.18)',
+    auraTo: 'rgba(245, 158, 11, 0.12)',
+    ringOuter: '#E11D48',
+    ringInner: '#D97706',
+    dot: '#E11D48',
+    text: 'text-rose-800',
+    bar: 'from-rose-600 via-amber-500 to-stone-800',
   },
+  // Graceful aliases for any legacy prop values so zero blue ever appears
+  cobalt: null,
+  indigo: null,
+  cyan: null,
+  violet: null,
 };
 
+function resolvePalette(accent) {
+  return ACCENT_MAP[accent] || ACCENT_MAP.emerald;
+}
+
 /**
- * 1. OmniCheckLogo — Canonical layered multi-ring vector SVG emblem.
+ * 1. OmniCheckLogo — Bespoke light architectural multi-ring vector SVG emblem.
  * Sharp at 24px favicon size and 160px hero centerpiece size.
  */
 export function OmniCheckLogo({ className = 'h-9 w-9', size }) {
@@ -82,85 +67,55 @@ export function OmniCheckLogo({ className = 'h-9 w-9', size }) {
       aria-hidden="true"
     >
       <defs>
-        <linearGradient id={`oc-bg-${uid}`} x1="8" y1="6" x2="120" y2="122" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#060C1D" />
-          <stop offset="52%" stopColor="#0F1D3D" />
-          <stop offset="100%" stopColor="#060C1D" />
+        <linearGradient id={`oc-paper-${uid}`} x1="6" y1="6" x2="122" y2="122" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#FFFFFF" />
+          <stop offset="100%" stopColor="#F4F1EA" />
         </linearGradient>
-        <radialGradient id={`oc-aura-${uid}`} cx="64" cy="56" r="56" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#2563EB" stopOpacity="0.34" />
-          <stop offset="55%" stopColor="#06B6D4" stopOpacity="0.14" />
-          <stop offset="100%" stopColor="#060C1D" stopOpacity="0" />
+        <radialGradient id={`oc-aura-${uid}`} cx="64" cy="54" r="54" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#10B981" stopOpacity="0.18" />
+          <stop offset="60%" stopColor="#F59E0B" stopOpacity="0.07" />
+          <stop offset="100%" stopColor="#FFFFFF" stopOpacity="0" />
         </radialGradient>
         <linearGradient id={`oc-outer-${uid}`} x1="16" y1="16" x2="112" y2="112" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#06B6D4" />
-          <stop offset="48%" stopColor="#2563EB" />
-          <stop offset="100%" stopColor="#4F46E5" />
+          <stop offset="0%" stopColor="#065F46" />
+          <stop offset="52%" stopColor="#059669" />
+          <stop offset="100%" stopColor="#D97706" />
         </linearGradient>
         <linearGradient id={`oc-hex-${uid}`} x1="32" y1="24" x2="96" y2="104" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#22D3EE" stopOpacity="0.95" />
-          <stop offset="50%" stopColor="#3B82F6" stopOpacity="0.85" />
-          <stop offset="100%" stopColor="#312E81" stopOpacity="0.95" />
+          <stop offset="0%" stopColor="#059669" />
+          <stop offset="100%" stopColor="#065F46" />
         </linearGradient>
         <linearGradient id={`oc-hexfill-${uid}`} x1="34" y1="28" x2="94" y2="100" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#2563EB" stopOpacity="0.28" />
-          <stop offset="100%" stopColor="#06B6D4" stopOpacity="0.08" />
+          <stop offset="0%" stopColor="#10B981" stopOpacity="0.14" />
+          <stop offset="100%" stopColor="#F59E0B" stopOpacity="0.08" />
         </linearGradient>
         <linearGradient id={`oc-check-${uid}`} x1="42" y1="74" x2="94" y2="40" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#FFFFFF" />
-          <stop offset="65%" stopColor="#E0F2FE" />
-          <stop offset="100%" stopColor="#67E8F9" />
+          <stop offset="0%" stopColor="#141311" />
+          <stop offset="55%" stopColor="#065F46" />
+          <stop offset="100%" stopColor="#059669" />
         </linearGradient>
       </defs>
 
-      <rect x="4" y="4" width="120" height="120" rx="30" fill={`url(#oc-bg-${uid})`} />
+      <rect x="4" y="4" width="120" height="120" rx="30" fill={`url(#oc-paper-${uid})`} />
       <rect x="4" y="4" width="120" height="120" rx="30" fill={`url(#oc-aura-${uid})`} />
-      <rect
-        x="5.5"
-        y="5.5"
-        width="117"
-        height="117"
-        rx="28.5"
-        stroke={`url(#oc-outer-${uid})`}
-        strokeOpacity="0.48"
-        strokeWidth="2.2"
-      />
-      <path
-        d="M 64 16 A 48 48 0 0 1 110.2 50.8"
-        stroke="#22D3EE"
-        strokeWidth="3.6"
-        strokeLinecap="round"
-        strokeOpacity="0.92"
-      />
-      <path
-        d="M 111.2 72.8 A 48 48 0 1 1 52.4 17.4"
-        stroke={`url(#oc-outer-${uid})`}
-        strokeWidth="4.4"
-        strokeLinecap="round"
-      />
-      <circle
-        cx="64"
-        cy="64"
-        r="38"
-        stroke="#93C5FD"
-        strokeOpacity="0.25"
-        strokeWidth="1.6"
-        strokeDasharray="5 7"
-      />
-      <line x1="64" y1="11" x2="64" y2="17.5" stroke="#67E8F9" strokeWidth="2.2" strokeLinecap="round" />
-      <line x1="64" y1="110.5" x2="64" y2="117" stroke="#6366F1" strokeWidth="2.2" strokeLinecap="round" />
-      <line x1="11" y1="64" x2="17.5" y2="64" stroke="#3B82F6" strokeWidth="2.2" strokeLinecap="round" />
-      <line x1="110.5" y1="64" x2="117" y2="64" stroke="#22D3EE" strokeWidth="2.2" strokeLinecap="round" />
+      <rect x="5.5" y="5.5" width="117" height="117" rx="28.5" stroke="#DDD8CC" strokeWidth="2.4" />
+      <path d="M 64 16 A 48 48 0 0 1 110.2 50.8" stroke="#D97706" strokeWidth="3.8" strokeLinecap="round" />
+      <path d="M 111.2 72.8 A 48 48 0 1 1 52.4 17.4" stroke={`url(#oc-outer-${uid})`} strokeWidth="4.4" strokeLinecap="round" />
+      <circle cx="64" cy="64" r="38" stroke="#141311" strokeOpacity="0.14" strokeWidth="1.6" strokeDasharray="5 7" />
+      <line x1="64" y1="11" x2="64" y2="17.5" stroke="#059669" strokeWidth="2.2" strokeLinecap="round" />
+      <line x1="64" y1="110.5" x2="64" y2="117" stroke="#065F46" strokeWidth="2.2" strokeLinecap="round" />
+      <line x1="11" y1="64" x2="17.5" y2="64" stroke="#141311" strokeWidth="2.2" strokeLinecap="round" />
+      <line x1="110.5" y1="64" x2="117" y2="64" stroke="#D97706" strokeWidth="2.2" strokeLinecap="round" />
       <path
         d="M64 29L94.3 46.5V81.5L64 99L33.7 81.5V46.5L64 29Z"
         fill={`url(#oc-hexfill-${uid})`}
         stroke={`url(#oc-hex-${uid})`}
-        strokeWidth="2.8"
+        strokeWidth="2.6"
         strokeLinejoin="round"
       />
-      <circle cx="64" cy="29" r="3.6" fill="#06B6D4" />
-      <circle cx="94.3" cy="81.5" r="3.6" fill="#10B981" />
-      <circle cx="33.7" cy="81.5" r="3.6" fill="#6366F1" />
+      <circle cx="64" cy="29" r="3.6" fill="#059669" />
+      <circle cx="94.3" cy="81.5" r="3.6" fill="#D97706" />
+      <circle cx="33.7" cy="81.5" r="3.6" fill="#141311" />
       <path
         d="M46 65.5L58.5 78L88 45.5"
         stroke={`url(#oc-check-${uid})`}
@@ -173,50 +128,38 @@ export function OmniCheckLogo({ className = 'h-9 w-9', size }) {
 }
 
 /**
- * 2. OmniCheckWordmark — Icon container + bold two-tone Outfit wordmark + optional badge + uppercase subtitle.
+ * 2. OmniCheckWordmark — Architectural emblem + bold two-tone Outfit wordmark + badge + subtitle.
  */
 export function OmniCheckWordmark({
-  variant = 'light',
   to = null,
   badge = null,
   subtitle = null,
   size = 'md',
   className = '',
 }) {
-  const isDark = variant === 'dark';
   const iconSize = size === 'sm' ? 'h-8 w-8' : size === 'lg' ? 'h-11 w-11' : 'h-9 w-9';
   const titleSize = size === 'sm' ? 'text-base' : size === 'lg' ? 'text-2xl' : 'text-lg';
 
   const content = (
     <span className={`group inline-flex items-center gap-3 select-none ${className}`}>
-      <span className="inline-flex items-center justify-center rounded-xl transition-transform duration-300 group-hover:scale-[1.04] shadow-sm">
+      <span className="inline-flex items-center justify-center rounded-xl transition-transform duration-300 group-hover:scale-[1.05] shadow-xs">
         <OmniCheckLogo className={iconSize} />
       </span>
       <span className="flex flex-col leading-none">
         <span className="inline-flex items-center gap-2">
           <span className={`font-display font-extrabold tracking-tight ${titleSize}`}>
-            <span className={isDark ? 'text-white' : 'text-[#060C1D]'}>OMNI</span>
-            <span className={isDark ? 'text-cyan-400' : 'text-blue-600'}>-</span>
-            <span className={isDark ? 'gradient-text-dark' : 'gradient-text'}>CHECK</span>
+            <span className="text-[#141311]">OMNI</span>
+            <span className="text-emerald-600">-</span>
+            <span className="gradient-text">CHECK</span>
           </span>
           {badge && (
-            <span
-              className={`px-2 py-0.5 rounded-full font-mono text-[10px] font-semibold uppercase tracking-wider border ${
-                isDark
-                  ? 'bg-cyan-400/[0.12] text-cyan-300 border-cyan-400/25'
-                  : 'bg-blue-50 text-blue-700 border-blue-200'
-              }`}
-            >
+            <span className="px-2 py-0.5 rounded-full font-mono text-[10px] font-semibold uppercase tracking-wider border bg-emerald-50 text-emerald-800 border-emerald-200">
               {badge}
             </span>
           )}
         </span>
         {subtitle && (
-          <span
-            className={`mt-1 font-mono text-[9.5px] font-medium uppercase tracking-[0.16em] ${
-              isDark ? 'text-slate-400' : 'text-slate-500'
-            }`}
-          >
+          <span className="mt-1 font-mono text-[9.5px] font-medium uppercase tracking-[0.16em] text-stone-500">
             {subtitle}
           </span>
         )}
@@ -235,15 +178,15 @@ export function OmniCheckWordmark({
 }
 
 /**
- * 3. KineticLogoCenterpiece — Dark glass circular lens with counter-rotating dashed orbital
- * telemetry rings and a soft pulsing chromatic aura.
+ * 3. KineticLogoCenterpiece — Frosted light crystal glass lens with counter-rotating
+ * dashed orbital rings (emerald & burnished gold) and soft luminous aura.
  */
 export function KineticLogoCenterpiece({
   size = 'md',
-  accent = 'cobalt',
+  accent = 'emerald',
   className = '',
 }) {
-  const palette = ACCENT_MAP[accent] || ACCENT_MAP.cobalt;
+  const palette = resolvePalette(accent);
   const dims =
     size === 'sm'
       ? { box: 108, lens: 62, logo: 44 }
@@ -257,15 +200,20 @@ export function KineticLogoCenterpiece({
       style={{ width: dims.box, height: dims.box }}
       aria-hidden="true"
     >
-      {/* Pulsing Chromatic Aura */}
+      {/* Luminous Soft Emerald & Champagne Aura */}
       <div
         className="absolute inset-2 rounded-full blur-2xl animate-auraPulse pointer-events-none"
         style={{
-          background: `radial-gradient(circle, ${palette.auraFrom} 0%, ${palette.auraTo} 55%, transparent 75%)`,
+          background: `radial-gradient(circle, ${palette.auraFrom} 0%, ${palette.auraTo} 58%, transparent 78%)`,
         }}
       />
 
-      {/* Outer Counter-Clockwise Dashed Telemetry Ring */}
+      {/* Expanding Precision Sonar Ring */}
+      <div
+        className="absolute inset-4 rounded-full border border-emerald-500/25 omni-pulse-ring pointer-events-none"
+      />
+
+      {/* Outer Clockwise Dashed Telemetry Ring */}
       <svg
         viewBox="0 0 160 160"
         className="absolute inset-0 w-full h-full omni-orbit-cw pointer-events-none"
@@ -276,15 +224,15 @@ export function KineticLogoCenterpiece({
           cy="80"
           r="74"
           stroke={palette.ringOuter}
-          strokeOpacity="0.38"
-          strokeWidth="1.25"
+          strokeOpacity="0.32"
+          strokeWidth="1.4"
           strokeDasharray="6 8"
         />
-        <circle cx="80" cy="6" r="3" fill={palette.dot} />
-        <circle cx="154" cy="80" r="2.2" fill={palette.ringInner} fillOpacity="0.85" />
+        <circle cx="80" cy="6" r="3.4" fill={palette.dot} />
+        <circle cx="154" cy="80" r="2.6" fill={palette.ringInner} />
       </svg>
 
-      {/* Inner Clockwise Precision Dashed Ring */}
+      {/* Inner Counter-Clockwise Precision Dashed Ring */}
       <svg
         viewBox="0 0 160 160"
         className="absolute inset-0 w-full h-full omni-orbit-ccw pointer-events-none"
@@ -295,19 +243,18 @@ export function KineticLogoCenterpiece({
           cy="80"
           r="59"
           stroke={palette.ringInner}
-          strokeOpacity="0.45"
+          strokeOpacity="0.42"
           strokeWidth="1.4"
           strokeDasharray="12 6 3 6"
         />
-        <circle cx="21" cy="80" r="2.6" fill={palette.ringOuter} />
+        <circle cx="21" cy="80" r="2.8" fill={palette.ringOuter} />
       </svg>
 
-      {/* Dark Glass Circular Lens Housing */}
+      {/* Frosted Crystal White Circular Lens Housing */}
       <div
-        className="relative z-10 rounded-full flex items-center justify-center border border-white/15 bg-[#060C1D]/90 backdrop-blur-xl shadow-[0_14px_40px_rgba(6,12,29,0.75)]"
+        className="relative z-10 rounded-full flex items-center justify-center border border-[#E7E4DC] bg-white/[0.96] backdrop-blur-xl shadow-lift"
         style={{ width: dims.lens, height: dims.lens }}
       >
-        <div className="absolute inset-0 rounded-full bg-gradient-to-b from-white/10 to-transparent pointer-events-none" />
         <OmniCheckLogo size={dims.logo} />
       </div>
     </div>
@@ -315,18 +262,17 @@ export function KineticLogoCenterpiece({
 }
 
 /**
- * 4. OmniCheckLoader — Unified OS loading screen across all views, modals, and async states.
+ * 4. OmniCheckLoader — Unified luminous light loading screen across all views and transitions.
  */
 export function OmniCheckLoader({
   label = 'SYNCING WORKSPACE...',
   sublabel = null,
-  accent = 'cobalt',
+  accent = 'emerald',
   size = 'md',
-  dark = false,
   fullScreen = false,
   className = '',
 }) {
-  const palette = ACCENT_MAP[accent] || ACCENT_MAP.cobalt;
+  const palette = resolvePalette(accent);
 
   return (
     <div
@@ -334,9 +280,7 @@ export function OmniCheckLoader({
       aria-live="polite"
       className={`flex flex-col items-center justify-center text-center ${
         fullScreen
-          ? dark
-            ? 'min-h-screen w-full dark-hero px-6 py-16'
-            : 'min-h-[calc(100vh-4.5rem)] w-full bg-[#F4F7FC] px-6 py-16'
+          ? 'min-h-[calc(100vh-4rem)] w-full bg-[#FAF9F6] px-6 py-16'
           : 'w-full py-12 px-6'
       } ${className}`}
     >
@@ -344,9 +288,7 @@ export function OmniCheckLoader({
 
       <div className="mt-5 flex flex-col items-center gap-2">
         <div
-          className={`inline-flex items-center gap-2 font-mono text-xs font-semibold uppercase tracking-[0.2em] ${
-            dark ? palette.textDark : palette.text
-          }`}
+          className={`inline-flex items-center gap-2 font-mono text-xs font-semibold uppercase tracking-[0.2em] ${palette.text}`}
         >
           <span
             className="h-1.5 w-1.5 rounded-full animate-pulse"
@@ -356,17 +298,13 @@ export function OmniCheckLoader({
         </div>
 
         {sublabel && (
-          <p className={`text-xs max-w-sm ${dark ? 'text-slate-400' : 'text-slate-500'}`}>
+          <p className="text-xs max-w-sm text-stone-500">
             {sublabel}
           </p>
         )}
 
-        {/* Crisp Monospace Telemetry Sweep Bar */}
-        <div
-          className={`mt-1.5 h-1 w-40 rounded-full overflow-hidden ${
-            dark ? 'bg-white/10' : 'bg-slate-200'
-          }`}
-        >
+        {/* Crisp Emerald-Gold Telemetry Sweep Bar */}
+        <div className="mt-1.5 h-1 w-40 rounded-full overflow-hidden bg-[#E7E4DC]">
           <div
             className={`h-full w-1/3 rounded-full bg-gradient-to-r ${palette.bar} omni-progress-bar`}
           />

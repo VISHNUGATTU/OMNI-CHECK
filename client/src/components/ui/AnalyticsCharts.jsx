@@ -2,13 +2,13 @@ import React, { useState } from 'react';
 
 /**
  * AreaTelemetryChart — Responsive interactive SVG area chart styled in the
- * OMNI-CHECK Cobalt / Cyan / Emerald palette with live hover tooltip.
+ * OMNI-CHECK Emerald / Burnished Amber / Carbon light editorial palette.
  */
 export function AreaTelemetryChart({
   data = [],
   series = [
-    { key: 'audits', label: 'Compliance Audits', color: '#2563EB' },
-    { key: 'interviews', label: 'AI Interviews', color: '#06B6D4' },
+    { key: 'audits', label: 'Compliance Audits', color: '#059669' },
+    { key: 'interviews', label: 'AI Interviews', color: '#D97706' },
   ],
   height = 240,
 }) {
@@ -47,19 +47,19 @@ export function AreaTelemetryChart({
 
   return (
     <div className="w-full relative">
-      {/* Legend */}
+      {/* Legend & Crisp Light Hover Pill */}
       <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
         <div className="flex flex-wrap items-center gap-4">
           {series.map((s) => (
-            <span key={s.key} className="inline-flex items-center gap-2 text-xs font-medium text-slate-600">
+            <span key={s.key} className="inline-flex items-center gap-2 text-xs font-medium text-stone-600">
               <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: s.color }} />
               <span>{s.label}</span>
             </span>
           ))}
         </div>
         {hoveredIdx !== null && data[hoveredIdx] && (
-          <div className="inline-flex items-center gap-3 px-2.5 py-1 rounded-lg bg-[#060C1D] text-white font-mono text-[11px]">
-            <span className="text-cyan-300 font-bold">{data[hoveredIdx].label}</span>
+          <div className="inline-flex items-center gap-3 px-3 py-1 rounded-lg bg-[#FAF9F6] border border-[#E7E4DC] text-[#141311] font-mono text-[11px] shadow-2xs">
+            <span className="text-emerald-700 font-bold">{data[hoveredIdx].label}</span>
             {series.map((s) => (
               <span key={s.key}>
                 {s.label.split(' ')[0]}: <strong>{data[hoveredIdx][s.key]}</strong>
@@ -73,7 +73,7 @@ export function AreaTelemetryChart({
         <defs>
           {series.map((s) => (
             <linearGradient key={s.key} id={`area-grad-${s.key}`} x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor={s.color} stopOpacity="0.26" />
+              <stop offset="0%" stopColor={s.color} stopOpacity="0.22" />
               <stop offset="100%" stopColor={s.color} stopOpacity="0.01" />
             </linearGradient>
           ))}
@@ -90,14 +90,14 @@ export function AreaTelemetryChart({
                 y1={y}
                 x2={width - pad.right}
                 y2={y}
-                stroke="#E2EAF4"
+                stroke="#E7E4DC"
                 strokeDasharray={t === 0 ? undefined : '4 4'}
               />
               <text
                 x={pad.left - 8}
                 y={y + 4}
                 textAnchor="end"
-                className="fill-slate-400 font-mono"
+                className="fill-stone-400 font-mono"
                 fontSize="10"
               >
                 {val}
@@ -138,7 +138,7 @@ export function AreaTelemetryChart({
                   y1={pad.top}
                   x2={cx}
                   y2={pad.top + plotH}
-                  stroke="#94A3B8"
+                  stroke="#A8A29E"
                   strokeDasharray="3 3"
                 />
               )}
@@ -157,7 +157,7 @@ export function AreaTelemetryChart({
                 x={cx}
                 y={height - 10}
                 textAnchor="middle"
-                className={`font-mono ${isHovered ? 'fill-[#060C1D] font-bold' : 'fill-slate-400'}`}
+                className={`font-mono ${isHovered ? 'fill-[#141311] font-bold' : 'fill-stone-400'}`}
                 fontSize="10.5"
               >
                 {d.label}
@@ -204,10 +204,10 @@ export function BarMetricChart({ data = [], height = 220 }) {
               y1={y}
               x2={width - pad.right}
               y2={y}
-              stroke="#E2EAF4"
+              stroke="#E7E4DC"
               strokeDasharray={t === 0 ? undefined : '4 4'}
             />
-            <text x={pad.left - 8} y={y + 4} textAnchor="end" className="fill-slate-400 font-mono" fontSize="10">
+            <text x={pad.left - 8} y={y + 4} textAnchor="end" className="fill-stone-400 font-mono" fontSize="10">
               {Math.round(niceMax * t)}
             </text>
           </g>
@@ -234,15 +234,15 @@ export function BarMetricChart({ data = [], height = 220 }) {
               width={barW}
               height={h}
               rx="8"
-              fill={d.color || '#2563EB'}
-              opacity={hoveredIdx === null || isHovered ? 1 : 0.55}
+              fill={d.color || '#059669'}
+              opacity={hoveredIdx === null || isHovered ? 1 : 0.52}
               className="transition-opacity duration-200"
             />
             <text
               x={x + barW / 2}
               y={y - 6}
               textAnchor="middle"
-              className="fill-[#060C1D] font-mono font-bold"
+              className="fill-[#141311] font-mono font-bold"
               fontSize="10.5"
             >
               {d.display || val}
@@ -251,7 +251,7 @@ export function BarMetricChart({ data = [], height = 220 }) {
               x={x + barW / 2}
               y={height - 10}
               textAnchor="middle"
-              className="fill-slate-500 font-mono"
+              className="fill-stone-500 font-mono"
               fontSize="10"
             >
               {d.label}
@@ -279,7 +279,7 @@ export function DonutBreakdownChart({ segments = [], centerValue = '100%', cente
     <div className="flex flex-col sm:flex-row items-center gap-6">
       <div className="relative w-36 h-36 shrink-0">
         <svg viewBox="0 0 132 132" className="w-full h-full -rotate-90">
-          <circle cx="66" cy="66" r={r} stroke="#EDF2FA" strokeWidth="14" fill="none" />
+          <circle cx="66" cy="66" r={r} stroke="#F4F1EA" strokeWidth="14" fill="none" />
           {segments.map((seg) => {
             const frac = (seg.value || 0) / total;
             const dash = frac * circ;
@@ -302,10 +302,10 @@ export function DonutBreakdownChart({ segments = [], centerValue = '100%', cente
           })}
         </svg>
         <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
-          <span className="font-display font-extrabold text-xl text-[#060C1D] leading-none">
+          <span className="font-display font-extrabold text-xl text-[#141311] leading-none">
             {centerValue}
           </span>
-          <span className="font-mono text-[9.5px] uppercase tracking-wider text-slate-500 mt-1">
+          <span className="font-mono text-[9.5px] uppercase tracking-wider text-stone-500 mt-1">
             {centerLabel}
           </span>
         </div>
@@ -318,10 +318,10 @@ export function DonutBreakdownChart({ segments = [], centerValue = '100%', cente
             <div key={seg.label} className="flex items-center justify-between gap-3 text-xs">
               <div className="flex items-center gap-2 min-w-0">
                 <span className="h-2.5 w-2.5 rounded-full shrink-0" style={{ backgroundColor: seg.color }} />
-                <span className="text-slate-700 font-medium truncate">{seg.label}</span>
+                <span className="text-stone-700 font-medium truncate">{seg.label}</span>
               </div>
-              <div className="font-mono font-semibold text-[#060C1D] shrink-0">
-                {seg.value} <span className="text-slate-400">({pct}%)</span>
+              <div className="font-mono font-semibold text-[#141311] shrink-0">
+                {seg.value} <span className="text-stone-400">({pct}%)</span>
               </div>
             </div>
           );

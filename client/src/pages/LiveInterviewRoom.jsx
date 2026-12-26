@@ -231,7 +231,7 @@ export default function LiveInterviewRoom() {
     return (
       <OmniCheckLoader
         fullScreen
-        accent="cobalt"
+        accent="emerald"
         label="GENERATING CANDIDATE AUDIT REPORT..."
         sublabel="Scoring all 15 milestones, Honeypot Trap honesty, and 4 competency axes."
       />
@@ -251,19 +251,19 @@ export default function LiveInterviewRoom() {
           <button
             type="button"
             onClick={() => navigate('/hr-suite')}
-            className="p-2 rounded-xl bg-[#F4F7FC] hover:bg-slate-200/70 border border-[#E2EAF4] text-slate-700 transition"
+            className="p-2 rounded-xl bg-[#FAF9F6] hover:bg-[#F4F1EA] border border-[#E7E4DC] text-stone-700 transition cursor-pointer"
             aria-label="Back to HR Suite"
           >
             <ArrowLeft className="w-4 h-4" />
           </button>
           <div>
-            <h2 className="font-display text-lg font-bold text-[#060C1D] flex items-center gap-2">
-              <Radar className="w-4 h-4 text-blue-600" />
+            <h2 className="font-display text-lg font-bold text-[#141311] flex items-center gap-2">
+              <Radar className="w-4 h-4 text-emerald-700" />
               <span>Live AI Technical Interview Room</span>
             </h2>
-            <p className="text-xs text-slate-500">
+            <p className="text-xs text-stone-500">
               Candidate:{' '}
-              <span className="text-[#060C1D] font-semibold">
+              <span className="text-[#141311] font-semibold">
                 {candidate?.employeeName || 'Candidate'}
               </span>{' '}
               • Role: {candidate?.jobRoleTitle || 'Engineering'}
@@ -282,10 +282,9 @@ export default function LiveInterviewRoom() {
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        {/* Left Column: Webcam & Proctoring Telemetry */}
+        {/* Left Column: Light Architectural Webcam & Proctoring Telemetry */}
         <div className="lg:col-span-4 space-y-4">
-          {/* Dark Sapphire Proctoring Feed */}
-          <div className="rounded-2xl border border-slate-800 bg-[#060C1D] overflow-hidden relative aspect-video flex items-center justify-center shadow-soft">
+          <div className="rounded-2xl border border-[#E7E4DC] bg-[#F4F1EA] overflow-hidden relative aspect-video flex items-center justify-center shadow-card">
             {cameraActive ? (
               <video
                 ref={videoRef}
@@ -296,28 +295,32 @@ export default function LiveInterviewRoom() {
               />
             ) : (
               <div className="text-center p-6 space-y-2">
-                <User className="w-12 h-12 text-slate-500 mx-auto opacity-45" />
-                <p className="text-xs text-slate-400">Camera preview inactive (simulation mode)</p>
+                <div className="h-14 w-14 rounded-2xl bg-white border border-[#E7E4DC] flex items-center justify-center mx-auto shadow-2xs">
+                  <User className="w-7 h-7 text-stone-400" />
+                </div>
+                <p className="text-xs text-stone-500 font-medium">
+                  Camera preview inactive (simulation mode)
+                </p>
               </div>
             )}
 
-            <div className="absolute top-3 left-3 px-2.5 py-1 rounded-lg bg-[#060C1D]/85 backdrop-blur border border-emerald-400/40 text-[10px] text-emerald-300 font-mono flex items-center gap-1.5 z-10">
-              <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping" />
+            <div className="absolute top-3 left-3 px-2.5 py-1 rounded-lg bg-white/90 backdrop-blur border border-emerald-200 text-[10px] text-emerald-800 font-mono font-bold flex items-center gap-1.5 z-10 shadow-2xs">
+              <span className="w-2 h-2 rounded-full bg-emerald-500 animate-ping" />
               VISION PROCTOR: SECURE
             </div>
 
-            <div className="absolute top-3 right-3 px-2 py-0.5 rounded bg-[#060C1D]/85 backdrop-blur border border-white/10 text-[9px] font-mono text-cyan-300 z-10">
+            <div className="absolute top-3 right-3 px-2 py-0.5 rounded bg-white/90 backdrop-blur border border-[#E7E4DC] text-[9px] font-mono font-bold text-[#141311] z-10 shadow-2xs">
               RTT: 22ms • 30 FPS
             </div>
 
-            <div className="absolute inset-8 border border-dashed border-cyan-400/35 rounded-2xl pointer-events-none flex flex-col justify-between p-3">
-              <div className="flex justify-between text-[9px] font-mono text-cyan-300/80">
-                <span>[GAZE: CENTER]</span>
-                <span>[FACES: 1]</span>
+            <div className="absolute inset-8 border border-dashed border-emerald-600/40 rounded-2xl pointer-events-none flex flex-col justify-between p-3">
+              <div className="flex justify-between text-[9px] font-mono font-bold text-emerald-800">
+                <span className="bg-white/80 px-1.5 py-0.5 rounded">[GAZE: CENTER]</span>
+                <span className="bg-white/80 px-1.5 py-0.5 rounded">[FACES: 1]</span>
               </div>
-              <div className="flex justify-between text-[9px] font-mono text-emerald-300/80">
-                <span>[POSE: 0.99]</span>
-                <span>[INTEGRITY: 100%]</span>
+              <div className="flex justify-between text-[9px] font-mono font-bold text-amber-800">
+                <span className="bg-white/80 px-1.5 py-0.5 rounded">[POSE: 0.99]</span>
+                <span className="bg-white/80 px-1.5 py-0.5 rounded">[INTEGRITY: 100%]</span>
               </div>
             </div>
           </div>
@@ -325,8 +328,8 @@ export default function LiveInterviewRoom() {
           {/* 15-Milestone Roadmap */}
           <div className="card p-4 space-y-3">
             <div className="flex items-center justify-between text-xs">
-              <span className="font-display font-bold text-[#060C1D]">15-Milestone Roadmap</span>
-              <span className="font-mono text-blue-700 font-bold">{currentTurn} / 15</span>
+              <span className="font-display font-bold text-[#141311]">15-Milestone Roadmap</span>
+              <span className="font-mono text-emerald-800 font-bold">{currentTurn} / 15</span>
             </div>
 
             <div className="space-y-1.5 max-h-48 overflow-y-auto pr-1">
@@ -339,10 +342,10 @@ export default function LiveInterviewRoom() {
                     key={m.id}
                     className={`p-2 rounded-xl text-xs flex items-center justify-between transition ${
                       isCurrent
-                        ? 'bg-blue-50 text-blue-800 border border-blue-200 font-semibold'
+                        ? 'bg-emerald-50 text-emerald-900 border border-emerald-200 font-semibold'
                         : isDone
-                        ? 'bg-[#F4F7FC] text-slate-400'
-                        : 'text-slate-600'
+                        ? 'bg-[#FAF9F6] text-stone-400'
+                        : 'text-stone-600'
                     }`}
                   >
                     <span className="truncate max-w-[200px]">
@@ -362,11 +365,11 @@ export default function LiveInterviewRoom() {
           {/* Integrity Logs */}
           <div className="card p-4 space-y-2.5">
             <div className="flex items-center justify-between text-xs">
-              <span className="font-display font-bold text-[#060C1D] flex items-center gap-1.5">
+              <span className="font-display font-bold text-[#141311] flex items-center gap-1.5">
                 <ShieldAlert className="w-3.5 h-3.5 text-amber-600" />
                 Integrity Telemetry Logs
               </span>
-              <span className="font-mono text-[10px] text-slate-500">{proctorFlags.length} Events</span>
+              <span className="font-mono text-[10px] text-stone-500">{proctorFlags.length} Events</span>
             </div>
             <div className="space-y-1.5 max-h-32 overflow-y-auto">
               {proctorFlags.length > 0 ? (
@@ -382,7 +385,7 @@ export default function LiveInterviewRoom() {
                   </div>
                 ))
               ) : (
-                <div className="text-[11px] text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-xl py-3 text-center font-medium">
+                <div className="text-[11px] text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-xl py-3 text-center font-medium">
                   Clean session • Zero proctoring anomalies
                 </div>
               )}
@@ -392,19 +395,19 @@ export default function LiveInterviewRoom() {
 
         {/* Right Column: Interactive Chat & Speech Console */}
         <div className="lg:col-span-8 card flex flex-col h-[640px] overflow-hidden">
-          <div className="px-5 py-3.5 border-b border-[#E2EAF4] bg-[#F8FAFE] flex items-center justify-between text-xs">
+          <div className="px-5 py-3.5 border-b border-[#E7E4DC] bg-[#FAF9F6] flex items-center justify-between text-xs">
             <div className="flex items-center gap-2">
-              <span className="px-2.5 py-0.5 rounded-full bg-[#060C1D] text-cyan-300 font-mono text-[10px] font-bold">
+              <span className="px-2.5 py-0.5 rounded-full bg-[#141311] text-emerald-300 font-mono text-[10px] font-bold">
                 PHASE {currentMilestone.id}
               </span>
-              <span className="font-display font-bold text-[#060C1D]">{currentMilestone.title}</span>
+              <span className="font-display font-bold text-[#141311]">{currentMilestone.title}</span>
             </div>
-            <span className="text-slate-500 text-[11px] italic truncate max-w-[260px]">
+            <span className="text-stone-500 text-[11px] italic truncate max-w-[260px]">
               {currentMilestone.focus}
             </span>
           </div>
 
-          <div className="flex-1 p-5 overflow-y-auto space-y-4 bg-[#F4F7FC]/55">
+          <div className="flex-1 p-5 overflow-y-auto space-y-4 bg-[#FAF9F6]/65">
             {messages.map((msg, idx) => {
               const isAssistant = msg.role === 'assistant';
               return (
@@ -415,11 +418,11 @@ export default function LiveInterviewRoom() {
                   <div
                     className={`max-w-[82%] p-4 rounded-2xl text-xs space-y-1.5 leading-relaxed shadow-2xs ${
                       isAssistant
-                        ? 'bg-white border border-[#E2EAF4] text-slate-800 rounded-tl-none'
-                        : 'bg-gradient-to-r from-[#312E81] via-[#2563EB] to-[#0891B2] text-white rounded-tr-none'
+                        ? 'bg-white border border-[#E7E4DC] text-stone-800 rounded-tl-none'
+                        : 'bg-gradient-to-r from-[#141311] via-[#065F46] to-[#059669] text-white rounded-tr-none'
                     }`}
                   >
-                    <div className={`font-mono text-[10px] font-bold ${isAssistant ? 'text-blue-700' : 'text-cyan-100'}`}>
+                    <div className={`font-mono text-[10px] font-bold ${isAssistant ? 'text-emerald-800' : 'text-emerald-100'}`}>
                       {isAssistant
                         ? 'OMNI-CHECK Senior Interviewer'
                         : candidate?.employeeName || 'Candidate'}
@@ -434,15 +437,15 @@ export default function LiveInterviewRoom() {
 
           <form
             onSubmit={handleSendMessage}
-            className="p-4 border-t border-[#E2EAF4] bg-white flex items-center gap-3"
+            className="p-4 border-t border-[#E7E4DC] bg-white flex items-center gap-3"
           >
             <button
               type="button"
               onClick={toggleRecording}
-              className={`p-3 rounded-xl border transition ${
+              className={`p-3 rounded-xl border transition cursor-pointer ${
                 isRecording
                   ? 'bg-rose-50 text-rose-600 border-rose-300 animate-pulse'
-                  : 'bg-[#F4F7FC] text-slate-600 border-[#E2EAF4] hover:text-[#060C1D]'
+                  : 'bg-[#FAF9F6] text-stone-600 border-[#E7E4DC] hover:text-[#141311]'
               }`}
               title={isRecording ? 'Listening...' : 'Click to speak'}
             >

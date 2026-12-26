@@ -117,7 +117,7 @@ Education: B.Tech in Computer Science.`);
     return (
       <OmniCheckLoader
         fullScreen
-        accent="indigo"
+        accent="amber"
         label="SYNCING HR INTERVIEW SUITE..."
         sublabel="Loading candidate pipeline, job requisitions, and proctoring telemetry."
       />
@@ -129,15 +129,15 @@ Education: B.Tech in Computer Science.`);
       {/* Header */}
       <div className="card p-5 sm:p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div className="flex items-center gap-3.5">
-          <div className="h-12 w-12 rounded-2xl bg-indigo-50 border border-indigo-200 text-indigo-700 flex items-center justify-center shrink-0">
+          <div className="h-12 w-12 rounded-2xl bg-amber-50 border border-amber-200 text-amber-700 flex items-center justify-center shrink-0">
             <Users className="w-6 h-6" />
           </div>
           <div>
-            <span className="eyebrow text-indigo-700">Module 02 • Proctored Surveillance Engine</span>
-            <h2 className="font-display text-xl sm:text-2xl font-extrabold text-[#060C1D]">
+            <span className="eyebrow text-amber-700">Module 02 • Proctored Surveillance Engine</span>
+            <h2 className="font-display text-xl sm:text-2xl font-extrabold text-[#141311]">
               HR Intelligence &amp; Adaptive Interview Suite
             </h2>
-            <p className="text-xs text-slate-500 mt-0.5">
+            <p className="text-xs text-stone-500 mt-0.5">
               Job Requisitions • Resume Entity Extraction • Live Proctoring • 15-Milestone Honeypot Roadmap
             </p>
           </div>
@@ -148,10 +148,10 @@ Education: B.Tech in Computer Science.`);
           <button
             type="button"
             onClick={() => setActiveTab('candidates')}
-            className={`text-xs px-4 py-2.5 rounded-xl font-semibold transition ${
+            className={`text-xs px-4 py-2.5 rounded-xl font-semibold transition cursor-pointer ${
               activeTab === 'candidates'
-                ? 'bg-[#060C1D] text-white shadow-xs'
-                : 'bg-[#F4F7FC] text-slate-700 hover:bg-slate-200/70 border border-[#E2EAF4]'
+                ? 'bg-[#141311] text-white shadow-xs'
+                : 'bg-[#FAF9F6] text-stone-700 hover:bg-[#F4F1EA] border border-[#E7E4DC]'
             }`}
           >
             Candidate Pipeline ({candidates.length})
@@ -159,10 +159,10 @@ Education: B.Tech in Computer Science.`);
           <button
             type="button"
             onClick={() => setActiveTab('enroll')}
-            className={`text-xs px-4 py-2.5 rounded-xl font-semibold transition inline-flex items-center gap-1.5 ${
+            className={`text-xs px-4 py-2.5 rounded-xl font-semibold transition inline-flex items-center gap-1.5 cursor-pointer ${
               activeTab === 'enroll'
-                ? 'bg-[#060C1D] text-white shadow-xs'
-                : 'bg-[#F4F7FC] text-slate-700 hover:bg-slate-200/70 border border-[#E2EAF4]'
+                ? 'bg-[#141311] text-white shadow-xs'
+                : 'bg-[#FAF9F6] text-stone-700 hover:bg-[#F4F1EA] border border-[#E7E4DC]'
             }`}
           >
             <UserPlus className="w-3.5 h-3.5" /> Enroll Candidate
@@ -170,10 +170,10 @@ Education: B.Tech in Computer Science.`);
           <button
             type="button"
             onClick={() => setActiveTab('jobs')}
-            className={`text-xs px-4 py-2.5 rounded-xl font-semibold transition inline-flex items-center gap-1.5 ${
+            className={`text-xs px-4 py-2.5 rounded-xl font-semibold transition inline-flex items-center gap-1.5 cursor-pointer ${
               activeTab === 'jobs'
-                ? 'bg-[#060C1D] text-white shadow-xs'
-                : 'bg-[#F4F7FC] text-slate-700 hover:bg-slate-200/70 border border-[#E2EAF4]'
+                ? 'bg-[#141311] text-white shadow-xs'
+                : 'bg-[#FAF9F6] text-stone-700 hover:bg-[#F4F1EA] border border-[#E7E4DC]'
             }`}
           >
             <Briefcase className="w-3.5 h-3.5" /> Job Requisitions ({jobs.length})
@@ -193,18 +193,18 @@ Education: B.Tech in Computer Science.`);
                 <div className="space-y-3.5">
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
-                      <h3 className="font-display font-bold text-[#060C1D] text-base truncate">
+                      <h3 className="font-display font-bold text-[#141311] text-base truncate">
                         {cand.employeeName}
                       </h3>
-                      <p className="text-xs text-slate-500 truncate">{cand.jobRoleTitle}</p>
+                      <p className="text-xs text-stone-500 truncate">{cand.jobRoleTitle}</p>
                     </div>
                     <span
                       className={`font-mono text-[10px] px-2.5 py-0.5 rounded-full font-bold uppercase border shrink-0 ${
                         cand.status === 'Evaluated'
-                          ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                          ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
                           : cand.status === 'In Progress'
-                          ? 'bg-cyan-50 text-cyan-800 border-cyan-200'
-                          : 'bg-indigo-50 text-indigo-700 border-indigo-200'
+                          ? 'bg-amber-50 text-amber-800 border-amber-200'
+                          : 'bg-[#F4F1EA] text-stone-700 border-[#E7E4DC]'
                       }`}
                     >
                       {cand.status}
@@ -216,7 +216,7 @@ Education: B.Tech in Computer Science.`);
                       {cand.skills.slice(0, 4).map((sk, i) => (
                         <span
                           key={i}
-                          className="text-[11px] font-medium px-2.5 py-0.5 rounded-md bg-[#F4F7FC] text-slate-700 border border-[#E2EAF4]"
+                          className="text-[11px] font-medium px-2.5 py-0.5 rounded-md bg-[#FAF9F6] text-stone-700 border border-[#E7E4DC]"
                         >
                           {sk}
                         </span>
@@ -224,9 +224,9 @@ Education: B.Tech in Computer Science.`);
                     </div>
                   )}
 
-                  <div className="flex items-center justify-between text-xs pt-2.5 border-t border-[#E2EAF4]">
-                    <span className="text-slate-500 inline-flex items-center gap-1.5">
-                      <ShieldAlert className="w-3.5 h-3.5 text-slate-400" /> Proctoring
+                  <div className="flex items-center justify-between text-xs pt-2.5 border-t border-[#E7E4DC]">
+                    <span className="text-stone-500 inline-flex items-center gap-1.5">
+                      <ShieldAlert className="w-3.5 h-3.5 text-stone-400" /> Proctoring
                     </span>
                     <span
                       className={`font-mono text-[11px] font-bold ${
@@ -256,13 +256,13 @@ Education: B.Tech in Computer Science.`);
                       onClick={() => navigate(`/report/${candId}`)}
                       className="btn-secondary py-2 px-3 text-xs"
                     >
-                      <FileText className="w-3.5 h-3.5 text-blue-600" /> Dossier
+                      <FileText className="w-3.5 h-3.5 text-emerald-700" /> Dossier
                     </button>
                   ) : (
                     <button
                       type="button"
                       disabled
-                      className="py-2 px-3 rounded-xl bg-[#F4F7FC] text-slate-400 border border-[#E2EAF4] text-xs font-medium cursor-not-allowed"
+                      className="py-2 px-3 rounded-xl bg-[#FAF9F6] text-stone-400 border border-[#E7E4DC] text-xs font-medium cursor-not-allowed"
                     >
                       Pending
                     </button>
@@ -273,8 +273,8 @@ Education: B.Tech in Computer Science.`);
           })}
 
           {candidates.length === 0 && (
-            <div className="col-span-full card p-12 text-center text-slate-500 border-dashed border-2 border-[#CBD5E1] space-y-3">
-              <p className="text-sm font-medium text-slate-600">
+            <div className="col-span-full card p-12 text-center text-stone-500 border-dashed border-2 border-[#D6D1C4] space-y-3">
+              <p className="text-sm font-medium text-stone-600">
                 No candidates enrolled yet. Click &ldquo;Enroll Candidate&rdquo; to ingest a resume and launch a live interview.
               </p>
               <button
@@ -294,19 +294,19 @@ Education: B.Tech in Computer Science.`);
         <div className="max-w-2xl mx-auto card p-6 sm:p-8 space-y-5">
           {submitting ? (
             <OmniCheckLoader
-              accent="indigo"
+              accent="amber"
               label="ENROLLING & ANALYZING RESUME..."
               sublabel="Extracting verified technical skills and preparing 15-milestone interview context."
             />
           ) : (
             <>
-              <div className="flex items-center gap-2.5 pb-4 border-b border-[#E2EAF4]">
-                <Radar className="w-5 h-5 text-blue-600" />
+              <div className="flex items-center gap-2.5 pb-4 border-b border-[#E7E4DC]">
+                <Radar className="w-5 h-5 text-emerald-700" />
                 <div>
-                  <h3 className="font-display text-lg font-bold text-[#060C1D]">
+                  <h3 className="font-display text-lg font-bold text-[#141311]">
                     Enroll Candidate &amp; Resume Ingestion
                   </h3>
-                  <p className="text-xs text-slate-500">
+                  <p className="text-xs text-stone-500">
                     Automatically extracts skills and primes the live proctored interview engine.
                   </p>
                 </div>
@@ -357,7 +357,7 @@ Education: B.Tech in Computer Science.`);
                       type="file"
                       accept=".pdf,.txt,.docx"
                       onChange={(e) => setResumeFile(e.target.files[0])}
-                      className="text-xs text-slate-600 file:mr-3 file:py-2 file:px-3.5 file:rounded-xl file:border file:border-[#E2EAF4] file:text-xs file:font-semibold file:bg-[#F4F7FC] file:text-blue-700 hover:file:bg-blue-50"
+                      className="text-xs text-stone-600 file:mr-3 file:py-2 file:px-3.5 file:rounded-xl file:border file:border-[#E7E4DC] file:text-xs file:font-semibold file:bg-[#FAF9F6] file:text-emerald-800 hover:file:bg-emerald-50"
                     />
                   </div>
                   <textarea
@@ -382,8 +382,8 @@ Education: B.Tech in Computer Science.`);
       {activeTab === 'jobs' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
           <div className="lg:col-span-5 card p-6 space-y-4">
-            <h3 className="font-display text-base font-bold text-[#060C1D] flex items-center gap-2">
-              <Briefcase className="w-4 h-4 text-blue-600" /> Create Job Requisition
+            <h3 className="font-display text-base font-bold text-[#141311] flex items-center gap-2">
+              <Briefcase className="w-4 h-4 text-emerald-700" /> Create Job Requisition
             </h3>
 
             <form onSubmit={handleCreateJob} className="space-y-4">
@@ -426,16 +426,16 @@ Education: B.Tech in Computer Science.`);
           </div>
 
           <div className="lg:col-span-7 space-y-3">
-            <h3 className="eyebrow text-slate-500">Active Job Postings ({jobs.length})</h3>
+            <h3 className="eyebrow text-stone-500">Active Job Postings ({jobs.length})</h3>
             {jobs.map((j) => (
               <div key={j._id || j.id} className="card p-5 space-y-2">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="font-display font-bold text-[#060C1D] text-base">{j.title}</span>
-                  <span className="px-2.5 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200 font-mono text-[10px] font-bold">
+                  <span className="font-display font-bold text-[#141311] text-base">{j.title}</span>
+                  <span className="px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200 font-mono text-[10px] font-bold">
                     {j.department}
                   </span>
                 </div>
-                <p className="text-slate-600 text-xs leading-relaxed line-clamp-3">{j.jdText}</p>
+                <p className="text-stone-600 text-xs leading-relaxed line-clamp-3">{j.jdText}</p>
               </div>
             ))}
           </div>

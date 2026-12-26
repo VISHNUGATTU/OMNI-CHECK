@@ -67,14 +67,13 @@ export default function AnalyticsDashboard() {
     return (
       <OmniCheckLoader
         fullScreen
-        accent="cobalt"
+        accent="emerald"
         label="LOADING ANALYTICS..."
         sublabel="Aggregating live Kleene compliance audits, interview telemetry, and HR scorecards."
       />
     );
   }
 
-  // Compute real stats + clean enterprise baseline when empty
   const compliantCount = investigations.filter((i) => i.ruleEngineResult?.status === 'compliant').length;
   const violationCount = investigations.filter((i) => i.ruleEngineResult?.status === 'violation').length;
   const indetCount = Math.max(0, investigations.length - compliantCount - violationCount);
@@ -82,14 +81,14 @@ export default function AnalyticsDashboard() {
   const kleeneSegments =
     investigations.length > 0
       ? [
-          { label: 'Compliant (TRUE)', value: compliantCount, color: '#10B981' },
-          { label: 'Indeterminate', value: indetCount, color: '#F59E0B' },
-          { label: 'Violation (FALSE)', value: violationCount, color: '#F43F5E' },
+          { label: 'Compliant (TRUE)', value: compliantCount, color: '#059669' },
+          { label: 'Indeterminate', value: indetCount, color: '#D97706' },
+          { label: 'Violation (FALSE)', value: violationCount, color: '#E11D48' },
         ]
       : [
-          { label: 'Compliant (TRUE)', value: 68, color: '#10B981' },
-          { label: 'Indeterminate', value: 19, color: '#F59E0B' },
-          { label: 'Violation (FALSE)', value: 13, color: '#F43F5E' },
+          { label: 'Compliant (TRUE)', value: 68, color: '#059669' },
+          { label: 'Indeterminate', value: 19, color: '#D97706' },
+          { label: 'Violation (FALSE)', value: 13, color: '#E11D48' },
         ];
 
   const evaluatedCandidates = candidates.filter((c) => c.competencyScores);
@@ -100,10 +99,10 @@ export default function AnalyticsDashboard() {
   };
 
   const competencyBars = [
-    { label: 'Comm.', value: avgScore('Communication', 86), display: `${avgScore('Communication', 86)}%`, color: '#312E81' },
-    { label: 'Technical', value: avgScore('Technical', 91), display: `${avgScore('Technical', 91)}%`, color: '#2563EB' },
-    { label: 'Solving', value: avgScore('ProblemSolving', 88), display: `${avgScore('ProblemSolving', 88)}%`, color: '#06B6D4' },
-    { label: 'Integrity', value: avgScore('Integrity', 95), display: `${avgScore('Integrity', 95)}%`, color: '#10B981' },
+    { label: 'Comm.', value: avgScore('Communication', 86), display: `${avgScore('Communication', 86)}%`, color: '#1C1A17' },
+    { label: 'Technical', value: avgScore('Technical', 91), display: `${avgScore('Technical', 91)}%`, color: '#065F46' },
+    { label: 'Solving', value: avgScore('ProblemSolving', 88), display: `${avgScore('ProblemSolving', 88)}%`, color: '#D97706' },
+    { label: 'Integrity', value: avgScore('Integrity', 95), display: `${avgScore('Integrity', 95)}%`, color: '#059669' },
   ];
 
   const areaSeriesData = [
@@ -127,11 +126,11 @@ export default function AnalyticsDashboard() {
       {/* Header Banner */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <span className="eyebrow text-blue-600">Executive Telemetry</span>
-          <h2 className="font-display font-extrabold text-2xl sm:text-3xl text-[#060C1D] mt-0.5">
+          <span className="eyebrow text-emerald-700">Executive Telemetry</span>
+          <h2 className="font-display font-extrabold text-2xl sm:text-3xl text-[#141311] mt-0.5">
             OMNI-CHECK Operating System Analytics
           </h2>
-          <p className="text-sm text-slate-500 mt-1">
+          <p className="text-sm text-stone-500 mt-1">
             Real-time cross-module intelligence spanning Kleene policy compliance, live proctoring, and adaptive assessments.
           </p>
         </div>
@@ -149,7 +148,7 @@ export default function AnalyticsDashboard() {
             value: investigations.length || 14,
             meta: `${compliancePct}% deterministic pass`,
             icon: ShieldCheck,
-            iconBg: 'bg-cyan-50 text-cyan-700 border-cyan-200',
+            iconBg: 'bg-emerald-50 text-emerald-700 border-emerald-200',
             to: '/compliance',
           },
           {
@@ -157,7 +156,7 @@ export default function AnalyticsDashboard() {
             value: candidates.length || 12,
             meta: '15-milestone proctored',
             icon: Users,
-            iconBg: 'bg-indigo-50 text-indigo-700 border-indigo-200',
+            iconBg: 'bg-amber-50 text-amber-700 border-amber-200',
             to: '/hr-suite',
           },
           {
@@ -165,7 +164,7 @@ export default function AnalyticsDashboard() {
             value: reports.length || 9,
             meta: `${employeesCount} roster profiles`,
             icon: FileCheck2,
-            iconBg: 'bg-blue-50 text-blue-700 border-blue-200',
+            iconBg: 'bg-[#F4F1EA] text-[#141311] border-[#E7E4DC]',
             to: '/hr',
           },
           {
@@ -173,7 +172,7 @@ export default function AnalyticsDashboard() {
             value: '0.0s',
             meta: 'Dual-track readyQueue',
             icon: Activity,
-            iconBg: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+            iconBg: 'bg-emerald-50 text-emerald-800 border-emerald-200',
             to: '/employee',
           },
         ].map((kpi) => {
@@ -184,16 +183,16 @@ export default function AnalyticsDashboard() {
                 <span className={`h-10 w-10 rounded-xl border flex items-center justify-center ${kpi.iconBg}`}>
                   <Icon className="h-5 w-5" />
                 </span>
-                <ArrowUpRight className="h-4 w-4 text-slate-400" />
+                <ArrowUpRight className="h-4 w-4 text-stone-400" />
               </div>
               <div>
-                <div className="font-mono text-[10px] uppercase tracking-wider text-slate-500">
+                <div className="font-mono text-[10px] uppercase tracking-wider text-stone-500">
                   {kpi.label}
                 </div>
-                <div className="font-display font-extrabold text-3xl text-[#060C1D] mt-1">
+                <div className="font-display font-extrabold text-3xl text-[#141311] mt-1">
                   {kpi.value}
                 </div>
-                <div className="text-xs text-slate-500 mt-1">{kpi.meta}</div>
+                <div className="text-xs text-stone-500 mt-1">{kpi.meta}</div>
               </div>
             </Link>
           );
@@ -202,31 +201,29 @@ export default function AnalyticsDashboard() {
 
       {/* Main Analytics Charts Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        {/* Area Telemetry Chart */}
         <div className="lg:col-span-7 card p-6 space-y-4">
           <div className="flex items-center justify-between">
             <div>
-              <h3 className="font-display font-bold text-lg text-[#060C1D]">
+              <h3 className="font-display font-bold text-lg text-[#141311]">
                 Multi-Module Verification Throughput
               </h3>
-              <p className="text-xs text-slate-500">
+              <p className="text-xs text-stone-500">
                 Weekly deterministic compliance audits vs. proctored AI interviews
               </p>
             </div>
-            <span className="px-2.5 py-1 rounded-full font-mono text-[10px] font-bold bg-blue-50 text-blue-700 border border-blue-200">
+            <span className="px-2.5 py-1 rounded-full font-mono text-[10px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-200">
               LIVE FEED
             </span>
           </div>
           <AreaTelemetryChart data={areaSeriesData} />
         </div>
 
-        {/* Kleene Truth Distribution Donut */}
         <div className="lg:col-span-5 card p-6 flex flex-col justify-between space-y-5">
           <div>
-            <h3 className="font-display font-bold text-lg text-[#060C1D]">
+            <h3 className="font-display font-bold text-lg text-[#141311]">
               3-Valued Kleene Verdict Mix
             </h3>
-            <p className="text-xs text-slate-500">
+            <p className="text-xs text-stone-500">
               Strict separation of Compliant, Indeterminate, and Violation states
             </p>
           </div>
@@ -235,23 +232,23 @@ export default function AnalyticsDashboard() {
             centerValue={`${compliancePct}%`}
             centerLabel="COMPLIANT"
           />
-          <div className="pt-3 border-t border-[#E2EAF4] flex items-center justify-between text-xs text-slate-500">
+          <div className="pt-3 border-t border-[#E7E4DC] flex items-center justify-between text-xs text-stone-500">
             <span className="font-mono text-[11px]">W3C PROV-O Traceability</span>
-            <Link to="/compliance" className="font-semibold text-blue-700 hover:underline">
+            <Link to="/compliance" className="font-semibold text-emerald-800 hover:underline">
               Open Kernel →
             </Link>
           </div>
         </div>
       </div>
 
-      {/* Bottom Row: Competency Bar Chart + Recent Activity Table */}
+      {/* Bottom Row */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         <div className="lg:col-span-5 card p-6 space-y-4">
           <div>
-            <h3 className="font-display font-bold text-lg text-[#060C1D]">
+            <h3 className="font-display font-bold text-lg text-[#141311]">
               4-Axis Candidate Competency Benchmarks
             </h3>
-            <p className="text-xs text-slate-500">
+            <p className="text-xs text-stone-500">
               Aggregated across proctored interviews &amp; Milestone 7 Honeypot integrity checks
             </p>
           </div>
@@ -261,17 +258,17 @@ export default function AnalyticsDashboard() {
         <div className="lg:col-span-7 card p-6 space-y-4">
           <div className="flex items-center justify-between">
             <div>
-              <h3 className="font-display font-bold text-lg text-[#060C1D]">
+              <h3 className="font-display font-bold text-lg text-[#141311]">
                 Recent Compliance &amp; Candidate Activity
               </h3>
-              <p className="text-xs text-slate-500">Latest audited investigations and evaluated interviews</p>
+              <p className="text-xs text-stone-500">Latest audited investigations and evaluated interviews</p>
             </div>
-            <Link to="/compliance" className="text-xs font-semibold text-blue-700 hover:underline">
+            <Link to="/compliance" className="text-xs font-semibold text-emerald-800 hover:underline">
               View All
             </Link>
           </div>
 
-          <div className="divide-y divide-[#E2EAF4]">
+          <div className="divide-y divide-[#E7E4DC]">
             {investigations.slice(0, 3).map((inv) => {
               const st = inv.ruleEngineResult?.status || 'compliant';
               return (
@@ -282,16 +279,16 @@ export default function AnalyticsDashboard() {
                     ) : st === 'violation' ? (
                       <AlertTriangle className="h-4 w-4 text-rose-600 shrink-0" />
                     ) : (
-                      <HelpCircle className="h-4 w-4 text-amber-500 shrink-0" />
+                      <HelpCircle className="h-4 w-4 text-amber-600 shrink-0" />
                     )}
                     <div className="min-w-0">
-                      <div className="font-semibold text-[#060C1D] truncate">{inv.objective}</div>
-                      <div className="font-mono text-[10px] text-slate-500">
+                      <div className="font-semibold text-[#141311] truncate">{inv.objective}</div>
+                      <div className="font-mono text-[10px] text-stone-500">
                         Compliance Kernel • {inv.compiledRules?.length || 0} rules compiled
                       </div>
                     </div>
                   </div>
-                  <span className="px-2.5 py-0.5 rounded-full font-mono text-[10px] font-bold uppercase bg-[#F4F7FC] border border-[#E2EAF4] text-slate-700 shrink-0">
+                  <span className="px-2.5 py-0.5 rounded-full font-mono text-[10px] font-bold uppercase bg-[#FAF9F6] border border-[#E7E4DC] text-stone-700 shrink-0">
                     {st}
                   </span>
                 </div>
@@ -301,14 +298,14 @@ export default function AnalyticsDashboard() {
             {candidates.slice(0, 3).map((c) => (
               <div key={c._id || c.id} className="py-3 flex items-center justify-between gap-4 text-xs">
                 <div className="min-w-0">
-                  <div className="font-semibold text-[#060C1D] truncate">{c.employeeName}</div>
-                  <div className="font-mono text-[10px] text-slate-500">
+                  <div className="font-semibold text-[#141311] truncate">{c.employeeName}</div>
+                  <div className="font-mono text-[10px] text-stone-500">
                     HR Interview • {c.jobRoleTitle}
                   </div>
                 </div>
                 <Link
                   to={`/report/${c._id || c.id}`}
-                  className="px-3 py-1 rounded-lg bg-blue-50 text-blue-700 hover:bg-blue-100 font-semibold text-[11px] shrink-0"
+                  className="px-3 py-1 rounded-lg bg-emerald-50 text-emerald-800 hover:bg-emerald-100 border border-emerald-200 font-semibold text-[11px] shrink-0"
                 >
                   Open Dossier
                 </Link>
@@ -316,13 +313,13 @@ export default function AnalyticsDashboard() {
             ))}
 
             {investigations.length === 0 && candidates.length === 0 && (
-              <div className="py-8 text-center text-xs text-slate-500">
+              <div className="py-8 text-center text-xs text-stone-500">
                 No live records persisted yet. Run an audit in{' '}
-                <Link to="/compliance" className="text-blue-700 font-semibold underline">
+                <Link to="/compliance" className="text-emerald-800 font-semibold underline">
                   Compliance Kernel
                 </Link>{' '}
                 or enroll a candidate in{' '}
-                <Link to="/hr-suite" className="text-blue-700 font-semibold underline">
+                <Link to="/hr-suite" className="text-emerald-800 font-semibold underline">
                   HR Interview Suite
                 </Link>{' '}
                 to populate live database telemetry.

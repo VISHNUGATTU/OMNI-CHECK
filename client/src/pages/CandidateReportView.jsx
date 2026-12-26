@@ -31,7 +31,7 @@ export default function CandidateReportView() {
     return (
       <OmniCheckLoader
         fullScreen
-        accent="cobalt"
+        accent="emerald"
         label="LOADING CANDIDATE AUDIT DOSSIER..."
         sublabel="Retrieving 4-axis competency scores, Honeypot verification, and QA breakdown."
       />
@@ -42,7 +42,7 @@ export default function CandidateReportView() {
     return (
       <div className="max-w-lg mx-auto py-20 px-4 text-center space-y-4">
         <div className="card p-8 space-y-4">
-          <p className="text-sm font-medium text-slate-600">Candidate report not found.</p>
+          <p className="text-sm font-medium text-stone-600">Candidate report not found.</p>
           <button
             type="button"
             onClick={() => navigate('/hr-suite')}
@@ -113,24 +113,24 @@ export default function CandidateReportView() {
 
       <div className="card p-6 sm:p-8 space-y-8 shadow-soft">
         {/* Header Section */}
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 pb-6 border-b border-[#E2EAF4]">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 pb-6 border-b border-[#E7E4DC]">
           <div>
-            <div className="eyebrow text-blue-600 mb-1">
+            <div className="eyebrow text-emerald-700 mb-1">
               OMNI-CHECK AI Verification &amp; HR Audit Dossier
             </div>
-            <h2 className="font-display text-3xl font-extrabold text-[#060C1D] tracking-tight">
+            <h2 className="font-display text-3xl font-extrabold text-[#141311] tracking-tight">
               {candidate.employeeName}
             </h2>
-            <p className="text-xs text-slate-500 mt-1">
+            <p className="text-xs text-stone-500 mt-1">
               Target Role:{' '}
-              <span className="text-[#060C1D] font-semibold">{candidate.jobRoleTitle}</span> •
+              <span className="text-[#141311] font-semibold">{candidate.jobRoleTitle}</span> •
               Department: {candidate.department}
             </p>
           </div>
 
           <div className="flex items-center gap-6">
             <div className="text-right">
-              <div className="font-mono text-[10px] uppercase tracking-wider text-slate-500">
+              <div className="font-mono text-[10px] uppercase tracking-wider text-stone-500">
                 Overall Suitability
               </div>
               <div className="font-display text-4xl font-extrabold gradient-text tracking-tight">
@@ -142,8 +142,8 @@ export default function CandidateReportView() {
         </div>
 
         {/* Executive Summary */}
-        <div className="p-4 rounded-2xl bg-[#F4F7FC] border border-[#E2EAF4] text-xs text-slate-700 space-y-1">
-          <span className="eyebrow text-[#060C1D] block">Audit Summary</span>
+        <div className="p-4 rounded-2xl bg-[#FAF9F6] border border-[#E7E4DC] text-xs text-stone-700 space-y-1">
+          <span className="eyebrow text-[#141311] block">Audit Summary</span>
           <p className="leading-relaxed text-sm">
             {candidate.decisionSummary ||
               'Candidate demonstrated consistent performance across core technical milestones and problem solving scenarios.'}
@@ -153,10 +153,10 @@ export default function CandidateReportView() {
         {/* 4 Competency Cards */}
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
           {[
-            { label: 'Communication', sub: 'Articulation & clarity', val: scores.Communication, icon: MessageSquare, tone: 'bg-indigo-50 border-indigo-200 text-indigo-700' },
-            { label: 'Technical Depth', sub: 'Architecture & edge cases', val: scores.Technical, icon: Cpu, tone: 'bg-blue-50 border-blue-200 text-blue-700' },
-            { label: 'Problem Solving', sub: 'Concurrency & trade-offs', val: scores.ProblemSolving, icon: Brain, tone: 'bg-cyan-50 border-cyan-200 text-cyan-800' },
-            { label: 'Integrity & Ethics', sub: 'Honeypot & proctoring', val: scores.Integrity, icon: ShieldCheck, tone: 'bg-emerald-50 border-emerald-200 text-emerald-700' },
+            { label: 'Communication', sub: 'Articulation & clarity', val: scores.Communication, icon: MessageSquare, tone: 'bg-[#FAF9F6] border-[#E7E4DC] text-[#141311]' },
+            { label: 'Technical Depth', sub: 'Architecture & edge cases', val: scores.Technical, icon: Cpu, tone: 'bg-emerald-50 border-emerald-200 text-emerald-800' },
+            { label: 'Problem Solving', sub: 'Concurrency & trade-offs', val: scores.ProblemSolving, icon: Brain, tone: 'bg-amber-50 border-amber-200 text-amber-800' },
+            { label: 'Integrity & Ethics', sub: 'Honeypot & proctoring', val: scores.Integrity, icon: ShieldCheck, tone: 'bg-teal-50 border-teal-200 text-teal-800' },
           ].map((c) => {
             const Icon = c.icon;
             return (
@@ -165,8 +165,8 @@ export default function CandidateReportView() {
                   <Icon className="w-5 h-5" />
                   <span className="font-mono text-xl font-extrabold">{c.val}/100</span>
                 </div>
-                <div className="font-display text-sm font-bold text-[#060C1D]">{c.label}</div>
-                <p className="text-[11px] text-slate-600">{c.sub}</p>
+                <div className="font-display text-sm font-bold text-[#141311]">{c.label}</div>
+                <p className="text-[11px] text-stone-600">{c.sub}</p>
               </div>
             );
           })}
@@ -174,9 +174,9 @@ export default function CandidateReportView() {
 
         {/* Honeypot & Proctoring Audit */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
-          <div className="p-4 rounded-2xl border border-[#E2EAF4] bg-[#F4F7FC] space-y-2">
+          <div className="p-4 rounded-2xl border border-[#E7E4DC] bg-[#FAF9F6] space-y-2">
             <div className="flex items-center justify-between gap-2">
-              <span className="font-display font-bold text-[#060C1D]">
+              <span className="font-display font-bold text-[#141311]">
                 Milestone 7 Honeypot Trap Audit
               </span>
               {candidate.honeypotBluffed ? (
@@ -184,34 +184,34 @@ export default function CandidateReportView() {
                   INTEGRITY PENALTY
                 </span>
               ) : (
-                <span className="font-mono text-[10px] px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 font-bold">
+                <span className="font-mono text-[10px] px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200 font-bold">
                   INTEGRITY VERIFIED
                 </span>
               )}
             </div>
-            <p className="text-slate-600 text-xs leading-relaxed">
+            <p className="text-stone-600 text-xs leading-relaxed">
               {candidate.honeypotBluffed
                 ? 'Candidate attempted to fabricate an explanation for the synthetic Voss-Kessler Cascade Protocol. Automatic penalty deducted.'
                 : 'Candidate demonstrated high intellectual integrity by honestly acknowledging unfamiliarity with the synthetic protocol.'}
             </p>
           </div>
 
-          <div className="p-4 rounded-2xl border border-[#E2EAF4] bg-[#F4F7FC] space-y-2">
+          <div className="p-4 rounded-2xl border border-[#E7E4DC] bg-[#FAF9F6] space-y-2">
             <div className="flex items-center justify-between gap-2">
-              <span className="font-display font-bold text-[#060C1D]">
+              <span className="font-display font-bold text-[#141311]">
                 Proctoring Telemetry Status
               </span>
               <span
                 className={`font-mono text-[10px] px-2.5 py-0.5 rounded-full font-bold border ${
                   candidate.proctoringStatus === 'Clean' || !candidate.proctoringStatus
-                    ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                    ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
                     : 'bg-amber-50 text-amber-800 border-amber-200'
                 }`}
               >
                 {candidate.proctoringStatus || 'Clean'}
               </span>
             </div>
-            <p className="text-slate-600 text-xs leading-relaxed">
+            <p className="text-stone-600 text-xs leading-relaxed">
               {candidate.proctoringEvents?.length > 0
                 ? `${candidate.proctoringEvents.length} integrity telemetry alerts recorded during the session.`
                 : 'Zero integrity anomalies or window blurs detected during the entire session.'}
@@ -221,46 +221,46 @@ export default function CandidateReportView() {
 
         {/* Question-by-Question Breakdown */}
         <div className="space-y-4">
-          <h3 className="eyebrow text-slate-500">
+          <h3 className="eyebrow text-stone-500">
             Detailed Question-Level Evaluation (QA Breakdown)
           </h3>
 
-          <div className="divide-y divide-[#E2EAF4] border border-[#E2EAF4] rounded-2xl overflow-hidden bg-white">
+          <div className="divide-y divide-[#E7E4DC] border border-[#E7E4DC] rounded-2xl overflow-hidden bg-white">
             {candidate.qaReport && candidate.qaReport.length > 0 ? (
               candidate.qaReport.map((qa, idx) => (
                 <div key={idx} className="p-5 space-y-3 text-xs">
                   <div className="flex items-start justify-between gap-4">
-                    <span className="font-display font-bold text-[#060C1D] text-sm">
+                    <span className="font-display font-bold text-[#141311] text-sm">
                       Q{idx + 1}: {qa.question}
                     </span>
-                    <span className="px-2.5 py-1 rounded-lg bg-blue-50 text-blue-700 border border-blue-200 font-mono text-xs font-bold whitespace-nowrap">
+                    <span className="px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-800 border border-emerald-200 font-mono text-xs font-bold whitespace-nowrap">
                       {qa.scoreOutOf10 || 8} / 10
                     </span>
                   </div>
 
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
-                    <div className="p-3.5 rounded-xl bg-[#F4F7FC] border border-[#E2EAF4] space-y-1">
-                      <span className="font-mono text-[10px] uppercase text-indigo-700 font-bold block">
+                    <div className="p-3.5 rounded-xl bg-[#FAF9F6] border border-[#E7E4DC] space-y-1">
+                      <span className="font-mono text-[10px] uppercase text-amber-800 font-bold block">
                         Candidate&apos;s Response
                       </span>
-                      <p className="text-slate-700 leading-relaxed">{qa.candidateAnswer}</p>
+                      <p className="text-stone-700 leading-relaxed">{qa.candidateAnswer}</p>
                     </div>
 
                     <div className="p-3.5 rounded-xl bg-emerald-50/40 border border-emerald-200/70 space-y-1">
-                      <span className="font-mono text-[10px] uppercase text-emerald-700 font-bold block">
+                      <span className="font-mono text-[10px] uppercase text-emerald-800 font-bold block">
                         Expected Benchmark
                       </span>
-                      <p className="text-slate-700 leading-relaxed">{qa.idealAnswer}</p>
+                      <p className="text-stone-700 leading-relaxed">{qa.idealAnswer}</p>
                     </div>
                   </div>
 
                   {qa.critique && (
-                    <p className="text-xs text-slate-500 italic">Auditor Feedback: {qa.critique}</p>
+                    <p className="text-xs text-stone-500 italic">Auditor Feedback: {qa.critique}</p>
                   )}
                 </div>
               ))
             ) : (
-              <div className="p-8 text-center text-slate-500 text-xs">
+              <div className="p-8 text-center text-stone-500 text-xs">
                 Evaluation report in progress. Questions populate once full turn analysis concludes.
               </div>
             )}

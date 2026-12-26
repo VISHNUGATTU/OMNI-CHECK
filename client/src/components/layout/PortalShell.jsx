@@ -137,23 +137,23 @@ export default function PortalShell({ activeMode = 'retention', children }) {
     .join('');
 
   const sidebarContent = (
-    <div className="flex flex-col h-full bg-[#060C1D] text-slate-200 relative overflow-hidden">
-      {/* Soft Top Chromatic Wash */}
+    <div className="flex flex-col h-full bg-white text-stone-800 relative overflow-hidden">
+      {/* Soft Top Luminous Mint & Champagne Wash */}
       <div
-        className="pointer-events-none absolute -top-20 -left-16 w-72 h-56 rounded-full blur-3xl opacity-60"
+        className="pointer-events-none absolute -top-20 -left-14 w-64 h-48 rounded-full blur-3xl opacity-75"
         style={{
           background:
-            'radial-gradient(circle, rgba(37, 99, 235, 0.34) 0%, rgba(6, 182, 212, 0.16) 55%, transparent 75%)',
+            'radial-gradient(circle, rgba(16, 185, 129, 0.16) 0%, rgba(245, 158, 11, 0.10) 55%, transparent 78%)',
         }}
       />
 
       {/* Brand Header */}
-      <div className="relative z-10 h-16 px-5 flex items-center justify-between border-b border-white/[0.08]">
-        <OmniCheckWordmark variant="dark" size="sm" to="/platform" badge="OS" />
+      <div className="relative z-10 h-16 px-5 flex items-center justify-between border-b border-[#E7E4DC]">
+        <OmniCheckWordmark size="sm" to="/platform" badge="OS" />
         <button
           type="button"
           onClick={() => setSidebarOpen(false)}
-          className="lg:hidden p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/10"
+          className="lg:hidden p-1.5 rounded-lg text-stone-500 hover:text-[#141311] hover:bg-stone-100"
           aria-label="Close sidebar"
         >
           <X className="h-4 w-4" />
@@ -161,10 +161,13 @@ export default function PortalShell({ activeMode = 'retention', children }) {
       </div>
 
       {/* Navigation Groups */}
-      <nav className="relative z-10 flex-1 overflow-y-auto scrollbar-thin px-3.5 py-5 space-y-6" aria-label="Workspace Navigation">
+      <nav
+        className="relative z-10 flex-1 overflow-y-auto scrollbar-thin px-3.5 py-5 space-y-6"
+        aria-label="Workspace Navigation"
+      >
         {navGroups.map((group) => (
           <div key={group.heading}>
-            <div className="px-3 mb-2 font-mono text-[10px] font-semibold uppercase tracking-[0.18em] text-slate-500">
+            <div className="px-3 mb-2 font-mono text-[10px] font-semibold uppercase tracking-[0.18em] text-stone-400">
               {group.heading}
             </div>
             <div className="space-y-1">
@@ -176,14 +179,14 @@ export default function PortalShell({ activeMode = 'retention', children }) {
                     to={item.to}
                     className={`group flex items-center justify-between gap-2.5 px-3 py-2.5 rounded-xl text-xs font-semibold transition-all ${
                       item.active
-                        ? 'bg-gradient-to-r from-[#312E81] via-[#2563EB] to-[#0891B2] text-white shadow-cobalt'
-                        : 'text-slate-300 hover:text-white hover:bg-white/[0.06]'
+                        ? 'bg-gradient-to-r from-[#141311] via-[#065F46] to-[#059669] text-white shadow-emerald'
+                        : 'text-stone-600 hover:text-[#141311] hover:bg-[#F4F1EA]'
                     }`}
                   >
                     <span className="flex items-center gap-2.5 min-w-0">
                       <Icon
                         className={`h-4 w-4 shrink-0 ${
-                          item.active ? 'text-cyan-200' : 'text-slate-400 group-hover:text-cyan-300'
+                          item.active ? 'text-emerald-200' : 'text-stone-400 group-hover:text-emerald-700'
                         }`}
                       />
                       <span className="truncate">{item.label}</span>
@@ -194,8 +197,8 @@ export default function PortalShell({ activeMode = 'retention', children }) {
                           item.active
                             ? 'bg-white/20 text-white'
                             : item.badge === 'LIVE'
-                            ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-400/25'
-                            : 'bg-white/[0.06] text-slate-400'
+                            ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
+                            : 'bg-[#FAF9F6] text-stone-500 border border-[#E7E4DC]'
                         }`}
                       >
                         {item.badge}
@@ -209,19 +212,19 @@ export default function PortalShell({ activeMode = 'retention', children }) {
         ))}
       </nav>
 
-      {/* Bottom Kernel Status Card */}
-      <div className="relative z-10 p-3.5 border-t border-white/[0.08]">
-        <div className="p-3.5 rounded-2xl bg-[#0B152E] border border-white/[0.08] space-y-2.5">
+      {/* Bottom Kernel Status Card (Warm Ivory) */}
+      <div className="relative z-10 p-3.5 border-t border-[#E7E4DC]">
+        <div className="p-3.5 rounded-2xl bg-[#FAF9F6] border border-[#E7E4DC] space-y-2.5">
           <div className="flex items-center justify-between font-mono text-[10px]">
-            <span className="inline-flex items-center gap-1.5 text-emerald-400 font-bold">
-              <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
+            <span className="inline-flex items-center gap-1.5 text-emerald-700 font-bold">
+              <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
               KERNEL OPERATIONAL
             </span>
-            <Activity className="h-3.5 w-3.5 text-cyan-400" />
+            <Activity className="h-3.5 w-3.5 text-amber-600" />
           </div>
-          <div className="flex items-center justify-between text-[11px] text-slate-300">
-            <span className="text-slate-400">Active Mode</span>
-            <span className="font-mono font-bold text-white uppercase">
+          <div className="flex items-center justify-between text-[11px] text-stone-600">
+            <span className="text-stone-500">Active Mode</span>
+            <span className="font-mono font-bold text-[#141311] uppercase">
               {modeTheme.shortTitle || activeMode}
             </span>
           </div>
@@ -231,9 +234,9 @@ export default function PortalShell({ activeMode = 'retention', children }) {
   );
 
   return (
-    <div className="min-h-screen bg-[#F4F7FC] text-slate-800 flex">
-      {/* Desktop Fixed Sidebar */}
-      <aside className="hidden lg:block w-64 shrink-0 sticky top-0 h-screen border-r border-slate-900">
+    <div className="min-h-screen bg-[#FAF9F6] text-stone-800 flex">
+      {/* Desktop Fixed Light Sidebar */}
+      <aside className="hidden lg:block w-64 shrink-0 sticky top-0 h-screen border-r border-[#E7E4DC]">
         {sidebarContent}
       </aside>
 
@@ -241,10 +244,10 @@ export default function PortalShell({ activeMode = 'retention', children }) {
       {sidebarOpen && (
         <div className="fixed inset-0 z-50 lg:hidden flex">
           <div
-            className="fixed inset-0 bg-[#060C1D]/60 backdrop-blur-sm"
+            className="fixed inset-0 bg-stone-900/25 backdrop-blur-sm"
             onClick={() => setSidebarOpen(false)}
           />
-          <aside className="relative z-10 w-72 max-w-[82vw] h-full shadow-2xl">
+          <aside className="relative z-10 w-72 max-w-[82vw] h-full shadow-lift border-r border-[#E7E4DC]">
             {sidebarContent}
           </aside>
         </div>
@@ -252,13 +255,13 @@ export default function PortalShell({ activeMode = 'retention', children }) {
 
       {/* Main Workspace Column */}
       <div className="flex-1 flex flex-col min-w-0">
-        {/* Clean White Top Header Bar */}
-        <header className="sticky top-0 z-30 h-16 bg-white/[0.92] backdrop-blur-xl border-b border-[#E2EAF4] px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-4">
+        {/* Crisp White Top Header Bar */}
+        <header className="sticky top-0 z-30 h-16 bg-white/[0.92] backdrop-blur-xl border-b border-[#E7E4DC] px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-4">
           <div className="flex items-center gap-3 min-w-0">
             <button
               type="button"
               onClick={() => setSidebarOpen(true)}
-              className="lg:hidden p-2 rounded-xl border border-[#E2EAF4] bg-[#F4F7FC] text-slate-700 hover:text-[#060C1D]"
+              className="lg:hidden p-2 rounded-xl border border-[#E7E4DC] bg-[#FAF9F6] text-stone-700 hover:text-[#141311]"
               aria-label="Open workspace sidebar"
             >
               <Menu className="h-4 w-4" />
@@ -266,11 +269,11 @@ export default function PortalShell({ activeMode = 'retention', children }) {
 
             {/* Breadcrumb */}
             <div className="flex items-center gap-2 min-w-0 text-xs sm:text-sm">
-              <span className="hidden sm:inline font-mono text-[11px] uppercase tracking-wider text-slate-400">
+              <span className="hidden sm:inline font-mono text-[11px] uppercase tracking-wider text-emerald-700 font-semibold">
                 {currentMeta.section}
               </span>
-              <ChevronRight className="hidden sm:inline h-3.5 w-3.5 text-slate-300 shrink-0" />
-              <h1 className="font-display font-bold text-sm sm:text-base text-[#060C1D] truncate">
+              <ChevronRight className="hidden sm:inline h-3.5 w-3.5 text-stone-300 shrink-0" />
+              <h1 className="font-display font-bold text-sm sm:text-base text-[#141311] truncate">
                 {currentMeta.title}
               </h1>
             </div>
@@ -280,12 +283,12 @@ export default function PortalShell({ activeMode = 'retention', children }) {
           <div className="flex items-center gap-2.5 sm:gap-3 shrink-0">
             <Link
               to="/hr"
-              className="hidden sm:inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-semibold bg-[#F4F7FC] hover:bg-blue-50 text-slate-700 hover:text-blue-700 border border-[#E2EAF4] transition-colors"
+              className="hidden sm:inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-semibold bg-[#FAF9F6] hover:bg-emerald-50 text-stone-700 hover:text-emerald-800 border border-[#E7E4DC] hover:border-emerald-300 transition-colors"
               title="Configure active HR mode"
             >
-              <ModeIcon mode={activeMode} className="w-3.5 h-3.5 text-blue-600" />
-              <span className="text-slate-500">Mode:</span>
-              <span className="font-mono font-bold text-[#060C1D]">
+              <ModeIcon mode={activeMode} className="w-3.5 h-3.5 text-emerald-700" />
+              <span className="text-stone-500">Mode:</span>
+              <span className="font-mono font-bold text-[#141311]">
                 {modeTheme.shortTitle || modeTheme.name}
               </span>
             </Link>
@@ -295,49 +298,49 @@ export default function PortalShell({ activeMode = 'retention', children }) {
               <button
                 type="button"
                 onClick={() => setProfileOpen((v) => !v)}
-                className="inline-flex items-center gap-2.5 pl-1.5 pr-3 py-1 rounded-full bg-white hover:bg-[#F4F7FC] border border-[#E2EAF4] transition-colors"
+                className="inline-flex items-center gap-2.5 pl-1.5 pr-3 py-1 rounded-full bg-white hover:bg-[#FAF9F6] border border-[#E7E4DC] transition-colors"
                 aria-expanded={profileOpen}
               >
-                <span className="h-7 w-7 rounded-full bg-gradient-to-br from-[#312E81] via-[#2563EB] to-[#06B6D4] text-white font-mono text-[11px] font-bold flex items-center justify-center">
+                <span className="h-7 w-7 rounded-full bg-gradient-to-br from-[#141311] via-[#065F46] to-[#059669] text-white font-mono text-[11px] font-bold flex items-center justify-center">
                   {initials}
                 </span>
                 <span className="hidden md:flex flex-col text-left leading-tight">
-                  <span className="text-xs font-bold text-[#060C1D] max-w-[120px] truncate">
+                  <span className="text-xs font-bold text-[#141311] max-w-[120px] truncate">
                     {user.name}
                   </span>
-                  <span className="font-mono text-[9.5px] text-slate-500 uppercase">
+                  <span className="font-mono text-[9.5px] text-stone-500 uppercase">
                     {user.roleLabel}
                   </span>
                 </span>
-                <ChevronDown className="h-3.5 w-3.5 text-slate-400" />
+                <ChevronDown className="h-3.5 w-3.5 text-stone-400" />
               </button>
 
               {profileOpen && (
-                <div className="absolute right-0 mt-2 w-60 rounded-2xl bg-white border border-[#E2EAF4] shadow-lift py-2 z-50 animate-fadeIn">
-                  <div className="px-4 py-2.5 border-b border-[#E2EAF4]">
-                    <div className="text-xs font-bold text-[#060C1D] truncate">{user.name}</div>
-                    <div className="font-mono text-[10px] text-slate-500 truncate">{user.email}</div>
+                <div className="absolute right-0 mt-2 w-60 rounded-2xl bg-white border border-[#E7E4DC] shadow-lift py-2 z-50 animate-fadeIn">
+                  <div className="px-4 py-2.5 border-b border-[#E7E4DC]">
+                    <div className="text-xs font-bold text-[#141311] truncate">{user.name}</div>
+                    <div className="font-mono text-[10px] text-stone-500 truncate">{user.email}</div>
                   </div>
                   <div className="p-1.5 space-y-0.5 text-xs">
                     <Link
                       to="/analytics"
-                      className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-slate-700 hover:bg-[#F4F7FC] font-medium"
+                      className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-stone-700 hover:bg-[#FAF9F6] font-medium"
                     >
-                      <BarChart3 className="h-3.5 w-3.5 text-blue-600" />
+                      <BarChart3 className="h-3.5 w-3.5 text-emerald-700" />
                       <span>Analytics Hub</span>
                     </Link>
                     <Link
                       to="/login"
-                      className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-slate-700 hover:bg-[#F4F7FC] font-medium"
+                      className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-stone-700 hover:bg-[#FAF9F6] font-medium"
                     >
-                      <UserCheck className="h-3.5 w-3.5 text-cyan-600" />
+                      <UserCheck className="h-3.5 w-3.5 text-amber-600" />
                       <span>Switch Workspace Role</span>
                     </Link>
                     <Link
                       to="/"
-                      className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-slate-700 hover:bg-[#F4F7FC] font-medium"
+                      className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-stone-700 hover:bg-[#FAF9F6] font-medium"
                     >
-                      <Globe className="h-3.5 w-3.5 text-slate-500" />
+                      <Globe className="h-3.5 w-3.5 text-stone-500" />
                       <span>Public SaaS Website</span>
                     </Link>
                     <button
