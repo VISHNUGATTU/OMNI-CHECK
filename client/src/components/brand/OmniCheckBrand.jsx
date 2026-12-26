@@ -50,8 +50,10 @@ function resolvePalette(accent) {
 }
 
 /**
- * 1. OmniCheckLogo — Bespoke light architectural multi-ring vector SVG emblem.
- * Sharp at 24px favicon size and 160px hero centerpiece size.
+ * 1. OmniCheckLogo — Official OMNI-CHECK independent company brand mark:
+ * Orchestrated Multi-agent Network ("C" control orbit + 2 input agent nodes)
+ * feeding via W3C PROV-O provenance bridges into the central "O" Control Kernel,
+ * emitting a verified Burnished Gold deterministic verdict through the open gate.
  */
 export function OmniCheckLogo({ className = 'h-9 w-9', size }) {
   const uid = useId().replace(/:/g, '');
@@ -60,75 +62,69 @@ export function OmniCheckLogo({ className = 'h-9 w-9', size }) {
   return (
     <svg
       xmlns="http://www.w3.org/2000/svg"
-      viewBox="0 0 128 128"
+      viewBox="0 0 512 512"
       fill="none"
       className={`select-none shrink-0 ${className}`}
       style={style}
       aria-hidden="true"
     >
       <defs>
-        <linearGradient id={`oc-paper-${uid}`} x1="6" y1="6" x2="122" y2="122" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#FFFFFF" />
-          <stop offset="100%" stopColor="#F4F1EA" />
+        <linearGradient id={`oc-carbon-${uid}`} x1="84" y1="84" x2="392" y2="428" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#262421" />
+          <stop offset="55%" stopColor="#141311" />
+          <stop offset="100%" stopColor="#0B0B0A" />
         </linearGradient>
-        <radialGradient id={`oc-aura-${uid}`} cx="64" cy="54" r="54" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#10B981" stopOpacity="0.18" />
-          <stop offset="60%" stopColor="#F59E0B" stopOpacity="0.07" />
-          <stop offset="100%" stopColor="#FFFFFF" stopOpacity="0" />
-        </radialGradient>
-        <linearGradient id={`oc-outer-${uid}`} x1="16" y1="16" x2="112" y2="112" gradientUnits="userSpaceOnUse">
+        <linearGradient id={`oc-forest-${uid}`} x1="170" y1="107" x2="256" y2="405" gradientUnits="userSpaceOnUse">
           <stop offset="0%" stopColor="#065F46" />
+          <stop offset="100%" stopColor="#044434" />
+        </linearGradient>
+        <linearGradient id={`oc-emerald-${uid}`} x1="170" y1="340" x2="340" y2="120" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#047857" />
           <stop offset="52%" stopColor="#059669" />
-          <stop offset="100%" stopColor="#D97706" />
+          <stop offset="100%" stopColor="#10B981" />
         </linearGradient>
-        <linearGradient id={`oc-hex-${uid}`} x1="32" y1="24" x2="96" y2="104" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#059669" />
-          <stop offset="100%" stopColor="#065F46" />
+        <linearGradient id={`oc-gold-${uid}`} x1="256" y1="256" x2="460" y2="256" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#D97706" />
+          <stop offset="100%" stopColor="#F59E0B" />
         </linearGradient>
-        <linearGradient id={`oc-hexfill-${uid}`} x1="34" y1="28" x2="94" y2="100" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#10B981" stopOpacity="0.14" />
-          <stop offset="100%" stopColor="#F59E0B" stopOpacity="0.08" />
-        </linearGradient>
-        <linearGradient id={`oc-check-${uid}`} x1="42" y1="74" x2="94" y2="40" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#141311" />
-          <stop offset="55%" stopColor="#065F46" />
-          <stop offset="100%" stopColor="#059669" />
-        </linearGradient>
+        <mask id={`oc-ring-mask-${uid}`} maskUnits="userSpaceOnUse" x="0" y="0" width="512" height="512">
+          <rect width="512" height="512" fill="#FFFFFF" />
+          <circle cx="170" cy="107" r="42" fill="#000000" />
+          <circle cx="170" cy="405" r="42" fill="#000000" />
+        </mask>
+        <mask id={`oc-kernel-hollow-${uid}`} maskUnits="userSpaceOnUse" x="0" y="0" width="512" height="512">
+          <rect width="512" height="512" fill="#FFFFFF" />
+          <circle cx="256" cy="256" r="38" fill="#000000" />
+        </mask>
       </defs>
 
-      <rect x="4" y="4" width="120" height="120" rx="30" fill={`url(#oc-paper-${uid})`} />
-      <rect x="4" y="4" width="120" height="120" rx="30" fill={`url(#oc-aura-${uid})`} />
-      <rect x="5.5" y="5.5" width="117" height="117" rx="28.5" stroke="#DDD8CC" strokeWidth="2.4" />
-      <path d="M 64 16 A 48 48 0 0 1 110.2 50.8" stroke="#D97706" strokeWidth="3.8" strokeLinecap="round" />
-      <path d="M 111.2 72.8 A 48 48 0 1 1 52.4 17.4" stroke={`url(#oc-outer-${uid})`} strokeWidth="4.4" strokeLinecap="round" />
-      <circle cx="64" cy="64" r="38" stroke="#141311" strokeOpacity="0.14" strokeWidth="1.6" strokeDasharray="5 7" />
-      <line x1="64" y1="11" x2="64" y2="17.5" stroke="#059669" strokeWidth="2.2" strokeLinecap="round" />
-      <line x1="64" y1="110.5" x2="64" y2="117" stroke="#065F46" strokeWidth="2.2" strokeLinecap="round" />
-      <line x1="11" y1="64" x2="17.5" y2="64" stroke="#141311" strokeWidth="2.2" strokeLinecap="round" />
-      <line x1="110.5" y1="64" x2="117" y2="64" stroke="#D97706" strokeWidth="2.2" strokeLinecap="round" />
+      {/* Outer Carbon "C" Network Orbit */}
       <path
-        d="M64 29L94.3 46.5V81.5L64 99L33.7 81.5V46.5L64 29Z"
-        fill={`url(#oc-hexfill-${uid})`}
-        stroke={`url(#oc-hex-${uid})`}
-        strokeWidth="2.6"
-        strokeLinejoin="round"
+        d="M 391.5 361.9 A 172 172 0 1 1 391.5 150.1"
+        stroke={`url(#oc-carbon-${uid})`}
+        strokeWidth="38"
+        strokeLinecap="butt"
+        mask={`url(#oc-ring-mask-${uid})`}
       />
-      <circle cx="64" cy="29" r="3.6" fill="#059669" />
-      <circle cx="94.3" cy="81.5" r="3.6" fill="#D97706" />
-      <circle cx="33.7" cy="81.5" r="3.6" fill="#141311" />
-      <path
-        d="M46 65.5L58.5 78L88 45.5"
-        stroke={`url(#oc-check-${uid})`}
-        strokeWidth="8.5"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
+
+      {/* W3C PROV-O Provenance Bridges + Central "O" Control Kernel */}
+      <g mask={`url(#oc-kernel-hollow-${uid})`}>
+        <line x1="170" y1="107" x2="256" y2="256" stroke={`url(#oc-forest-${uid})`} strokeWidth="24" />
+        <line x1="170" y1="405" x2="256" y2="256" stroke={`url(#oc-forest-${uid})`} strokeWidth="24" />
+        <line x1="256" y1="256" x2="428" y2="256" stroke={`url(#oc-gold-${uid})`} strokeWidth="24" />
+        <circle cx="256" cy="256" r="54" stroke={`url(#oc-emerald-${uid})`} strokeWidth="32" />
+      </g>
+
+      {/* Three Orchestrated Triad Nodes (120° Symmetry) */}
+      <circle cx="170" cy="107" r="28" fill={`url(#oc-emerald-${uid})`} />
+      <circle cx="170" cy="405" r="28" fill={`url(#oc-emerald-${uid})`} />
+      <circle cx="428" cy="256" r="32" fill={`url(#oc-gold-${uid})`} />
     </svg>
   );
 }
 
 /**
- * 2. OmniCheckWordmark — Architectural emblem + bold two-tone Outfit wordmark + badge + subtitle.
+ * 2. OmniCheckWordmark — Standalone company mark + bold two-tone Outfit wordmark + badge + subtitle.
  */
 export function OmniCheckWordmark({
   to = null,
@@ -142,7 +138,7 @@ export function OmniCheckWordmark({
 
   const content = (
     <span className={`group inline-flex items-center gap-3 select-none ${className}`}>
-      <span className="inline-flex items-center justify-center rounded-xl transition-transform duration-300 group-hover:scale-[1.05] shadow-xs">
+      <span className="inline-flex items-center justify-center transition-transform duration-300 group-hover:scale-[1.06]">
         <OmniCheckLogo className={iconSize} />
       </span>
       <span className="flex flex-col leading-none">

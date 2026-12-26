@@ -1,24 +1,56 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128" fill="none">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" fill="none">
+  <title>OMNI-CHECK Favicon</title>
   <defs>
-    <linearGradient id="oc-paper" x1="6" y1="6" x2="122" y2="122" gradientUnits="userSpaceOnUse">
+    <linearGradient id="fav-paper" x1="16" y1="16" x2="496" y2="496" gradientUnits="userSpaceOnUse">
       <stop offset="0%" stop-color="#FFFFFF" />
-      <stop offset="100%" stop-color="#F4F1EA" />
+      <stop offset="100%" stop-color="#F6F4EE" />
     </linearGradient>
-    <linearGradient id="oc-emerald" x1="16" y1="16" x2="112" y2="112" gradientUnits="userSpaceOnUse">
+    <linearGradient id="fav-carbon" x1="84" y1="84" x2="392" y2="428" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#262421" />
+      <stop offset="100%" stop-color="#11100E" />
+    </linearGradient>
+    <linearGradient id="fav-forest" x1="170" y1="107" x2="256" y2="405" gradientUnits="userSpaceOnUse">
       <stop offset="0%" stop-color="#065F46" />
+      <stop offset="100%" stop-color="#044434" />
+    </linearGradient>
+    <linearGradient id="fav-emerald" x1="170" y1="340" x2="340" y2="120" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#047857" />
       <stop offset="52%" stop-color="#059669" />
-      <stop offset="100%" stop-color="#D97706" />
+      <stop offset="100%" stop-color="#10B981" />
     </linearGradient>
-    <linearGradient id="oc-check" x1="42" y1="74" x2="94" y2="40" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#141311" />
-      <stop offset="55%" stop-color="#065F46" />
-      <stop offset="100%" stop-color="#059669" />
+    <linearGradient id="fav-gold" x1="256" y1="256" x2="460" y2="256" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#D97706" />
+      <stop offset="100%" stop-color="#F59E0B" />
     </linearGradient>
+    <mask id="fav-ring-mask" maskUnits="userSpaceOnUse" x="0" y="0" width="512" height="512">
+      <rect width="512" height="512" fill="#FFFFFF" />
+      <circle cx="170" cy="107" r="42" fill="#000000" />
+      <circle cx="170" cy="405" r="42" fill="#000000" />
+    </mask>
+    <mask id="fav-kernel-hollow" maskUnits="userSpaceOnUse" x="0" y="0" width="512" height="512">
+      <rect width="512" height="512" fill="#FFFFFF" />
+      <circle cx="256" cy="256" r="38" fill="#000000" />
+    </mask>
   </defs>
-  <rect x="4" y="4" width="120" height="120" rx="30" fill="url(#oc-paper)" />
-  <rect x="5.5" y="5.5" width="117" height="117" rx="28.5" stroke="#DDD8CC" stroke-width="2.4" />
-  <path d="M 64 16 A 48 48 0 0 1 110.2 50.8" stroke="#D97706" stroke-width="4" stroke-linecap="round" />
-  <path d="M 111.2 72.8 A 48 48 0 1 1 52.4 17.4" stroke="url(#oc-emerald)" stroke-width="4.6" stroke-linecap="round" />
-  <path d="M64 29L94.3 46.5V81.5L64 99L33.7 81.5V46.5L64 29Z" fill="#10B981" fill-opacity="0.1" stroke="#059669" stroke-width="2.8" stroke-linejoin="round" />
-  <path d="M46 65.5L58.5 78L88 45.5" stroke="url(#oc-check)" stroke-width="8.5" stroke-linecap="round" stroke-linejoin="round" />
+
+  <rect x="16" y="16" width="480" height="480" rx="116" fill="url(#fav-paper)" stroke="#E7E4DC" stroke-width="10" />
+
+  <g transform="translate(56 56) scale(0.78125)">
+    <path
+      d="M 391.5 361.9 A 172 172 0 1 1 391.5 150.1"
+      stroke="url(#fav-carbon)"
+      stroke-width="38"
+      stroke-linecap="butt"
+      mask="url(#fav-ring-mask)"
+    />
+    <g mask="url(#fav-kernel-hollow)">
+      <line x1="170" y1="107" x2="256" y2="256" stroke="url(#fav-forest)" stroke-width="24" />
+      <line x1="170" y1="405" x2="256" y2="256" stroke="url(#fav-forest)" stroke-width="24" />
+      <line x1="256" y1="256" x2="428" y2="256" stroke="url(#fav-gold)" stroke-width="24" />
+      <circle cx="256" cy="256" r="54" stroke="url(#fav-emerald)" stroke-width="32" />
+    </g>
+    <circle cx="170" cy="107" r="28" fill="url(#fav-emerald)" />
+    <circle cx="170" cy="405" r="28" fill="url(#fav-emerald)" />
+    <circle cx="428" cy="256" r="32" fill="url(#fav-gold)" />
+  </g>
 </svg>
