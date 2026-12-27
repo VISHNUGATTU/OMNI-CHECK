@@ -151,6 +151,70 @@ router.post('/google', async (req, res) => {
   }
 });
 
+// POST /api/auth/candidate-google — Verify Google OAuth and sign candidate into User/Candidate Portal
+// Shows all existing, upcoming, and past tests registered to this verified Google email.
+// Launching any live test still strictly requires entering the per-test passcode sent via email!
+router.post('/candidate-google', async (req, res) => {
+  try {
+    const { credential, accessToken } = req.body || {};
+    const profile = await verifyGoogleCredentials({ credential, accessToken });
+
+    // Indexed lookup of tests scheduled for this verified Google email
+    let emailInvites = await CandidateInvite.find({ candidateEmail: profile.email });
+    if (!emailInvites || emailInvites.length === 0) {
+      const allFallback = await CandidateInvite.find();
+      emailInvites = (allFallback || []).filter(
+        (inv) => normalizeEmail(inv.candidateEmail) === profile.email
+      );
+    }
+    const nonRevoked = (emailInvites || []).filter((inv) => inv.status !== 'Revoked');
+    const hasUpcoming = nonRevoked.some(
+      (inv) => inv.status === 'Scheduled' || inv.status === 'Active'
+    );
+
+    const candidatePayload = {
+      scope: 'candidate',
+      role: 'candidate',
+      authMethod: 'google_oauth',
+      sub: profile.sub || '',
+      name: profile.name || profile.email.split('@')[0],
+      email: profile.email,
+      picture: profile.picture || '',
+      inviteId: '',
+      passcodeVerified: false,
+    };
+
+    const token = signToken(candidatePayload, 60 * 60 * 12); // 12 hours
+
+    return res.json({
+      success: true,
+      step: 'unlocked',
+      portal: 'candidate',
+      redirectTo: hasUpcoming ? '/candidate?tab=upcoming' : '/candidate?tab=upcoming',
+      token,
+      user: {
+        ...candidatePayload,
+        roleLabel: 'Candidate Portal',
+      },
+      summary: {
+        totalTests: nonRevoked.length,
+        upcomingTests: nonRevoked.filter(
+          (i) => i.status === 'Scheduled' || i.status === 'Active'
+        ).length,
+        pastTests: nonRevoked.filter(
+          (i) => i.status === 'Completed' || i.status === 'Result Declared'
+        ).length,
+      },
+    });
+  } catch (err) {
+    console.warn('[Auth/CandidateGoogle] Verification failed:', err.message);
+    return res.status(401).json({
+      error: 'GOOGLE_AUTH_FAILED',
+      message: err.message || 'Could not verify Google account.',
+    });
+  }
+});
+
 // Strict 2-Step Portal Verification (Zero Clashes, Zero Guest Access):
 // Step 1 (passcode only):
 //   - HR_PORTAL_PASSCODE -> immediately unlocks HR Command Centre (/hr?view=launch)
@@ -164,18 +228,21 @@ async function handlePortalUnlock(req, res) {
   try {
     const submitted = String(req.body?.passcode || '').trim();
     const submittedEmail = normalizeEmail(req.body?.email || '');
+    const hrOnlyMode = String(req.body?.portalMode || '').toLowerCase() === 'hr' || req.path === '/hr-unlock';
 
     if (!submitted) {
       return res.status(400).json({
         error: 'PASSCODE_REQUIRED',
-        message: 'Please enter your access passcode.',
+        message: hrOnlyMode
+          ? 'Please enter the HR Portal password.'
+          : 'Please enter your access passcode.',
       });
     }
 
     const configuredHrPasscode = (process.env.HR_PORTAL_PASSCODE || '').trim();
     const configuredCandidatePasscode = (process.env.CANDIDATE_PORTAL_PASSCODE || '').trim();
 
-    // 1. HR Passcode -> instant HR Command Centre access (no email step)
+    // 1. HR Passcode -> instant HR Command Centre access
     if (configuredHrPasscode && safeCompareSecret(submitted, configuredHrPasscode)) {
       const token = signToken(
         {
@@ -199,6 +266,14 @@ async function handlePortalUnlock(req, res) {
           role: 'hr_admin',
           roleLabel: 'HR Admin',
         },
+      });
+    }
+
+    // If explicitly signing into HR Portal, NEVER fall through to candidate passcodes
+    if (hrOnlyMode) {
+      return res.status(401).json({
+        error: 'INVALID_HR_PASSCODE',
+        message: 'Invalid HR Portal password. Please enter the authorized HR passcode.',
       });
     }
 
@@ -292,6 +367,7 @@ async function handlePortalUnlock(req, res) {
         portalType,
         mode: matchedInvite.mode || 'hiring',
         scheduledFor: matchedInvite.scheduledFor || '',
+        passcodeVerified: true,
       };
 
       const token = signToken(candidatePayload, 60 * 60 * 8);
@@ -426,6 +502,9 @@ router.get('/session', attachAuthContext, async (req, res) => {
             employeeId: req.candidateUser.employeeId || '',
             name: req.candidateUser.name || 'Candidate',
             email: req.candidateUser.email || '',
+            picture: req.candidateUser.picture || '',
+            authMethod: req.candidateUser.authMethod || 'passcode',
+            passcodeVerified: Boolean(req.candidateUser.passcodeVerified || req.candidateUser.inviteId),
             targetRole: req.candidateUser.targetRole || '',
             allowedRoles: req.candidateUser.allowedRoles || [],
             instructions: req.candidateUser.instructions || '',
@@ -433,10 +512,7 @@ router.get('/session', attachAuthContext, async (req, res) => {
             mode: req.candidateUser.mode || '',
             scheduledFor: req.candidateUser.scheduledFor || '',
             role: 'candidate',
-            roleLabel:
-              req.candidateUser.portalType === 'interview'
-                ? 'Candidate Interview'
-                : 'Candidate Assessment',
+            roleLabel: 'Candidate Portal',
           }
         : null,
       config: {

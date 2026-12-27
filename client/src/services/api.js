@@ -63,19 +63,26 @@ const api = axios.create({
 });
 api.interceptors.request.use(attachAuthHeaders);
 
-// --- Auth & Dual-Passcode Access APIs ---
+// --- Auth & Portal Access APIs ---
 export const loginWithGoogle = (payload) => api.post('/auth/google', payload);
+export const loginCandidateWithGoogle = (payload) =>
+  api.post('/auth/candidate-google', payload);
 export const unlockPortal = (payload) =>
   api.post(
     '/auth/portal-unlock',
     typeof payload === 'string' ? { passcode: payload } : payload
   );
-export const unlockHrPortal = (payload) => unlockPortal(payload);
+export const unlockHrPortal = (passcode) =>
+  api.post('/auth/hr-unlock', {
+    passcode: typeof passcode === 'string' ? passcode : passcode?.passcode || '',
+    portalMode: 'hr',
+  });
 export const getAuthSession = () => api.get('/auth/session');
 
 // --- Isolated Candidate Portal APIs ---
 export const getCandidateMyTests = () => api.get('/candidate/my-tests');
-export const launchCandidateTest = (inviteId) => api.post(`/candidate/tests/${inviteId}/launch`);
+export const launchCandidateTest = (inviteId, passcode) =>
+  api.post(`/candidate/tests/${inviteId}/launch`, { passcode });
 export const logCandidateProctorEvent = (inviteId, payload) =>
   api.post(`/candidate/tests/${inviteId}/proctor-event`, payload);
 

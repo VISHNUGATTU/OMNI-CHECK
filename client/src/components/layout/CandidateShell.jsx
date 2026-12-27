@@ -157,9 +157,18 @@ export default function CandidateShell({ children }) {
             <ShieldCheck className="h-3.5 w-3.5" />
           </div>
           <div className="flex items-center gap-2.5">
-            <span className="h-7 w-7 rounded-full bg-gradient-to-br from-[#141311] via-[#065F46] to-[#059669] text-white font-mono text-[10px] font-bold flex items-center justify-center shrink-0">
-              {initials}
-            </span>
+            {candidateUser?.picture ? (
+              <img
+                src={candidateUser.picture}
+                alt={candidateUser.name || 'Candidate'}
+                referrerPolicy="no-referrer"
+                className="h-7 w-7 rounded-full object-cover border border-[#E7E4DC] shrink-0"
+              />
+            ) : (
+              <span className="h-7 w-7 rounded-full bg-gradient-to-br from-[#141311] via-[#065F46] to-[#059669] text-white font-mono text-[10px] font-bold flex items-center justify-center shrink-0">
+                {initials}
+              </span>
+            )}
             <div className="min-w-0">
               <div className="text-xs font-bold text-[#141311] truncate">
                 {candidateUser?.name || 'Candidate'}

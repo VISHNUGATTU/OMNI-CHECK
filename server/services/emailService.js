@@ -23,7 +23,7 @@ function buildTestLink(passcode) {
 
 const MODE_DISPLAY_LABELS = {
   hiring: 'Hiring Assessment',
-  assessment: 'Work Skills & Performance Appraisal',
+  assessment: 'Technical Assessment',
   retention: 'Talent Retention & Engagement Review',
   layoff: 'Workforce Alignment & Impact Evaluation',
 };
@@ -172,7 +172,7 @@ function buildInviteEmailHtml({
 
               <p style="margin:16px 0 0;font-size:12px;color:#78716C;line-height:1.6;">
                 Direct Link: <a href="${escapeHtml(testLink)}" style="color:#059669;word-break:break-all;">${escapeHtml(testLink)}</a><br/>
-                This passcode is personal and grants access exclusively to your scheduled assessment.
+                Sign in with Google using this email address to view your scheduled tests, then enter the personal test passcode above to start your live test.
               </p>
             </td>
           </tr>
@@ -216,7 +216,7 @@ async function sendCandidatePasscodeEmail({
     `Personal Passcode: ${passcode}`,
     notes ? `\nHR Instructions:\n${notes}` : null,
     '',
-    'Open the test link above and enter your passcode to begin.',
+    'Open the portal link above, sign in with Google using this registered email, and enter your personal passcode to start the live test.',
   ]
     .filter(Boolean)
     .join('\n');

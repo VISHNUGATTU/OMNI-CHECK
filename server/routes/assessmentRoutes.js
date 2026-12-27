@@ -1813,6 +1813,14 @@ router.post('/employee/start', async (req, res) => {
       return res.status(400).json({ error: 'ID and Name are required.' });
     }
 
+    // Enforce that candidates must have verified their email test passcode before starting a live exam
+    if (req.candidateUser && !req.hrAdmin && (!req.candidateUser.inviteId || req.candidateUser.passcodeVerified === false)) {
+      return res.status(403).json({
+        error: 'TEST_PASSCODE_REQUIRED',
+        message: 'Please select your live test in the Candidate Portal and enter the passcode sent to your email first.',
+      });
+    }
+
     // Resume is compulsory for candidates
     if (req.candidateUser && (!resumeText || String(resumeText).trim().length < 20)) {
       return res.status(400).json({

@@ -85,6 +85,31 @@ function RequireCandidateSession({ children }) {
   return children;
 }
 
+function RequireLiveTestPasscode({ children }) {
+  const { loading, hrAuthenticated, candidateAuthenticated, candidateUser } = useAuth();
+  const location = useLocation();
+
+  if (loading) {
+    return (
+      <OmniCheckLoader
+        fullScreen
+        accent="emerald"
+        label="VERIFYING LIVE TEST SESSION..."
+      />
+    );
+  }
+
+  if (hrAuthenticated) return children;
+  if (!candidateAuthenticated) {
+    return <Navigate to="/portal" state={{ from: location.pathname }} replace />;
+  }
+  // Google OAuth signed-in candidate MUST verify the live test's passcode from Candidate Portal first!
+  if (!candidateUser?.inviteId || candidateUser?.passcodeVerified === false) {
+    return <Navigate to="/candidate?tab=upcoming" replace />;
+  }
+  return children;
+}
+
 function AppRoutes() {
   const location = useLocation();
   const { hrAuthenticated, candidateAuthenticated } = useAuth();
@@ -192,17 +217,17 @@ function AppRoutes() {
         <Route
           path="/employee"
           element={
-            <RequireCandidateSession>
+            <RequireLiveTestPasscode>
               <EmployeePortal />
-            </RequireCandidateSession>
+            </RequireLiveTestPasscode>
           }
         />
         <Route
           path="/interview/:id"
           element={
-            <RequireCandidateSession>
+            <RequireLiveTestPasscode>
               <LiveInterviewRoom />
-            </RequireCandidateSession>
+            </RequireLiveTestPasscode>
           }
         />
 

@@ -6,7 +6,9 @@ import {
   getAuthSession,
   getStoredTokens,
   loginWithGoogle,
+  loginCandidateWithGoogle,
   unlockPortal,
+  unlockHrPortal,
 } from '../services/api';
 
 const AuthContext = createContext(null);
@@ -23,41 +25,59 @@ export function AuthProvider({ children }) {
   const [hrPasscodeConfigured, setHrPasscodeConfigured] = useState(true);
   const [emailConfigured, setEmailConfigured] = useState(false);
 
+  const applySessionPayload = useCallback((data = {}) => {
+    setComplianceUser(data.complianceAuthenticated ? data.complianceUser : null);
+    setComplianceQuota(data.complianceQuota || null);
+    setHrAuthenticated(Boolean(data.hrAuthenticated));
+    setHrUser(data.hrAuthenticated ? data.hrUser : null);
+    setCandidateAuthenticated(Boolean(data.candidateAuthenticated));
+    setCandidateUser(data.candidateAuthenticated ? data.candidateUser : null);
+    setServerGoogleClientId(data.config?.googleClientId || null);
+    setHrPasscodeConfigured(data.config?.hrPasscodeConfigured !== false);
+    setEmailConfigured(Boolean(data.config?.emailConfigured));
+
+    // Clear any expired/invalid local tokens cleanly
+    const { complianceToken, hrToken, candidateToken } = getStoredTokens();
+    if (complianceToken && !data.complianceAuthenticated) {
+      localStorage.removeItem(COMPLIANCE_TOKEN_KEY);
+    }
+    if (hrToken && !data.hrAuthenticated) {
+      localStorage.removeItem(HR_TOKEN_KEY);
+    }
+    if (candidateToken && !data.candidateAuthenticated) {
+      localStorage.removeItem(CANDIDATE_TOKEN_KEY);
+    }
+  }, []);
+
   const refreshSession = useCallback(async () => {
     try {
       const res = await getAuthSession();
-      const data = res.data || {};
-      setComplianceUser(data.complianceAuthenticated ? data.complianceUser : null);
-      setComplianceQuota(data.complianceQuota || null);
-      setHrAuthenticated(Boolean(data.hrAuthenticated));
-      setHrUser(data.hrAuthenticated ? data.hrUser : null);
-      setCandidateAuthenticated(Boolean(data.candidateAuthenticated));
-      setCandidateUser(data.candidateAuthenticated ? data.candidateUser : null);
-      setServerGoogleClientId(data.config?.googleClientId || null);
-      setHrPasscodeConfigured(data.config?.hrPasscodeConfigured !== false);
-      setEmailConfigured(Boolean(data.config?.emailConfigured));
-
-      // Clear any expired/invalid local tokens cleanly
-      const { complianceToken, hrToken, candidateToken } = getStoredTokens();
-      if (complianceToken && !data.complianceAuthenticated) {
-        localStorage.removeItem(COMPLIANCE_TOKEN_KEY);
-      }
-      if (hrToken && !data.hrAuthenticated) {
-        localStorage.removeItem(HR_TOKEN_KEY);
-      }
-      if (candidateToken && !data.candidateAuthenticated) {
-        localStorage.removeItem(CANDIDATE_TOKEN_KEY);
-      }
+      applySessionPayload(res.data || {});
     } catch {
       // Preserve offline gracefully without crashing the UI
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [applySessionPayload]);
 
   useEffect(() => {
-    refreshSession();
-  }, [refreshSession]);
+    let active = true;
+    (async () => {
+      try {
+        const res = await getAuthSession();
+        if (active) {
+          applySessionPayload(res.data || {});
+        }
+      } catch {
+        // Preserve offline gracefully without crashing the UI
+      } finally {
+        if (active) setLoading(false);
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [applySessionPayload]);
 
   const signInGoogle = useCallback(async ({ credential, accessToken }) => {
     const res = await loginWithGoogle({ credential, accessToken });
@@ -65,6 +85,44 @@ export function AuthProvider({ children }) {
     localStorage.setItem(COMPLIANCE_TOKEN_KEY, token);
     setComplianceUser(user);
     setComplianceQuota(quota);
+    return res.data;
+  }, []);
+
+  // Candidate / User Portal Sign-In via Google OAuth (shows all scheduled, upcoming & past tests for this email)
+  const signInCandidateGoogle = useCallback(async ({ credential, accessToken }) => {
+    const res = await loginCandidateWithGoogle({ credential, accessToken });
+    const { token, user } = res.data || {};
+    if (token) {
+      localStorage.setItem(CANDIDATE_TOKEN_KEY, token);
+      localStorage.removeItem(HR_TOKEN_KEY);
+      setCandidateAuthenticated(true);
+      setCandidateUser(user);
+      setHrAuthenticated(false);
+      setHrUser(null);
+    }
+    return res.data;
+  }, []);
+
+  // HR Portal Sign-In via HR Password / Passcode only
+  const unlockHrWithPassword = useCallback(async (passcode) => {
+    const res = await unlockHrPortal(passcode);
+    const { portal, token, user } = res.data || {};
+    if (portal === 'hr' && token) {
+      localStorage.setItem(HR_TOKEN_KEY, token);
+      localStorage.removeItem(CANDIDATE_TOKEN_KEY);
+      setHrAuthenticated(true);
+      setHrUser(user);
+      setCandidateAuthenticated(false);
+      setCandidateUser(null);
+      setComplianceQuota({
+        used: 0,
+        limit: null,
+        remaining: null,
+        canRun: true,
+        unlimited: true,
+        isPaid: true,
+      });
+    }
     return res.data;
   }, []);
 
@@ -182,8 +240,10 @@ export function AuthProvider({ children }) {
         hrPasscodeConfigured,
         emailConfigured,
         signInGoogle,
+        signInCandidateGoogle,
+        unlockHrWithPassword,
         unlockWithPasscode,
-        unlockHr: unlockWithPasscode,
+        unlockHr: unlockHrWithPassword,
         activateCandidateSession,
         signOutCompliance,
         lockHrPortal,
@@ -198,6 +258,7 @@ export function AuthProvider({ children }) {
   );
 }
 
+// oxlint-disable-next-line react-refresh/only-export-components, react/only-export-components
 export function useAuth() {
   const ctx = useContext(AuthContext);
   if (!ctx) {

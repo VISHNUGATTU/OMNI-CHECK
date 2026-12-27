@@ -1408,7 +1408,7 @@ export default function MarketingLanding() {
             <h3 className="eyebrow text-[#141311] mb-3.5">Access</h3>
             <ul className="space-y-2.5 text-sm text-stone-600">
               <li><Link to="/login" className="hover:text-emerald-700 font-medium">Sign In (Compliance)</Link></li>
-              <li><Link to="/portal" className="hover:text-emerald-700 font-medium">Assessment Passcode Portal</Link></li>
+              <li><Link to="/portal" className="hover:text-emerald-700 font-medium">Candidate &amp; HR Portal</Link></li>
               <li><a href={FOUNDER_INFO.linkedinUrl} target="_blank" rel="noopener noreferrer" className="hover:text-emerald-700">LinkedIn ({FOUNDER_INFO.linkedinHandle})</a></li>
               <li><a href={FOUNDER_INFO.githubUrl} target="_blank" rel="noopener noreferrer" className="hover:text-emerald-700">GitHub ({FOUNDER_INFO.githubHandle})</a></li>
               <li>

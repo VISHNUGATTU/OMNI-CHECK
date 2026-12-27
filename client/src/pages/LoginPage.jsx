@@ -288,7 +288,7 @@ export default function LoginPage() {
                   to="/portal"
                   className="text-xs font-semibold text-stone-500 hover:text-[#141311] transition-colors"
                 >
-                  Have an assessment passcode? Enter Portal →
+                  Going to Candidate or HR Portal? Open Portal →
                 </Link>
               </div>
             </div>

@@ -3,7 +3,7 @@ const router = express.Router();
 
 const { CandidateInvite } = require('../models/schemas');
 const { requireCandidateAuth } = require('../middleware/authMiddleware');
-const { signToken } = require('../utils/authToken');
+const { signToken, safeCompareSecret } = require('../utils/authToken');
 
 function normalizeEmail(val) {
   return String(val || '').trim().toLowerCase();
@@ -69,6 +69,7 @@ router.get('/my-tests', async (req, res) => {
       })
       .map(sanitizeInviteForCandidate);
 
+    const live = myInvites.filter((i) => i.status === 'Active');
     const upcoming = myInvites.filter(
       (i) => i.status === 'Scheduled' || i.status === 'Active'
     );
@@ -80,7 +81,9 @@ router.get('/my-tests', async (req, res) => {
       candidate: {
         name: req.candidateUser.name,
         email: candidateEmail,
+        picture: req.candidateUser.picture || '',
       },
+      live,
       upcoming,
       completed,
       tests: myInvites,
@@ -90,7 +93,7 @@ router.get('/my-tests', async (req, res) => {
   }
 });
 
-// POST /api/candidate/tests/:inviteId/launch — Strictly verifies ownership & binds active test session token
+// POST /api/candidate/tests/:inviteId/launch — Strictly verifies BOTH email ownership AND the per-test email passcode!
 router.post('/tests/:inviteId/launch', async (req, res) => {
   try {
     const candidateEmail = normalizeEmail(req.candidateUser.email);
@@ -99,7 +102,7 @@ router.post('/tests/:inviteId/launch', async (req, res) => {
     if (!invite || normalizeEmail(invite.candidateEmail) !== candidateEmail) {
       return res.status(403).json({
         error: 'FORBIDDEN_TEST_ACCESS',
-        message: 'This test is not assigned to your registered email address.',
+        message: 'This test is not assigned to your registered Google email address.',
       });
     }
 
@@ -109,6 +112,22 @@ router.post('/tests/:inviteId/launch', async (req, res) => {
     if (invite.status === 'Completed' || invite.status === 'Result Declared') {
       return res.status(400).json({
         error: 'This assessment has already been submitted and cannot be retaken.',
+      });
+    }
+
+    // Strict per-test passcode verification (sent via email by HR)
+    const submittedPasscode = String(req.body?.passcode || '').trim().toUpperCase();
+    const expectedPasscode = String(invite.passcode || '').trim().toUpperCase();
+    if (!submittedPasscode) {
+      return res.status(400).json({
+        error: 'PASSCODE_REQUIRED',
+        message: 'Please enter the personal test passcode sent to your email to start this live test.',
+      });
+    }
+    if (!expectedPasscode || !safeCompareSecret(submittedPasscode, expectedPasscode)) {
+      return res.status(401).json({
+        error: 'INVALID_TEST_PASSCODE',
+        message: 'Incorrect passcode. Please enter the exact passcode sent to your email for this test.',
       });
     }
 
@@ -127,6 +146,9 @@ router.post('/tests/:inviteId/launch', async (req, res) => {
     const refreshedPayload = {
       scope: 'candidate',
       role: 'candidate',
+      authMethod: req.candidateUser.authMethod || 'google_oauth',
+      passcodeVerified: true,
+      picture: req.candidateUser.picture || '',
       inviteId,
       campaignId: invite.campaignId || '',
       campaignTitle: invite.campaignTitle || '',
