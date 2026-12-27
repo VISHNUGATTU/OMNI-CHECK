@@ -151,17 +151,21 @@ router.post('/google', async (req, res) => {
   }
 });
 
-// Unified Dual-Passcode Handler (Zero Clashes):
-// 1. HR_PORTAL_PASSCODE -> scope: 'hr_admin' -> HR works only (/hr)
-// 2. Scheduled CandidateInvite passcode (emailed to candidate) -> scope: 'candidate' -> Candidate UI only
-// 3. Optional static CANDIDATE_PORTAL_PASSCODE env fallback -> scope: 'candidate' -> Candidate UI only
+// Unified Dual-Passcode Handler (Zero Clashes + Strict Email-to-Passcode Candidate Binding):
+// 1. HR_PORTAL_PASSCODE -> scope: 'hr_admin' -> HR works only (/hr?view=launch)
+// 2. Scheduled CandidateInvite passcode + EXACT registered candidate email -> scope: 'candidate' -> Candidate Portal (/candidate)
+//    - If entered with a DIFFERENT email than the invite's registered candidateEmail -> strictly rejected (never exposes another candidate's test!)
+//    - Allows completed / result-declared candidates to sign back in to inspect My Tests & Results
+// 3. Optional static CANDIDATE_PORTAL_PASSCODE fallback (requires valid email; shows only tests belonging to that email)
 async function handlePortalUnlock(req, res) {
   try {
     const submitted = String(req.body?.passcode || '').trim();
+    const submittedEmail = normalizeEmail(req.body?.email || '');
+
     if (!submitted) {
       return res.status(400).json({
         error: 'PASSCODE_REQUIRED',
-        message: 'Please enter your passcode to continue.',
+        message: 'Please enter the passcode sent by HR.',
       });
     }
 
@@ -183,7 +187,7 @@ async function handlePortalUnlock(req, res) {
       return res.json({
         success: true,
         portal: 'hr',
-        redirectTo: '/hr',
+        redirectTo: '/hr?view=launch',
         token,
         user: {
           name: 'HR Admin',
@@ -191,6 +195,14 @@ async function handlePortalUnlock(req, res) {
           role: 'hr_admin',
           roleLabel: 'HR Admin',
         },
+      });
+    }
+
+    // For Candidate Portal access, registered email is strictly mandatory
+    if (!submittedEmail || !submittedEmail.includes('@')) {
+      return res.status(400).json({
+        error: 'CANDIDATE_EMAIL_REQUIRED',
+        message: 'Please enter the email address registered for your test along with your HR passcode.',
       });
     }
 
@@ -207,30 +219,26 @@ async function handlePortalUnlock(req, res) {
       if (matchedInvite.status === 'Revoked') {
         return res.status(401).json({
           error: 'PASSCODE_REVOKED',
-          message: 'This candidate passcode has been revoked by HR. Please contact your recruiter.',
+          message: 'This passcode has been revoked by HR. Please contact your recruiter.',
         });
       }
-      if (matchedInvite.status === 'Completed' || matchedInvite.status === 'Result Declared') {
-        return res.status(401).json({
-          error: 'ASSESSMENT_ALREADY_COMPLETED',
+
+      // STRICT IDENTITY CHECK: Registered email MUST match the invite's candidateEmail
+      const registeredEmail = normalizeEmail(matchedInvite.candidateEmail);
+      if (!registeredEmail || registeredEmail !== submittedEmail) {
+        return res.status(403).json({
+          error: 'EMAIL_MISMATCH',
           message:
-            matchedInvite.status === 'Result Declared'
-              ? 'This assessment is complete and HR has already declared the final result (check your email).'
-              : 'This scheduled assessment has already been completed and submitted to HR.',
+            'No scheduled test found for this email address and passcode. Please sign in with the exact email registered by HR.',
         });
       }
 
       const inviteId = matchedInvite._id || matchedInvite.id;
-      await CandidateInvite.findByIdAndUpdate(inviteId, {
-        status: 'Active',
-        usedAt: new Date().toISOString(),
-      });
+      const isAlreadyFinished =
+        matchedInvite.status === 'Completed' || matchedInvite.status === 'Result Declared';
 
       const portalType = matchedInvite.portalType === 'interview' ? 'interview' : 'assessment';
-      const redirectTo =
-        portalType === 'interview' && matchedInvite.candidateId
-          ? `/interview/${matchedInvite.candidateId}`
-          : `/employee${matchedInvite.mode ? `?mode=${encodeURIComponent(matchedInvite.mode)}` : ''}`;
+      const redirectTo = isAlreadyFinished ? '/candidate?tab=history' : '/candidate?tab=upcoming';
 
       const candidatePayload = {
         scope: 'candidate',
@@ -241,7 +249,7 @@ async function handlePortalUnlock(req, res) {
         candidateId: matchedInvite.candidateId || '',
         employeeId: matchedInvite.employeeId || `CAND-${String(inviteId).slice(-6).toUpperCase()}`,
         name: matchedInvite.candidateName || 'Candidate',
-        email: matchedInvite.candidateEmail || '',
+        email: registeredEmail,
         targetRole: matchedInvite.role || 'Software Engineer',
         allowedRoles: Array.isArray(matchedInvite.allowedRoles) ? matchedInvite.allowedRoles : [],
         instructions: matchedInvite.notes || '',
@@ -259,12 +267,12 @@ async function handlePortalUnlock(req, res) {
         token,
         user: {
           ...candidatePayload,
-          roleLabel: portalType === 'interview' ? 'Candidate Interview' : 'Candidate Assessment',
+          roleLabel: 'Candidate Portal',
         },
       });
     }
 
-    // 3. Check optional static CANDIDATE_PORTAL_PASSCODE fallback
+    // 3. Check optional static CANDIDATE_PORTAL_PASSCODE fallback (scoped strictly to submittedEmail)
     if (
       configuredCandidatePasscode &&
       safeCompareSecret(submitted, configuredCandidatePasscode)
@@ -273,11 +281,15 @@ async function handlePortalUnlock(req, res) {
         scope: 'candidate',
         role: 'candidate',
         inviteId: '',
+        campaignId: '',
+        campaignTitle: '',
         candidateId: '',
         employeeId: '',
-        name: 'Candidate',
-        email: '',
+        name: submittedEmail.split('@')[0],
+        email: submittedEmail,
         targetRole: '',
+        allowedRoles: [],
+        instructions: '',
         portalType: 'assessment',
         mode: '',
         scheduledFor: '',
@@ -286,18 +298,18 @@ async function handlePortalUnlock(req, res) {
       return res.json({
         success: true,
         portal: 'candidate',
-        redirectTo: '/employee',
+        redirectTo: '/candidate?tab=upcoming',
         token,
         user: {
           ...candidatePayload,
-          roleLabel: 'Candidate Assessment',
+          roleLabel: 'Candidate Portal',
         },
       });
     }
 
     return res.status(401).json({
       error: 'INVALID_PASSCODE',
-      message: 'Invalid passcode. Please check the passcode sent to your email or contact the administrator.',
+      message: 'Invalid email or passcode. Please check the invitation email sent by HR.',
     });
   } catch (err) {
     console.error('[Auth/PortalUnlock] Error:', err.message);

@@ -5,6 +5,7 @@ import { API_BASE_URL } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import EmployeeInput from './EmployeeInput';
 import AdaptiveAssessment from './AdaptiveAssessment';
+import ProctoringMonitorBar from '../components/candidate/ProctoringMonitorBar';
 import { OmniCheckLoader } from '../components/brand/OmniCheckBrand';
 import { MODE_THEMES, DEFAULT_CLIENT_MODE } from '../data/modeThemes';
 
@@ -17,7 +18,7 @@ const MODE_ACCENT_MAP = {
 
 export default function EmployeePortal() {
   const [searchParams] = useSearchParams();
-  const { candidateUser } = useAuth();
+  const { candidateUser, hrAuthenticated } = useAuth();
   const urlModeParam = searchParams.get('mode')?.toLowerCase();
   const inviteModeParam = candidateUser?.mode?.toLowerCase();
   const validExplicitMode =
@@ -51,13 +52,14 @@ export default function EmployeePortal() {
 
   const activeMode = validExplicitMode || serverMode;
   const loaderAccent = MODE_ACCENT_MAP[activeMode] || 'emerald';
+  const showProctorBar = !hrAuthenticated && Boolean(assessmentSession);
 
   if (isLoadingMode) {
     return (
       <OmniCheckLoader
         fullScreen
         accent={loaderAccent}
-        label="SYNCHRONIZING ASSESSMENT PORTAL..."
+        label="SYNCHRONIZING PROCTORED ASSESSMENT..."
         sublabel="Loading active evaluation protocol, competency benchmarks, and adaptive session config."
       />
     );
@@ -65,6 +67,15 @@ export default function EmployeePortal() {
 
   return (
     <div className="min-h-[calc(100vh-4rem)] bg-[#FAF9F6] text-stone-800">
+      {showProctorBar && (
+        <div className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 pt-6">
+          <ProctoringMonitorBar
+            inviteId={candidateUser?.inviteId || ''}
+            active={showProctorBar}
+          />
+        </div>
+      )}
+
       {!assessmentSession ? (
         <EmployeeInput
           activeMode={activeMode}

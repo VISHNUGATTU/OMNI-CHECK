@@ -11,6 +11,7 @@ const authRoutes = require('./routes/authRoutes');
 const assessmentRoutes = require('./routes/assessmentRoutes');
 const complianceRoutes = require('./routes/complianceRoutes');
 const hrRoutes = require('./routes/hrRoutes');
+const candidateRoutes = require('./routes/candidateRoutes');
 const interviewEngine = require('./services/interviewEngine');
 const aiEngineClient = require('./services/aiEngineClient');
 const { CandidateAssessment } = require('./models/schemas');
@@ -58,6 +59,7 @@ app.get('/reports/:filename', (req, res) => {
 // Mount API Routes
 app.use('/api/auth', authRoutes);
 app.use('/api/compliance', complianceRoutes);
+app.use('/api/candidate', candidateRoutes);
 app.use('/api/hr', hrRoutes);
 app.use('/api', assessmentRoutes);
 

@@ -9,7 +9,6 @@ import {
   ArrowLeft,
   User,
   CheckCircle2,
-  LogOut,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import {
@@ -25,7 +24,7 @@ import { OmniCheckLoader, OmniCheckMiniLoader } from '../components/brand/OmniCh
 export default function LiveInterviewRoom() {
   const { id: candidateId } = useParams();
   const navigate = useNavigate();
-  const { hrAuthenticated, exitCandidateSession } = useAuth();
+  const { hrAuthenticated } = useAuth();
 
   const [candidate, setCandidate] = useState(null);
   const [loadingRoom, setLoadingRoom] = useState(true);
@@ -262,14 +261,10 @@ export default function LiveInterviewRoom() {
           </div>
           <button
             type="button"
-            onClick={() => {
-              exitCandidateSession();
-              navigate('/portal', { replace: true });
-            }}
+            onClick={() => navigate('/candidate?tab=history', { replace: true })}
             className="btn-primary px-6 py-3 text-sm inline-flex items-center gap-2 cursor-pointer"
           >
-            <LogOut className="w-4 h-4" />
-            <span>Exit Candidate Session</span>
+            <span>View My Tests &amp; Results →</span>
           </button>
         </div>
       </div>

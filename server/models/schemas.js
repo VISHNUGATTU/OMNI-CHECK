@@ -159,6 +159,15 @@ const CandidateInviteSchema = new mongoose.Schema({
   metrics: { type: mongoose.Schema.Types.Mixed, default: null },
   reportFile: { type: String, default: '' },
   downloadUrl: { type: String, default: '' },
+  // Proctoring telemetry captured during candidate assessment
+  integrityScore: { type: Number, default: 100 },
+  proctoringStatus: { type: String, default: 'Clean' },
+  proctoringEvents: [{
+    category: String,
+    description: String,
+    riskWeight: Number,
+    timestamp: { type: Date, default: Date.now },
+  }],
   // HR Final Result Declaration & Email
   hrDecision: { type: String, default: '' },
   hrRemarks: { type: String, default: '' },

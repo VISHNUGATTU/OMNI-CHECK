@@ -21,6 +21,7 @@ import {
   ShieldCheck,
   Mail,
   CheckCircle2,
+  Video,
 } from 'lucide-react';
 
 export default function HRPortalAccess() {
@@ -32,10 +33,10 @@ export default function HRPortalAccess() {
     loading: sessionLoading,
     hrAuthenticated,
     candidateAuthenticated,
-    candidateUser,
     unlockWithPasscode,
   } = useAuth();
 
+  const [email, setEmail] = useState('');
   const [passcode, setPasscode] = useState(urlCode);
   const [showPasscode, setShowPasscode] = useState(Boolean(urlCode));
   const [submitting, setSubmitting] = useState(false);
@@ -49,41 +50,35 @@ export default function HRPortalAccess() {
       const hrSafeTarget =
         from && (from.startsWith('/hr') || from.startsWith('/analytics') || from.startsWith('/report'))
           ? from
-          : '/hr';
+          : '/hr?view=launch';
       navigate(hrSafeTarget, { replace: true });
       return;
     }
     if (candidateAuthenticated) {
-      const candTarget =
-        candidateUser?.portalType === 'interview' && candidateUser?.candidateId
-          ? `/interview/${candidateUser.candidateId}`
-          : candidateUser?.mode
-          ? `/employee?mode=${encodeURIComponent(candidateUser.mode)}`
-          : '/employee';
-      navigate(candTarget, { replace: true });
+      navigate('/candidate?tab=upcoming', { replace: true });
     }
-  }, [sessionLoading, hrAuthenticated, candidateAuthenticated, candidateUser, navigate, location.state]);
+  }, [sessionLoading, hrAuthenticated, candidateAuthenticated, navigate, location.state]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (!passcode.trim()) {
-      setErrorMsg('Please enter your assigned passcode.');
+      setErrorMsg('Please enter the passcode sent by HR.');
       return;
     }
     setErrorMsg('');
     setSubmitting(true);
     try {
-      const result = await unlockWithPasscode(passcode.trim());
+      const result = await unlockWithPasscode(passcode.trim(), email.trim());
       if (result.portal === 'hr') {
-        navigate('/hr', { replace: true });
+        navigate('/hr?view=launch', { replace: true });
       } else {
-        navigate(result.redirectTo || '/employee', { replace: true });
+        navigate(result.redirectTo || '/candidate?tab=upcoming', { replace: true });
       }
     } catch (err) {
       setErrorMsg(
         err.response?.data?.message ||
           err.message ||
-          'Invalid passcode. Check the invitation email sent to you or contact the administrator.'
+          'No scheduled test matches this email and passcode. Please verify your registered email and HR code.'
       );
       setSubmitting(false);
     }
@@ -95,8 +90,8 @@ export default function HRPortalAccess() {
         fullScreen
         size="lg"
         accent="emerald"
-        label={submitting ? 'VERIFYING ACCESS PASSCODE...' : 'CHECKING SESSION...'}
-        sublabel="Routing you to your isolated OMNI-CHECK workspace."
+        label={submitting ? 'VERIFYING REGISTERED EMAIL & PASSCODE...' : 'CHECKING SESSION...'}
+        sublabel="Matching your email identity and routing you to your isolated OMNI-CHECK portal."
       />
     );
   }
@@ -104,7 +99,7 @@ export default function HRPortalAccess() {
   return (
     <div className="min-h-screen grid grid-cols-1 lg:grid-cols-12 bg-[#FAF9F6]">
       {/* ========================================================= */}
-      {/* LEFT STAGE: CLEAN PORTAL PREVIEW                          */}
+      {/* LEFT STAGE: REAL-TIME PROCTORED ASSESSMENT PREVIEW        */}
       {/* ========================================================= */}
       <section className="lg:col-span-7 light-hero border-b lg:border-b-0 lg:border-r border-[#E7E4DC] relative overflow-hidden flex flex-col justify-between p-6 sm:p-8 lg:p-10 xl:p-12">
         <KineticHeroCanvas className="absolute inset-0 w-full h-full opacity-80" density={22} />
@@ -123,8 +118,8 @@ export default function HRPortalAccess() {
 
         <div className="relative z-10 my-8 lg:my-auto space-y-5 max-w-2xl mx-auto w-full">
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white border border-emerald-200 font-mono text-[10.5px] font-bold uppercase tracking-wider text-emerald-800 shadow-2xs">
-            <KeyRound className="h-3 w-3 text-emerald-700" />
-            <span>INVITATION &amp; ACCESS GATEWAY</span>
+            <Video className="h-3 w-3 text-emerald-700" />
+            <span>PROCTORED CANDIDATE &amp; ACCESS PORTAL</span>
           </div>
 
           <TiltSpotlightCard
@@ -137,14 +132,14 @@ export default function HRPortalAccess() {
 
           <div className="space-y-3">
             <h1 className="font-display font-extrabold text-xl sm:text-2xl text-[#141311] tracking-tight">
-              Enter Your Passcode to Launch Your Assigned Session.
+              Verify Your Registered Email &amp; Passcode to Enter.
             </h1>
 
             <div className="flex flex-wrap items-center gap-2.5">
               {[
-                { label: 'Candidate Passcode from Email', icon: Mail },
-                { label: 'Strict Role Isolation', icon: ShieldCheck },
-                { label: 'Encrypted Direct Routing', icon: CheckCircle2 },
+                { label: 'Strict Email Identity Lock', icon: Mail },
+                { label: 'Real-Time Webcam & Tab Proctoring', icon: ShieldCheck },
+                { label: 'Upcoming Tests & Results History', icon: CheckCircle2 },
               ].map((item) => {
                 const Icon = item.icon;
                 return (
@@ -164,14 +159,14 @@ export default function HRPortalAccess() {
         <div className="relative z-10 pt-5 border-t border-[#E7E4DC] flex flex-wrap items-center justify-between gap-3 font-mono text-[10.5px] text-stone-500">
           <span className="inline-flex items-center gap-2 text-emerald-800 font-semibold">
             <Lock className="h-3.5 w-3.5" />
-            ZERO-CLASH PASSCODE ROUTING
+            EMAIL-BOUND CANDIDATE VERIFICATION
           </span>
-          <span>CANDIDATE &amp; AUTHORIZED ACCESS</span>
+          <span>REAL-TIME PROCTORING KERNEL</span>
         </div>
       </section>
 
       {/* ========================================================= */}
-      {/* RIGHT STAGE: SINGLE SMART PASSCODE ENTRY                  */}
+      {/* RIGHT STAGE: REGISTERED EMAIL + HR PASSCODE FORM          */}
       {/* ========================================================= */}
       <section className="lg:col-span-5 flex items-center justify-center p-6 sm:p-10 lg:p-12 bg-[#FAF9F6]">
         <div className="w-full max-w-md card shadow-lift overflow-hidden">
@@ -184,16 +179,24 @@ export default function HRPortalAccess() {
               </div>
               <div>
                 <div className="inline-flex items-center gap-1 font-mono text-[10px] font-bold uppercase tracking-wider text-emerald-800">
-                  <KeyRound className="h-3 w-3" /> Passcode Gateway
+                  <KeyRound className="h-3 w-3" /> Identity Verification
                 </div>
                 <h2 className="font-display font-extrabold text-2xl text-[#141311] leading-tight">
-                  Portal Access
+                  Portal Sign In
                 </h2>
               </div>
             </div>
 
             <div className="p-3.5 rounded-2xl bg-[#FAF9F6] border border-[#E7E4DC] text-xs text-stone-600 leading-relaxed">
-              Enter the personal passcode sent to your email (e.g. <code className="font-mono font-bold text-[#141311]">OC-XXXX-XXXX</code>) or your authorized workspace passcode. You will be routed automatically to your exact workspace.
+              {urlCode ? (
+                <>
+                  Your invitation code (<code className="font-mono font-bold text-[#141311]">{urlCode}</code>) is detected. Sign in with the <strong className="text-[#141311]">exact email address registered by HR</strong> to view your scheduled test.
+                </>
+              ) : (
+                <>
+                  Candidates: enter the <strong className="text-[#141311]">email registered for your test</strong> and the passcode sent by HR. Only tests assigned to your registered email will be shown.
+                </>
+              )}
             </div>
 
             {errorMsg && (
@@ -205,8 +208,27 @@ export default function HRPortalAccess() {
 
             <form onSubmit={handleSubmit} className="space-y-4">
               <div>
+                <label htmlFor="portal-email" className="field-label">
+                  Registered Email Address
+                </label>
+                <div className="relative">
+                  <Mail className="h-4 w-4 text-stone-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <input
+                    id="portal-email"
+                    type="email"
+                    autoFocus
+                    autoComplete="email"
+                    placeholder="Enter email registered for the test"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    className="field pl-10"
+                  />
+                </div>
+              </div>
+
+              <div>
                 <label htmlFor="portal-passcode" className="field-label">
-                  Access Passcode
+                  Passcode Sent by HR *
                 </label>
                 <div className="relative">
                   <Lock className="h-4 w-4 text-stone-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -214,9 +236,8 @@ export default function HRPortalAccess() {
                     id="portal-passcode"
                     type={showPasscode ? 'text' : 'password'}
                     required
-                    autoFocus
                     autoComplete="one-time-code"
-                    placeholder="Enter your passcode"
+                    placeholder="e.g. OC-4821-K9PX"
                     value={passcode}
                     onChange={(e) => setPasscode(e.target.value)}
                     className="field pl-10 pr-10 font-mono"
@@ -236,19 +257,18 @@ export default function HRPortalAccess() {
                 type="submit"
                 className="btn-primary btn-primary-shimmer w-full py-3.5 text-sm"
               >
-                <span>Continue to Portal</span>
+                <span>Verify &amp; Enter Portal</span>
                 <ArrowRight className="h-4 w-4" />
               </button>
             </form>
 
-            {/* Request Access / Contact Box */}
             <div className="pt-4 border-t border-[#E7E4DC] space-y-4">
               <ContactAccessBox
                 compact
-                title="Need Enterprise Access or Assistance?"
+                title="Need Help or Enterprise Access?"
                 subtitle="Reach out directly via Call, Mail, or WhatsApp:"
-                subject="OMNI-CHECK Enterprise Access Request"
-                message="Hi Vishnu, I would like to request enterprise access to OMNI-CHECK."
+                subject="OMNI-CHECK Portal Support / Enterprise Access"
+                message="Hi Vishnu, I need assistance with OMNI-CHECK portal access."
               />
 
               <div className="text-center">

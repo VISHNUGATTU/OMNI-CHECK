@@ -69,8 +69,8 @@ export function AuthProvider({ children }) {
   }, []);
 
   // Unified dual-passcode unlock: strictly separates HR and Candidate sessions to eliminate clashes
-  const unlockWithPasscode = useCallback(async (passcode) => {
-    const res = await unlockPortal(passcode);
+  const unlockWithPasscode = useCallback(async (passcode, email = '') => {
+    const res = await unlockPortal({ passcode, email });
     const { portal, token, user } = res.data;
 
     if (portal === 'hr') {
@@ -98,6 +98,15 @@ export function AuthProvider({ children }) {
     }
 
     return res.data;
+  }, []);
+
+  const activateCandidateSession = useCallback((token, user) => {
+    if (token) localStorage.setItem(CANDIDATE_TOKEN_KEY, token);
+    localStorage.removeItem(HR_TOKEN_KEY);
+    setCandidateAuthenticated(true);
+    if (user) setCandidateUser(user);
+    setHrAuthenticated(false);
+    setHrUser(null);
   }, []);
 
   const signOutCompliance = useCallback(() => {
@@ -168,6 +177,7 @@ export function AuthProvider({ children }) {
         signInGoogle,
         unlockWithPasscode,
         unlockHr: unlockWithPasscode,
+        activateCandidateSession,
         signOutCompliance,
         lockHrPortal,
         exitCandidateSession,

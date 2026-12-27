@@ -49,12 +49,24 @@ function requireHrAuth(req, res, next) {
   return next();
 }
 
+function requireCandidateAuth(req, res, next) {
+  const { candidateUser } = extractTokensFromRequest(req);
+  if (!candidateUser || !candidateUser.email) {
+    return res.status(401).json({
+      error: 'CANDIDATE_LOGIN_REQUIRED',
+      message: 'Please sign in with your registered email and HR passcode.',
+    });
+  }
+  req.candidateUser = candidateUser;
+  return next();
+}
+
 function requireCandidateOrHrAuth(req, res, next) {
   const { candidateUser, hrAdmin } = extractTokensFromRequest(req);
   if (!candidateUser && !hrAdmin) {
     return res.status(401).json({
       error: 'CANDIDATE_PASSCODE_REQUIRED',
-      message: 'Please enter your scheduled candidate passcode to access this assessment.',
+      message: 'Please enter your registered email and scheduled candidate passcode.',
     });
   }
   req.candidateUser = candidateUser;
@@ -79,6 +91,7 @@ module.exports = {
   extractTokensFromRequest,
   attachAuthContext,
   requireHrAuth,
+  requireCandidateAuth,
   requireCandidateOrHrAuth,
   requireComplianceOrHrAuth,
 };

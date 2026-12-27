@@ -493,6 +493,24 @@ export default function HRResultsPanel({
                         )}
 
                         <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                          {typeof inv.integrityScore === 'number' && (
+                            <div className="p-2.5 rounded-xl bg-white border border-[#E7E4DC]">
+                              <div className="font-mono text-[9.5px] uppercase text-stone-500">
+                                Proctoring Integrity
+                              </div>
+                              <div
+                                className={`font-mono text-xs font-extrabold mt-0.5 ${
+                                  inv.integrityScore >= 85
+                                    ? 'text-emerald-700'
+                                    : inv.integrityScore >= 60
+                                    ? 'text-amber-700'
+                                    : 'text-rose-700'
+                                }`}
+                              >
+                                {inv.integrityScore}% ({inv.proctoringStatus || 'Clean'})
+                              </div>
+                            </div>
+                          )}
                           {inv.codingMcqScore && (
                             <div className="p-2.5 rounded-xl bg-white border border-[#E7E4DC]">
                               <div className="font-mono text-[9.5px] uppercase text-stone-500">

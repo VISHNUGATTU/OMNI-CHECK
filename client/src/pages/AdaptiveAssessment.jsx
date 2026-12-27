@@ -50,7 +50,7 @@ export default function AdaptiveAssessment({
   onReset,
 }) {
   const navigate = useNavigate();
-  const { hrAuthenticated, exitCandidateSession } = useAuth();
+  const { hrAuthenticated } = useAuth();
   const [currentQuestion, setCurrentQuestion] = useState(initialQuestion?.question || '');
   const [questionType, setQuestionType] = useState(initialQuestion?.type || 'open_ended');
   const [codeSnippet, setCodeSnippet] = useState(initialQuestion?.codeSnippet || '');
@@ -421,8 +421,7 @@ export default function AdaptiveAssessment({
             type="button"
             onClick={() => {
               if (!hrAuthenticated) {
-                exitCandidateSession();
-                navigate('/portal', { replace: true });
+                navigate('/candidate?tab=history', { replace: true });
                 return;
               }
               if (onReset) onReset();
@@ -430,7 +429,7 @@ export default function AdaptiveAssessment({
             }}
             className="btn-primary w-full py-3.5 rounded-xl font-bold text-sm cursor-pointer"
           >
-            {hrAuthenticated ? 'Return to Portal' : 'Exit Candidate Session'}
+            {hrAuthenticated ? 'Return to Portal' : 'View My Tests & Results →'}
           </button>
         </div>
       </div>
