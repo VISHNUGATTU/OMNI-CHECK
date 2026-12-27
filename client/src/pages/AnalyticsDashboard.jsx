@@ -131,7 +131,7 @@ export default function AnalyticsDashboard() {
             OMNI-CHECK Operating System Analytics
           </h2>
           <p className="text-sm text-stone-500 mt-1">
-            Real-time cross-module intelligence spanning Kleene policy compliance, live proctoring, and adaptive assessments.
+            Real-time platform intelligence spanning Kleene policy compliance, live proctoring, and adaptive assessments.
           </p>
         </div>
         <button type="button" onClick={loadTelemetry} className="btn-secondary text-xs self-start sm:self-center">
@@ -168,8 +168,8 @@ export default function AnalyticsDashboard() {
             to: '/hr',
           },
           {
-            label: 'UI Turn Latency',
-            value: '0.0s',
+            label: 'Cached Turn Latency',
+            value: '~38ms',
             meta: 'Dual-track readyQueue',
             icon: Activity,
             iconBg: 'bg-emerald-50 text-emerald-800 border-emerald-200',
@@ -205,7 +205,7 @@ export default function AnalyticsDashboard() {
           <div className="flex items-center justify-between">
             <div>
               <h3 className="font-display font-bold text-lg text-[#141311]">
-                Multi-Module Verification Throughput
+                Unified Verification Throughput
               </h3>
               <p className="text-xs text-stone-500">
                 Weekly deterministic compliance audits vs. proctored AI interviews

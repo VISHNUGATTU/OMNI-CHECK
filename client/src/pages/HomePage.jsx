@@ -136,13 +136,13 @@ export default function HomePage({ activeMode = 'retention' }) {
       <section className="space-y-5">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
-            <span className="eyebrow text-emerald-700">Select Operational Module</span>
+            <span className="eyebrow text-emerald-700">Operational Workspaces</span>
             <h3 className="font-display font-extrabold text-2xl sm:text-3xl text-[#141311] mt-1">
               Integrated Enterprise Gateways
             </h3>
           </div>
           <Link to="/analytics" className="text-xs font-semibold text-emerald-800 hover:underline inline-flex items-center gap-1">
-            <span>Inspect Cross-Module Analytics</span>
+            <span>Inspect Platform Analytics</span>
             <ArrowUpRight className="h-3.5 w-3.5" />
           </Link>
         </div>
@@ -153,7 +153,7 @@ export default function HomePage({ activeMode = 'retention' }) {
             <div>
               <div className="flex items-center justify-between mb-4">
                 <span className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200">
-                  <ShieldCheck className="w-3.5 h-3.5 text-emerald-700" /> Module 01: Compliance
+                  <ShieldCheck className="w-3.5 h-3.5 text-emerald-700" /> Compliance Audit
                 </span>
                 <span className="font-mono text-xs text-emerald-700 font-semibold">3-Valued Kleene</span>
               </div>
@@ -189,7 +189,7 @@ export default function HomePage({ activeMode = 'retention' }) {
             <div>
               <div className="flex items-center justify-between mb-4">
                 <span className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-semibold bg-amber-50 text-amber-800 border border-amber-200">
-                  <Users className="w-3.5 h-3.5 text-amber-700" /> Module 02: HR Interviews
+                  <Users className="w-3.5 h-3.5 text-amber-700" /> HR Interviews
                 </span>
                 <span className="font-mono text-xs text-amber-700 font-semibold">15 Milestones</span>
               </div>
@@ -225,9 +225,9 @@ export default function HomePage({ activeMode = 'retention' }) {
             <div>
               <div className="flex items-center justify-between mb-4">
                 <span className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-semibold bg-[#F4F1EA] text-[#141311] border border-[#E7E4DC]">
-                  <Terminal className="w-3.5 h-3.5 text-emerald-700" /> Module 03: Adaptive Test
+                  <Terminal className="w-3.5 h-3.5 text-emerald-700" /> Adaptive Assessments
                 </span>
-                <span className="font-mono text-xs text-emerald-700 font-semibold">0.0s readyQueue</span>
+                <span className="font-mono text-xs text-emerald-700 font-semibold">~38ms readyQueue</span>
               </div>
               <h4 className="font-display text-2xl font-bold text-[#141311] mb-2">
                 Candidate &amp; Employee Assessment

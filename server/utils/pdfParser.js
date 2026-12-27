@@ -84,7 +84,11 @@ const extractTextFromPDF = async (fileBuffer, filename = 'document.pdf') => {
       }
     }
 
-    return (text || '').replace(/\s+/g, ' ').trim();
+    return (text || '')
+      .replace(/\r\n/g, '\n')
+      .replace(/[ \t]+/g, ' ')
+      .replace(/\n{3,}/g, '\n\n')
+      .trim();
   } catch (error) {
     console.error('PDF Parsing Engine Error:', error);
     throw new Error(`Failed to parse PDF text: ${error.message}`);

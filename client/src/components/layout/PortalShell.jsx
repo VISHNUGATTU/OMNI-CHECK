@@ -11,8 +11,8 @@ import {
   Users,
   Terminal,
   SlidersHorizontal,
-  Globe,
   Lock,
+  Info,
   Menu,
   X,
   ChevronRight,
@@ -22,14 +22,14 @@ import {
 } from 'lucide-react';
 
 const ROUTE_META = [
-  { match: (p) => p === '/platform', section: 'HR Platform', title: 'Overview Hub' },
-  { match: (p) => p === '/analytics', section: 'HR Platform', title: 'Analytics & Telemetry' },
-  { match: (p) => p === '/compliance', section: 'Open-Source', title: 'Compliance & Audit Kernel' },
-  { match: (p) => p === '/hr-suite', section: 'HR Platform', title: 'HR Interview Suite' },
-  { match: (p) => p.startsWith('/interview'), section: 'HR Platform', title: 'Live Proctored Interview Room' },
-  { match: (p) => p.startsWith('/report'), section: 'HR Platform', title: 'Candidate Audit Dossier' },
-  { match: (p) => p === '/employee', section: 'HR Platform', title: 'Adaptive Assessment Portal' },
-  { match: (p) => p === '/hr', section: 'HR Platform', title: 'HR Management Console' },
+  { match: (p) => p === '/platform', section: 'HR Portal', title: 'Overview Hub' },
+  { match: (p) => p === '/analytics', section: 'HR Portal', title: 'Analytics & Telemetry' },
+  { match: (p) => p === '/compliance', section: 'Compliance', title: 'Document Compliance Audit' },
+  { match: (p) => p === '/hr-suite', section: 'HR Portal', title: 'HR Interview Suite' },
+  { match: (p) => p.startsWith('/interview'), section: 'HR Portal', title: 'Live Proctored Interview Room' },
+  { match: (p) => p.startsWith('/report'), section: 'HR Portal', title: 'Candidate Audit Dossier' },
+  { match: (p) => p === '/employee', section: 'HR Portal', title: 'Adaptive Assessment Portal' },
+  { match: (p) => p === '/hr', section: 'HR Portal', title: 'HR Management Console' },
 ];
 
 export default function PortalShell({ activeMode = 'retention', children }) {
@@ -37,7 +37,6 @@ export default function PortalShell({ activeMode = 'retention', children }) {
   const navigate = useNavigate();
   const {
     activeUser,
-    complianceQuota,
     hrAuthenticated,
     signOutAll,
     lockHrPortal,
@@ -50,7 +49,7 @@ export default function PortalShell({ activeMode = 'retention', children }) {
   const user = activeUser || {
     name: 'OMNI-CHECK User',
     email: '',
-    roleLabel: hrAuthenticated ? 'HR Portal Admin' : 'Open-Source Compliance',
+    roleLabel: hrAuthenticated ? 'HR Portal Admin' : 'Compliance User',
   };
 
   const modeTheme = getClientModeTheme(activeMode);
@@ -77,24 +76,20 @@ export default function PortalShell({ activeMode = 'retention', children }) {
 
   const navGroups = [
     {
-      heading: 'Open-Source Module',
+      heading: 'Compliance',
       items: [
         {
           to: '/compliance',
-          label: 'Compliance Kernel',
+          label: 'Compliance Audit',
           icon: ShieldCheck,
-          badge: hrAuthenticated
-            ? 'ADMIN'
-            : complianceQuota?.canRun === false
-            ? '1/1'
-            : 'FREE',
           locked: false,
           active: location.pathname === '/compliance',
         },
       ],
     },
     {
-      heading: hrAuthenticated ? 'HR Platform (Unlocked)' : 'HR Platform (Passcode)',
+      heading: 'HR PORTAL',
+      notice: !hrAuthenticated ? 'Passcode required for access' : null,
       items: [
         {
           to: hrAuthenticated ? '/platform' : '/hr-access',
@@ -136,12 +131,6 @@ export default function PortalShell({ activeMode = 'retention', children }) {
           locked: !hrAuthenticated,
           active: location.pathname === '/hr',
         },
-      ],
-    },
-    {
-      heading: 'External',
-      items: [
-        { to: '/', label: 'Public Website', icon: Globe, locked: false, active: false },
       ],
     },
   ];
@@ -198,6 +187,14 @@ export default function PortalShell({ activeMode = 'retention', children }) {
             <div className="px-3 mb-2 font-mono text-[10px] font-semibold uppercase tracking-[0.18em] text-stone-400">
               {group.heading}
             </div>
+
+            {group.notice && (
+              <div className="mx-2 mb-2.5 px-2.5 py-2 rounded-xl bg-amber-50 border border-amber-200/90 flex items-center gap-2 text-[11px] font-medium text-amber-900">
+                <Info className="h-3.5 w-3.5 text-amber-700 shrink-0" />
+                <span>{group.notice}</span>
+              </div>
+            )}
+
             <div className="space-y-1">
               {group.items.map((item) => {
                 const Icon = item.icon;
@@ -233,7 +230,7 @@ export default function PortalShell({ activeMode = 'retention', children }) {
                         className={`px-2 py-0.5 rounded-full font-mono text-[9.5px] font-bold tracking-wider shrink-0 ${
                           item.active
                             ? 'bg-white/20 text-white'
-                            : item.badge === 'LIVE' || item.badge === 'FREE'
+                            : item.badge === 'LIVE'
                             ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
                             : 'bg-[#FAF9F6] text-stone-500 border border-[#E7E4DC]'
                         }`}
@@ -249,30 +246,26 @@ export default function PortalShell({ activeMode = 'retention', children }) {
         ))}
       </nav>
 
-      {/* Bottom Access Status Card */}
-      <div className="relative z-10 p-3.5 border-t border-[#E7E4DC]">
-        <div className="p-3.5 rounded-2xl bg-[#FAF9F6] border border-[#E7E4DC] space-y-2">
-          <div className="flex items-center justify-between font-mono text-[10px]">
-            <span className="inline-flex items-center gap-1.5 text-emerald-700 font-bold">
-              <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
-              {hrAuthenticated ? 'HR ADMIN UNLOCKED' : 'GOOGLE TRIAL SESSION'}
-            </span>
-            <Activity className="h-3.5 w-3.5 text-amber-600" />
-          </div>
-          <div className="flex items-center justify-between text-[11px] text-stone-600">
-            <span className="text-stone-500">
-              {hrAuthenticated ? 'Active Mode' : 'Compliance Quota'}
-            </span>
-            <span className="font-mono font-bold text-[#141311] uppercase">
-              {hrAuthenticated
-                ? modeTheme.shortTitle || activeMode
-                : complianceQuota?.canRun === false
-                ? '1 / 1 USED'
-                : '1 FREE LEFT'}
-            </span>
+      {/* Bottom Active Mode Strip (HR Admin Only — No Google Trial Quota Box) */}
+      {hrAuthenticated && (
+        <div className="relative z-10 p-3.5 border-t border-[#E7E4DC]">
+          <div className="p-3.5 rounded-2xl bg-[#FAF9F6] border border-[#E7E4DC] space-y-2">
+            <div className="flex items-center justify-between font-mono text-[10px]">
+              <span className="inline-flex items-center gap-1.5 text-emerald-700 font-bold">
+                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                HR PORTAL ACTIVE
+              </span>
+              <Activity className="h-3.5 w-3.5 text-amber-600" />
+            </div>
+            <div className="flex items-center justify-between text-[11px] text-stone-600">
+              <span className="text-stone-500">Active Mode</span>
+              <span className="font-mono font-bold text-[#141311] uppercase">
+                {modeTheme.shortTitle || activeMode}
+              </span>
+            </div>
           </div>
         </div>
-      </div>
+      )}
     </div>
   );
 
@@ -374,9 +367,6 @@ export default function PortalShell({ activeMode = 'retention', children }) {
                 <div className="absolute right-0 mt-2 w-60 rounded-2xl bg-white border border-[#E7E4DC] shadow-lift py-2 z-50 animate-fadeIn">
                   <div className="px-4 py-2.5 border-b border-[#E7E4DC]">
                     <div className="text-xs font-bold text-[#141311] truncate">{user.name}</div>
-                    <div className="font-mono text-[10px] text-emerald-700 uppercase font-semibold mt-0.5">
-                      {user.roleLabel}
-                    </div>
                     {user.email && (
                       <div className="font-mono text-[10px] text-stone-500 truncate mt-0.5">
                         {user.email}
@@ -403,14 +393,6 @@ export default function PortalShell({ activeMode = 'retention', children }) {
                         <span>Unlock HR Portal</span>
                       </Link>
                     )}
-                    <Link
-                      to="/"
-                      onClick={closeMenus}
-                      className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-stone-700 hover:bg-[#FAF9F6] font-medium"
-                    >
-                      <Globe className="h-3.5 w-3.5 text-stone-500" />
-                      <span>Public Website</span>
-                    </Link>
                     <button
                       type="button"
                       onClick={handleSignOut}

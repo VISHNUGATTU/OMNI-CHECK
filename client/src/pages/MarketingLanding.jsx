@@ -45,7 +45,7 @@ const OmniCheck3DCore = lazy(() => import('../components/ui/OmniCheck3DCore'));
 const NAV_LINKS = [
   { label: 'Engine', href: '#live-circuit' },
   { label: 'Telemetry', href: '#platform' },
-  { label: 'Modules', href: '#modules' },
+  { label: 'Capabilities', href: '#capabilities' },
   { label: 'Pricing', href: '#pricing' },
   { label: 'Contact', href: '#contact' },
 ];
@@ -851,7 +851,7 @@ export default function MarketingLanding() {
         {/* ========================================================= */}
         {/* VISUAL PRODUCT CAPABILITIES SHOWCASE (100% LIGHT CARDS)   */}
         {/* ========================================================= */}
-        <section id="modules" className="py-24 px-4 sm:px-6 lg:px-8 bg-[#FAF9F6] border-t border-[#E7E4DC]">
+        <section id="capabilities" className="py-24 px-4 sm:px-6 lg:px-8 bg-[#FAF9F6] border-t border-[#E7E4DC]">
           <RevealSection className="max-w-7xl mx-auto">
             <div className="max-w-3xl mx-auto text-center mb-16">
               <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 eyebrow mb-3">
@@ -1554,9 +1554,9 @@ export default function MarketingLanding() {
                   className="field"
                 >
                   <option>Full Operating System (Compliance &amp; HR)</option>
-                  <option>Module 1: Deterministic Document Compliance</option>
-                  <option>Module 2: Live Proctored AI Interviews</option>
-                  <option>Module 3: OMNI-CHECK Adaptive Assessments</option>
+                  <option>Deterministic Document Compliance Auditing</option>
+                  <option>Live Proctored AI Interviews</option>
+                  <option>OMNI-CHECK Adaptive Talent Assessments</option>
                   <option>On-Premise Docker / Enterprise Kernel</option>
                 </select>
               </div>

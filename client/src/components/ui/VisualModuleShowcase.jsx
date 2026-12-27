@@ -63,7 +63,7 @@ export default function VisualModuleShowcase({ activeServerMode }) {
 
             <div className="absolute top-3.5 left-3.5 inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/95 backdrop-blur-md border border-[#E7E4DC] font-mono text-[10px] font-bold text-emerald-800 shadow-sm">
               <ShieldCheck className="h-3.5 w-3.5" />
-              <span>MODULE 01 • COMPLIANCE</span>
+              <span>COMPLIANCE AUDIT</span>
             </div>
 
             <div className="absolute top-3.5 right-3.5 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-600 text-white font-mono text-[10px] font-bold shadow-md">
@@ -128,7 +128,7 @@ export default function VisualModuleShowcase({ activeServerMode }) {
 
             <div className="absolute top-3.5 left-3.5 inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/95 backdrop-blur-md border border-[#E7E4DC] font-mono text-[10px] font-bold text-amber-800 shadow-sm">
               <ScanEye className="h-3.5 w-3.5" />
-              <span>MODULE 02 • PROCTORING</span>
+              <span>LIVE PROCTORING</span>
             </div>
 
             <div className="absolute top-3.5 right-3.5 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/95 backdrop-blur-md border border-emerald-200 font-mono text-[10px] font-bold text-emerald-800 shadow-sm">
@@ -197,7 +197,7 @@ export default function VisualModuleShowcase({ activeServerMode }) {
 
             <div className="absolute top-3.5 left-3.5 inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/95 backdrop-blur-md border border-[#E7E4DC] font-mono text-[10px] font-bold text-[#141311] shadow-sm">
               <Zap className="h-3.5 w-3.5 text-emerald-700" />
-              <span>MODULE 03 • &lt;45ms QUEUE</span>
+              <span>ADAPTIVE QUEUE • &lt;45ms</span>
             </div>
 
             <div className="absolute top-3.5 right-3.5 inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#141311] text-white font-mono text-[10px] font-bold shadow-md">

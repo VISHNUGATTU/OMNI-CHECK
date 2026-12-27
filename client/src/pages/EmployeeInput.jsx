@@ -355,7 +355,7 @@ export default function EmployeeInput({ activeMode = 'retention', onStartAssessm
 
                   <div className="inline-flex items-center gap-2.5 px-4 py-2.5 rounded-xl bg-white border border-[#E7E4DC] text-xs font-mono text-[#141311] shadow-2xs">
                     <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
-                    <span>ZERO-LATENCY PRE-CACHING ACTIVE</span>
+                    <span>PRE-WARMED CACHE ACTIVE (~38ms)</span>
                   </div>
                 </div>
               </div>
@@ -364,7 +364,7 @@ export default function EmployeeInput({ activeMode = 'retention', onStartAssessm
                 <KineticLogoCenterpiece size="lg" accent={loaderAccent} />
                 <div className="mt-4 text-center">
                   <div className="font-mono text-[11px] uppercase tracking-[0.18em] text-emerald-800 font-bold">
-                    MODULE 03 • ADAPTIVE KERNEL
+                    ADAPTIVE ASSESSMENT ENGINE
                   </div>
                   <div className="text-xs text-stone-500 mt-1">
                     Conversational Probes &amp; Practical Code MCQs

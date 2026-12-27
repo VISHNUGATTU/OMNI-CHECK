@@ -107,28 +107,9 @@ export default function HRPortalAccess() {
           <TiltSpotlightCard
             maxTilt={3}
             spotlightColor="rgba(217, 119, 6, 0.12)"
-            className="rounded-3xl bg-white border border-[#E7E4DC] shadow-lift overflow-hidden"
+            className="rounded-3xl bg-white border border-[#E7E4DC] shadow-lift overflow-hidden p-3 sm:p-4"
           >
-            <div className="relative h-36 sm:h-40 w-full overflow-hidden border-b border-[#E7E4DC]">
-              <img
-                src="/images/module-hr.jpg"
-                alt="Enterprise HR command workspace"
-                className="w-full h-full object-cover animate-kenBurns"
-              />
-              <div className="absolute inset-0 bg-gradient-to-t from-[#141311]/70 via-[#141311]/15 to-transparent" />
-              <div className="absolute bottom-3 left-4 right-4 flex items-center justify-between gap-2">
-                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/95 backdrop-blur-md font-mono text-[9.5px] font-bold uppercase tracking-wider text-[#141311] shadow-sm">
-                  HR SUITE • INTERVIEWS • ADAPTIVE TESTS
-                </span>
-                <span className="px-2.5 py-1 rounded-full bg-amber-500 text-white font-mono text-[9.5px] font-bold">
-                  PASSCODE LOCKED
-                </span>
-              </div>
-            </div>
-
-            <div className="p-3 sm:p-4 bg-white">
-              <OmniCheckVisualScenes scene="hr" />
-            </div>
+            <OmniCheckVisualScenes scene="hr" />
           </TiltSpotlightCard>
 
           <div className="space-y-3">

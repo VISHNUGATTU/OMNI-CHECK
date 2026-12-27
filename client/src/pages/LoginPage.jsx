@@ -27,7 +27,6 @@ export default function LoginPage() {
     loading: sessionLoading,
     canAccessCompliance,
     complianceUser,
-    complianceQuota,
     hrAuthenticated,
     googleClientId,
     signInGoogle,
@@ -154,51 +153,24 @@ export default function LoginPage() {
         <div className="relative z-10 my-8 lg:my-auto space-y-5 max-w-2xl mx-auto w-full">
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white border border-emerald-200 font-mono text-[10.5px] font-bold uppercase tracking-wider text-emerald-800 shadow-2xs">
             <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
-            <span>OPEN-SOURCE COMPLIANCE AUDIT • 1 FREE TRIAL</span>
+            <span>DOCUMENT COMPLIANCE WORKSPACE</span>
           </div>
 
           <TiltSpotlightCard
             maxTilt={3}
-            className="rounded-3xl bg-white border border-[#E7E4DC] shadow-lift overflow-hidden"
+            className="rounded-3xl bg-white border border-[#E7E4DC] shadow-lift overflow-hidden p-3 sm:p-4"
           >
-            <div className="relative h-36 sm:h-40 w-full overflow-hidden border-b border-[#E7E4DC]">
-              <img
-                src="/images/module-compliance.jpg"
-                alt="Policy contract compliance audit in sunlit workspace"
-                className="w-full h-full object-cover animate-kenBurns"
-              />
-              <div className="absolute inset-0 bg-gradient-to-t from-[#141311]/70 via-[#141311]/15 to-transparent" />
-              <div
-                aria-hidden="true"
-                className="pointer-events-none absolute inset-x-0 h-10 animate-laserScan"
-                style={{
-                  background: 'linear-gradient(180deg, rgba(16,185,129,0) 0%, rgba(16,185,129,0.28) 100%)',
-                  borderBottom: '2px solid rgba(16,185,129,0.85)',
-                }}
-              />
-              <div className="absolute bottom-3 left-4 right-4 flex items-center justify-between gap-2">
-                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/95 backdrop-blur-md font-mono text-[9.5px] font-bold uppercase tracking-wider text-emerald-800 shadow-sm">
-                  3-VALUED KLEENE AUDIT ENGINE
-                </span>
-                <span className="px-2.5 py-1 rounded-full bg-[#141311]/85 text-amber-300 font-mono text-[9.5px] font-bold">
-                  W3C PROV-O
-                </span>
-              </div>
-            </div>
-
-            <div className="p-3 sm:p-4 bg-white">
-              <OmniCheckVisualScenes scene="auditor" />
-            </div>
+            <OmniCheckVisualScenes scene="auditor" />
           </TiltSpotlightCard>
 
           <div className="space-y-3">
             <h1 className="font-display font-extrabold text-xl sm:text-2xl text-[#141311] tracking-tight">
-              Test Deterministic Compliance Auditing Free With Google.
+              Deterministic Document Compliance Auditing.
             </h1>
 
             <div className="flex flex-wrap items-center gap-2.5">
               {[
-                { label: '1 Free Full Audit Included', icon: CheckCircle2 },
+                { label: 'Text & PDF Rulebooks', icon: CheckCircle2 },
                 { label: '3-Valued Logic {T, F, U}', icon: ShieldCheck },
                 { label: 'W3C PROV-O Lineage Graph', icon: GitBranch },
               ].map((item) => {
@@ -220,9 +192,9 @@ export default function LoginPage() {
         <div className="relative z-10 pt-5 border-t border-[#E7E4DC] flex flex-wrap items-center justify-between gap-3 font-mono text-[10.5px] text-stone-500">
           <span className="inline-flex items-center gap-2 text-emerald-800 font-semibold">
             <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
-            OPEN-SOURCE COMPLIANCE GATEWAY
+            OMNI-CHECK COMPLIANCE GATEWAY
           </span>
-          <span>GOOGLE OAUTH 2.0 • 1 FREE AUDIT / ACCOUNT</span>
+          <span>GOOGLE OAUTH 2.0 • W3C PROV-O</span>
         </div>
       </section>
 
@@ -249,13 +221,10 @@ export default function LoginPage() {
               </div>
             </div>
 
-            {/* Clear Free Trial Policy Box */}
-            <div className="p-4 rounded-2xl bg-emerald-50/70 border border-emerald-200 space-y-1.5">
-              <div className="font-mono text-[10px] font-bold uppercase tracking-wider text-emerald-800">
-                HOW ACCESS WORKS
-              </div>
+            {/* Clean Access Summary */}
+            <div className="p-4 rounded-2xl bg-emerald-50/70 border border-emerald-200">
               <p className="text-xs text-stone-700 leading-relaxed">
-                Sign in with your Google account to run <strong className="text-[#141311]">1 complete Compliance Audit free</strong>—including policy compilation, Kleene verification, and W3C PROV-O graph export. Additional audits require an active OMNI-CHECK plan.
+                Sign in with your Google account to open the <strong className="text-[#141311]">OMNI-CHECK Compliance Audit</strong> workspace—upload policies as text or PDF and generate verifiable W3C PROV-O reports.
               </p>
             </div>
 
@@ -302,12 +271,6 @@ export default function LoginPage() {
                   </span>
                   <ArrowRight className="h-4 w-4" />
                 </Link>
-              )}
-
-              {complianceQuota && !complianceQuota.canRun && (
-                <div className="text-center font-mono text-[11px] text-amber-700 font-semibold">
-                  Free audit used (1/1) — upgrade available inside Compliance.
-                </div>
               )}
             </div>
 

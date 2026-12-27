@@ -133,7 +133,7 @@ Education: B.Tech in Computer Science.`);
             <Users className="w-6 h-6" />
           </div>
           <div>
-            <span className="eyebrow text-amber-700">Module 02 • Proctored Surveillance Engine</span>
+            <span className="eyebrow text-amber-700">Proctored Surveillance Engine</span>
             <h2 className="font-display text-xl sm:text-2xl font-extrabold text-[#141311]">
               HR Intelligence &amp; Adaptive Interview Suite
             </h2>
