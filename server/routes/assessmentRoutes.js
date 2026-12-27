@@ -1369,10 +1369,10 @@ router.post('/employee/start', async (req, res) => {
           ? candidateProfileDetails
           : {};
       const requiredByMode = {
-        hiring: ['Phone', 'Current Status', 'Current Organization / College', 'Highest Qualification', 'Total Experience', 'Notice Period', 'Current City'],
-        assessment: ['College / University', 'College Roll No', 'Degree & Branch', 'Academic Year', 'Graduation Year', 'CGPA / Percentage', 'Phone'],
-        retention: ['Company Employee ID', 'Company Name', 'Department', 'Designation & Band', 'Reporting Manager', 'Tenure at Company', 'Work Mode', 'Office Location'],
-        layoff: ['Company Employee ID', 'Company Name', 'Department & Cost Center', 'Reporting Manager / Director', 'Tenure in Current Role', 'Core Systems Owned', 'Dependent Teams', 'Backup Coverage'],
+        hiring: ['Highest Qualification', 'Total Experience', 'Notice Period'],
+        assessment: ['College / University', 'College Roll No', 'Degree & Branch', 'Graduation Year & CGPA'],
+        retention: ['Company Employee ID', 'Company Name', 'Department & Designation', 'Reporting Manager', 'Tenure at Company'],
+        layoff: ['Company Employee ID', 'Company & Department', 'Reporting Manager / Director', 'Primary Systems Owned', 'Backup Coverage'],
       };
       const requiredKeys = requiredByMode[selectedMode] || [];
       const missingKeys = requiredKeys.filter((k) => !String(profile[k] || '').trim());

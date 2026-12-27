@@ -377,6 +377,7 @@ export default function EmployeeInput({
   const ratedSkillsCount = Object.keys(skillRatings).length;
 
   const sharedFormProps = {
+    hasScheduledInvite: Boolean(initialCandidate?.inviteId || initialCandidate?.email),
     registeredEmail: initialCandidate?.email || '',
     name,
     onNameChange: setName,

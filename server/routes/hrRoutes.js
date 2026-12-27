@@ -78,10 +78,11 @@ function normalizeModeKey(rawMode, fallback = DEFAULT_MODE) {
   const val = String(rawMode || '').trim().toLowerCase();
   if (!val) return MODES[fallback] ? fallback : DEFAULT_MODE;
   if (MODES[val]) return val;
-  if (/hire|recruit|campus|sde|interview/i.test(val)) return 'hiring';
-  if (/assess|appraisal|perf|skill/i.test(val)) return 'assessment';
-  if (/retain|retention|burnout|engage/i.test(val)) return 'retention';
   if (/layoff|lay off|restruct|impact|separat/i.test(val)) return 'layoff';
+  if (/retain|retention|burnout|engage/i.test(val)) return 'retention';
+  if (/\bhiring\b|recruit/i.test(val)) return 'hiring';
+  if (/assess|appraisal|perf|skill|college|campus/i.test(val)) return 'assessment';
+  if (/hire|sde|interview/i.test(val)) return 'hiring';
   return MODES[fallback] ? fallback : DEFAULT_MODE;
 }
 
