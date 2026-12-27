@@ -79,7 +79,6 @@ export default function AdaptiveAssessment({
 
   useEffect(() => {
     if (status !== 'evaluating') return undefined;
-    setEvalStageIndex(0);
     const interval = setInterval(() => {
       setEvalStageIndex((prev) => (prev < EVALUATION_STAGES.length - 1 ? prev + 1 : prev));
     }, 1600);
@@ -102,6 +101,7 @@ export default function AdaptiveAssessment({
   };
 
   const runEvaluationReport = async () => {
+    setEvalStageIndex(0);
     setStatus('evaluating');
     setEvalErrorMsg(null);
     let lastErr = null;
@@ -147,6 +147,7 @@ export default function AdaptiveAssessment({
     const isFinalTurn = progress.turn >= progress.total && progress.total > 0;
 
     if (isFinalTurn) {
+      setEvalStageIndex(0);
       setStatus('evaluating');
       setEvalErrorMsg(null);
     } else {
@@ -161,7 +162,9 @@ export default function AdaptiveAssessment({
         mode,
       };
 
-      const res = await axios.post(`${API_BASE_URL}/assessment/next-question`, payload);
+      const res = await axios.post(`${API_BASE_URL}/assessment/next-question`, payload, {
+        timeout: 25000,
+      });
 
       if (res.data.status === 'complete') {
         await runEvaluationReport();

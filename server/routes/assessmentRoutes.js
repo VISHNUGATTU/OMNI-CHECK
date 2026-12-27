@@ -158,6 +158,59 @@ async function getAvailableGeminiModels() {
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
+/**
+ * Wraps any promise with a hard timeout so a frozen socket can never stall a request forever.
+ */
+function withTimeout(promise, ms, label = 'Operation') {
+  let timer;
+  const timeoutPromise = new Promise((_, reject) => {
+    timer = setTimeout(() => {
+      const err = new Error(`${label} timed out after ${ms}ms`);
+      err.code = 'TIMEOUT';
+      reject(err);
+    }, ms);
+    if (typeof timer.unref === 'function') timer.unref();
+  });
+  return Promise.race([promise, timeoutPromise]).finally(() => clearTimeout(timer));
+}
+
+/**
+ * Registers background lookahead promises with Vercel Fluid Compute's waitUntil()
+ * so Vercel keeps the function alive after res.json() until background Gemini questions finish caching.
+ */
+function registerVercelBackgroundTask(promise) {
+  try {
+    const reqCtxSymbol = Symbol.for('@vercel/request-context');
+    const reqCtx = globalThis[reqCtxSymbol]?.get?.();
+    if (reqCtx && typeof reqCtx.waitUntil === 'function') {
+      reqCtx.waitUntil(Promise.resolve(promise).catch(() => {}));
+    }
+  } catch {
+    // Non-Vercel local runtime runs background promises natively
+  }
+  return promise;
+}
+
+/**
+ * Persists a session's readyQueue into MongoDB Atlas (omni_assessments) so cached questions
+ * survive across different Vercel serverless containers.
+ */
+function persistReadyQueueAsync(state) {
+  if (!state?.assessmentId) return;
+  const queueSnapshot = Array.isArray(state.readyQueue) ? state.readyQueue.slice(0, 12) : [];
+  const syncPromise = supabase
+    .from('assessments')
+    .update({
+      ready_queue: queueSnapshot,
+      topic_sequence: state.topicSequence || [],
+    })
+    .eq('id', state.assessmentId)
+    .catch((err) => {
+      console.warn('[ReadyCache] Mongo ready_queue sync notice:', err.message);
+    });
+  registerVercelBackgroundTask(syncPromise);
+}
+
 function parseJsonSafely(rawText) {
   if (!rawText || typeof rawText !== 'string') {
     throw new Error('Empty JSON response from model');
@@ -205,14 +258,15 @@ async function generateWithFallback(prompt, options = {}) {
 
   const ai = getGenAI();
   const maxPasses = options.retriesOnRateLimit ? 2 : 1;
+  const perCallTimeoutMs = options.timeoutMs || 10000;
   let lastError;
 
   for (let pass = 0; pass < maxPasses; pass++) {
     if (pass > 0) {
-      console.log(`[Gemini] Rate-limit recovery pass #${pass + 1} after 1.5s cooldown...`);
-      await sleep(1500);
+      console.log(`[Gemini] Rate-limit recovery pass #${pass + 1} after 1.0s cooldown...`);
+      await sleep(1000);
     }
-    for (const modelName of uniqueCandidates.slice(0, 6)) {
+    for (const modelName of uniqueCandidates.slice(0, 4)) {
       try {
         const generationConfig = {
           temperature: options.temperature ?? 0.7
@@ -225,7 +279,11 @@ async function generateWithFallback(prompt, options = {}) {
           model: modelName,
           generationConfig
         });
-        const result = await model.generateContent(prompt);
+        const result = await withTimeout(
+          model.generateContent(prompt),
+          perCallTimeoutMs,
+          `Gemini:${modelName}`
+        );
         return result.response.text();
       } catch (error) {
         lastError = error;
@@ -233,7 +291,7 @@ async function generateWithFallback(prompt, options = {}) {
         if (error.status === 402) throw error;
         console.warn(`Gemini model ${modelName} returned status ${error.status || error.message}; trying another supported model.`);
         if (error.status === 429 || error.status === 503) {
-          await sleep(350);
+          await sleep(250);
         }
       }
     }
@@ -696,28 +754,89 @@ function getPrewarmEntry(prewarmKey, modeKey = DEFAULT_MODE) {
 }
 
 /**
+ * Deterministic instant fallback question if all Gemini models time out or rate-limit,
+ * guaranteeing candidates never stall or see a timeout error on any turn.
+ */
+function buildInstantFallbackQuestion({ employee, topic, isFollowUp = false, lastAnswer = null }) {
+  const roleName = employee?.role || 'Software Engineer';
+  const cleanTopic = String(topic || 'technical_skills').replace(/_/g, ' ');
+  if (isFollowUp && lastAnswer && isRubbishOrNonTechnicalAnswer(lastAnswer)) {
+    const shortRubbish = String(lastAnswer).replace(/\s+/g, ' ').trim().slice(0, 35);
+    return `Your previous response ("${shortRubbish}") does not provide a technical answer. For your ${roleName} role, walk through a concrete engineering scenario related to ${cleanTopic}, including the architecture decisions, edge cases, and measurable outcome.`;
+  }
+  const templates = {
+    technical_skills: isFollowUp
+      ? `Going deeper on your previous answer for ${roleName}: what specific bottlenecks, failure modes, or scalability trade-offs did you measure in production, and how would you redesign that layer for 10x load?`
+      : `In your work as a ${roleName}, walk through the most technically demanding backend or system architecture component you built — what trade-offs did you evaluate and how did you verify correctness?`,
+    behavioral: isFollowUp
+      ? `Following up on that situation: what concrete change did you introduce to prevent the issue from recurring, and how did you align stakeholders with differing priorities?`
+      : `Describe a high-stakes technical disagreement or tight production deadline you navigated as a ${roleName}. How did you prioritize scope, communicate risk, and deliver a reliable outcome?`,
+    collaboration: isFollowUp
+      ? `How do you ensure code reviews and architectural RFCs stay constructive when two engineers strongly disagree on implementation approach?`
+      : `Tell me about a time you collaborated across engineering, product, or QA to ship a complex feature for a ${roleName} deliverable. How did you handle ambiguous requirements or handoff gaps?`,
+    resume_verification: isFollowUp
+      ? `Focusing on the core project from your resume: what exact metrics (latency, throughput, error rate, or cost) improved because of your implementation, and which part did you personally code end-to-end?`
+      : `Pick the most complex project listed on your resume and explain its end-to-end data flow, storage choices, and one non-obvious bug you diagnosed and fixed yourself.`,
+    problem_solving: isFollowUp
+      ? `If that same incident occurred again under peak traffic with partial observability, what diagnostic steps and rollback safeguards would you execute in the first 10 minutes?`
+      : `Walk through how you would diagnose and resolve a sudden p99 latency spike and intermittent 500 errors in a production service owned by a ${roleName}.`,
+    work_skills: isFollowUp
+      ? `How do you balance test coverage, maintainability, and delivery velocity when shipping iterative updates under sprint deadlines?`
+      : `Walk through your day-to-day workflow for taking a ${roleName} ticket from specification to production — including testing strategy, observability, and deployment checks.`,
+    burnout: isFollowUp
+      ? `What specific workflow, tooling, or workload boundary changes would most improve your long-term sustainability and engineering focus?`
+      : `How has your sprint workload, on-call rotation, and context switching been over the last quarter, and what aspects currently create the most friction?`,
+    attrition: isFollowUp
+      ? `What career milestones, technical ownership opportunities, or team dynamics are most decisive for your long-term growth over the next 12–18 months?`
+      : `What parts of your current ${roleName} responsibilities energize you most, and where do you see the biggest opportunity for clearer career progression?`,
+    core_criticality: isFollowUp
+      ? `Which downstream services or business metrics would be most impacted if your primary owned system experienced downtime, and what documentation or handover exists today?`
+      : `Which mission-critical production systems or revenue-impacting workflows depend directly on your ownership as a ${roleName}, and how do you quantify their operational impact?`,
+    adaptability: isFollowUp
+      ? `Give an example of when requirements pivoted mid-delivery and you had to adopt an unfamiliar stack or architecture quickly without compromising reliability.`
+      : `Describe how you have adapted across unfamiliar codebases, frameworks, or cross-functional priorities outside your core ${roleName} scope.`,
+  };
+  return (
+    templates[topic] ||
+    `For your ${roleName} evaluation on ${cleanTopic}, explain a concrete technical challenge you solved, the key trade-offs you made, and the measurable result.`
+  );
+}
+
+/**
  * Generates an Initial ("First") Question for a conversational topic (ZERO prior answer context, strictly from resume & role skills)
  */
 async function generateFirstQuestionForTopic({ employee, topic, sessionMode }) {
-  const prompt = buildQuestionPrompt({
-    employee,
-    transcript: [],
-    currentTurn: 0,
-    currentTopic: topic,
-    previousAnswer: null,
-    mode: sessionMode,
-    isInitialProbe: true,
-    topicPreviousAnswer: null
-  });
-  const questionRaw = (await generateWithFallback(prompt)).trim();
-  const questionText = questionRaw.replace(/^"|"$/g, '');
-  return {
-    topic,
-    type: 'open_ended',
-    isFollowUp: false,
-    question: questionText,
-    mode: sessionMode
-  };
+  try {
+    const prompt = buildQuestionPrompt({
+      employee,
+      transcript: [],
+      currentTurn: 0,
+      currentTopic: topic,
+      previousAnswer: null,
+      mode: sessionMode,
+      isInitialProbe: true,
+      topicPreviousAnswer: null
+    });
+    const questionRaw = (await generateWithFallback(prompt, { timeoutMs: 8500 })).trim();
+    const questionText = questionRaw.replace(/^"|"$/g, '');
+    if (!questionText) throw new Error('Empty generated question');
+    return {
+      topic,
+      type: 'open_ended',
+      isFollowUp: false,
+      question: questionText,
+      mode: sessionMode
+    };
+  } catch (err) {
+    console.warn(`[QuestionGen] Instant fallback used for FirstQ:${topic}:`, err.message);
+    return {
+      topic,
+      type: 'open_ended',
+      isFollowUp: false,
+      question: buildInstantFallbackQuestion({ employee, topic, isFollowUp: false }),
+      mode: sessionMode
+    };
+  }
 }
 
 /**
@@ -730,18 +849,25 @@ async function generateFollowUpQuestionForTopic({ employee, topic, transcript, s
   const lastAnswer =
     topicTranscript.length > 0 ? topicTranscript[topicTranscript.length - 1].answer : null;
 
-  const prompt = buildQuestionPrompt({
-    employee,
-    transcript: topicTranscript,
-    currentTurn: (transcript || []).length,
-    currentTopic: topic,
-    previousAnswer: lastAnswer,
-    mode: sessionMode,
-    isInitialProbe: false,
-    topicPreviousAnswer: lastAnswer
-  });
-  const questionRaw = (await generateWithFallback(prompt)).trim();
-  let questionText = questionRaw.replace(/^"|"$/g, '');
+  let questionText = '';
+  try {
+    const prompt = buildQuestionPrompt({
+      employee,
+      transcript: topicTranscript,
+      currentTurn: (transcript || []).length,
+      currentTopic: topic,
+      previousAnswer: lastAnswer,
+      mode: sessionMode,
+      isInitialProbe: false,
+      topicPreviousAnswer: lastAnswer
+    });
+    const questionRaw = (await generateWithFallback(prompt, { timeoutMs: 8500 })).trim();
+    questionText = questionRaw.replace(/^"|"$/g, '');
+    if (!questionText) throw new Error('Empty follow-up question');
+  } catch (err) {
+    console.warn(`[QuestionGen] Instant fallback used for FollowUp:${topic}:`, err.message);
+    questionText = buildInstantFallbackQuestion({ employee, topic, isFollowUp: true, lastAnswer });
+  }
 
   // If the previous answer on this topic was rubbish (e.g. "ok", "wety"), guarantee that the follow-up
   // explicitly quotes what the candidate typed and states it does not provide any technical answer.
@@ -820,15 +946,17 @@ async function generateMcqQuestion({ role, skills, mcqTopic, mcqIndex, sessionMo
 }
 
 /**
- * Helper to enqueue an async generation task into state.inFlightPromises and push result into state.readyQueue
+ * Helper to enqueue an async generation task into state.inFlightPromises, push result into state.readyQueue,
+ * sync readyQueue to MongoDB Atlas, and keep Vercel Fluid Compute alive via waitUntil().
  */
 function enqueueGenerationTask(state, taskFn, label = 'Task') {
   const promise = (async () => {
     try {
-      const qObj = await taskFn();
+      const qObj = await withTimeout(taskFn(), 14000, label);
       if (qObj && qObj.question) {
         state.readyQueue.push(qObj);
         console.log(`[ReadyCache] +1 cached (${label} -> ${qObj.topic}). Ready cache size: ${state.readyQueue.length}`);
+        persistReadyQueueAsync(state);
       }
       return qObj;
     } catch (err) {
@@ -840,6 +968,7 @@ function enqueueGenerationTask(state, taskFn, label = 'Task') {
   })();
 
   state.inFlightPromises.add(promise);
+  registerVercelBackgroundTask(promise);
   return promise;
 }
 
@@ -885,6 +1014,7 @@ function enqueueSessionMcqs({ state, role, skills, sessionMode }) {
           state.readyQueue = state.readyQueue.filter((q) => q.topic !== mcqTopic);
           state.readyQueue.push(mcqObj);
           console.log(`[ReadyCache] +1 cached (MCQ:${mcqTopic} -> ${mcqObj.topic}). Ready cache size: ${state.readyQueue.length}`);
+          persistReadyQueueAsync(state);
         }
       }
     } catch (err) {
@@ -895,6 +1025,7 @@ function enqueueSessionMcqs({ state, role, skills, sessionMode }) {
   })();
 
   state.inFlightPromises.add(seqPromise);
+  registerVercelBackgroundTask(seqPromise);
   return seqPromise;
 }
 
@@ -1286,11 +1417,11 @@ router.post('/employee/prewarm-questions', async (req, res) => {
       resume_text: resumeText || entry.resumeText || ''
     };
 
-    // Immediately start generating the FIRST QUESTION of the FIRST TWO topics from resume (zero previous context)
-    const firstTwoLimit = Math.min(2, entry.distinctTopics.length);
-    const firstTwoPromises = [];
+    // Pre-generate up to 4 distinct conversational topic First Questions in parallel while candidate finishes Steps 2-4
+    const prewarmLimit = Math.min(4, entry.distinctTopics.length);
+    const firstPromises = [];
 
-    while (entry.nextFirstTopicIndex < firstTwoLimit) {
+    while (entry.nextFirstTopicIndex < prewarmLimit) {
       const topic = entry.distinctTopics[entry.nextFirstTopicIndex];
       entry.nextFirstTopicIndex += 1;
       if (!entry.startedFirstTopics.has(topic)) {
@@ -1306,13 +1437,13 @@ router.post('/employee/prewarm-questions', async (req, res) => {
             }),
           `ResumeFirstQ:${topic}`
         );
-        firstTwoPromises.push(p);
+        firstPromises.push(p);
       }
     }
 
-    // Wait briefly for the first question to land in readyQueue while Topic 2 finishes in parallel
-    if (firstTwoPromises.length > 0 && entry.readyQueue.filter((q) => q.type !== 'mcq').length === 0) {
-      await Promise.race(firstTwoPromises);
+    // Wait briefly (max 3s) for the first question to land while remaining topics finish in background via waitUntil
+    if (firstPromises.length > 0 && entry.readyQueue.filter((q) => q.type !== 'mcq').length === 0) {
+      await Promise.race([Promise.race(firstPromises), sleep(3000)]);
     }
 
     res.json({
@@ -1560,8 +1691,8 @@ router.post('/employee/start', async (req, res) => {
     let firstQuestionData = popFromReadyCache(sessionState, [], null);
 
     if (!firstQuestionData && sessionState.inFlightPromises.size > 0) {
-      console.log(`[Start] Ready cache empty, awaiting fastest in-flight question...`);
-      await Promise.race(sessionState.inFlightPromises);
+      console.log(`[Start] Ready cache empty, awaiting fastest in-flight question (max 3.5s)...`);
+      await Promise.race([Promise.race(sessionState.inFlightPromises), sleep(3500)]);
       firstQuestionData = popFromReadyCache(sessionState, [], null);
     }
 
@@ -1596,16 +1727,21 @@ router.post('/employee/start', async (req, res) => {
     }
 
     const initialTranscript = [initialTranscriptEntry];
-    await supabase.from('assessments').update({ transcript: initialTranscript }).eq('id', assessmentData.id);
-
-    // RULE: While Question 1 is being answered, immediately create the 3rd topic's First Question without previous context!
-    setImmediate(() => {
-      scheduleTurnBackgroundGeneration({
-        state: sessionState,
-        employee: employeeObj,
+    await supabase
+      .from('assessments')
+      .update({
         transcript: initialTranscript,
-        answeredTurn: null
-      });
+        ready_queue: sessionState.readyQueue.slice(0, 12),
+        topic_sequence: sessionState.topicSequence,
+      })
+      .eq('id', assessmentData.id);
+
+    // Register lookahead generation synchronously BEFORE res.json() so Vercel Fluid waitUntil() keeps it alive!
+    scheduleTurnBackgroundGeneration({
+      state: sessionState,
+      employee: employeeObj,
+      transcript: initialTranscript,
+      answeredTurn: null
     });
 
     res.json({
@@ -1642,10 +1778,22 @@ router.post('/assessment/next-question', async (req, res) => {
     if (empErr) throw empErr;
 
     const sessionMode = (mode && MODES[mode]) ? mode : (assessment.mode || getAssessmentMode(assessmentId));
-    const plan = buildSessionPlan(sessionMode);
+    const storedSequence = Array.isArray(assessment.topic_sequence) && assessment.topic_sequence.length > 0
+      ? assessment.topic_sequence
+      : null;
+    const plan = buildSessionPlan(sessionMode, storedSequence);
 
     let sessionState = sessionStates.get(assessmentId);
     if (!sessionState) {
+      const hydratedQueue = Array.isArray(assessment.ready_queue) ? [...assessment.ready_queue] : [];
+      const servedTopics = new Set((assessment.transcript || []).map((t) => t.topic).filter(Boolean));
+      const queuedTopics = new Set(hydratedQueue.map((q) => q.topic).filter(Boolean));
+      const startedSet = new Set([...servedTopics, ...queuedTopics]);
+      let nextIdx = 0;
+      while (nextIdx < plan.distinctTopics.length && startedSet.has(plan.distinctTopics[nextIdx])) {
+        nextIdx += 1;
+      }
+
       sessionState = {
         assessmentId,
         mode: sessionMode,
@@ -1656,12 +1804,12 @@ router.post('/assessment/next-question', async (req, res) => {
         followUpsGenerated: {},
         mcqTopics: plan.mcqTopics,
         totalTurns: plan.totalTurns,
-        nextFirstTopicIndex: Math.min(2, plan.distinctTopics.length),
-        readyQueue: [],
+        nextFirstTopicIndex: nextIdx,
+        readyQueue: hydratedQueue,
         inFlightPromises: new Set(),
         generatedMcqTopics: new Set(),
-        generatedMcqList: [],
-        startedFirstTopics: new Set(plan.distinctTopics.slice(0, 2))
+        generatedMcqList: hydratedQueue.filter((q) => q.type === 'mcq'),
+        startedFirstTopics: startedSet
       };
       sessionStates.set(assessmentId, sessionState);
     }
@@ -1701,33 +1849,28 @@ router.post('/assessment/next-question', async (req, res) => {
       return res.json({ status: 'complete', assessmentId, mode: sessionMode });
     }
 
-    // Kick off background generation for:
-    // 1. Follow-up of the question just answered (if conversational and follow-up needed)
-    // 2. Next topic's First Question (without previous context)
-    setImmediate(() => {
-      scheduleTurnBackgroundGeneration({
-        state: sessionState,
-        employee,
-        transcript,
-        answeredTurn
-      });
-    });
-
-    // CRITICAL RULE: If ANY question is available in readyQueue right now, serve it IMMEDIATELY (0ms wait)!
-    // Prefers the next topic in the zero-latency sequence, and falls back to any cached question if that slot is still in flight.
+    // CRITICAL RULE: If ANY question is available in readyQueue right now, serve it IMMEDIATELY (<50ms)!
     let questionData = popFromReadyCache(sessionState, transcript, answeredTurn?.topic);
     let servedFromCache = Boolean(questionData);
+
+    // Kick off next lookahead generation synchronously BEFORE res.json() so Vercel waitUntil() completes it!
+    scheduleTurnBackgroundGeneration({
+      state: sessionState,
+      employee,
+      transcript,
+      answeredTurn
+    });
 
     if (questionData) {
       console.log(`[Instant Cache Hit] Serving Turn ${currentTurn + 1} (${questionData.topic}) from cache immediately! Remaining in cache: ${sessionState.readyQueue.length}`);
     } else if (sessionState.inFlightPromises.size > 0) {
-      console.log(`[Cache Empty] Awaiting fastest in-flight generation for Turn ${currentTurn + 1}...`);
-      await Promise.race(sessionState.inFlightPromises);
+      console.log(`[Cache Empty] Awaiting fastest in-flight generation for Turn ${currentTurn + 1} (max 3.5s)...`);
+      await Promise.race([Promise.race(sessionState.inFlightPromises), sleep(3500)]);
       questionData = popFromReadyCache(sessionState, transcript, answeredTurn?.topic);
       servedFromCache = Boolean(questionData);
     }
 
-    // Fallback on-demand generation ONLY if cache was empty and no in-flight task produced a question
+    // Fast on-demand generation ONLY if cache was empty and no in-flight task yielded within 3.5s
     if (!questionData) {
       const fallbackTopic = plan.topicSequence[currentTurn] || sessionState.distinctTopics[0] || 'technical_skills';
       if (fallbackTopic.includes('coding_mcq')) {
@@ -1743,15 +1886,25 @@ router.post('/assessment/next-question', async (req, res) => {
           previousMcqs: previousTranscriptMcqs
         });
       } else {
-        questionData = await generateFirstQuestionForTopic({
-          employee,
-          topic: fallbackTopic,
-          sessionMode
-        });
+        const alreadyAskedOnTopic = transcript.some(
+          (t) => t.topic === fallbackTopic && t.type !== 'mcq' && t.answer
+        );
+        questionData = alreadyAskedOnTopic
+          ? await generateFollowUpQuestionForTopic({
+              employee,
+              topic: fallbackTopic,
+              transcript,
+              sessionMode
+            })
+          : await generateFirstQuestionForTopic({
+              employee,
+              topic: fallbackTopic,
+              sessionMode
+            });
       }
     }
 
-    // Append to transcript
+    // Append to transcript and sync updated ready_queue to MongoDB Atlas
     const transcriptEntry = {
       topic: questionData.topic,
       type: questionData.type || 'open_ended',
@@ -1767,7 +1920,13 @@ router.post('/assessment/next-question', async (req, res) => {
     }
 
     transcript.push(transcriptEntry);
-    const { error: transcriptError } = await supabase.from('assessments').update({ transcript }).eq('id', assessmentId);
+    const { error: transcriptError } = await supabase
+      .from('assessments')
+      .update({
+        transcript,
+        ready_queue: sessionState.readyQueue.slice(0, 12),
+      })
+      .eq('id', assessmentId);
     if (transcriptError) throw transcriptError;
 
     return res.json({

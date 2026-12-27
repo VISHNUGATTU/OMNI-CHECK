@@ -4,6 +4,18 @@ const { MODES, DEFAULT_MODE, getModeConfig } = require('../data/modesConfig');
 const { REPORTS_DIR, ensureDir } = require('./runtimePaths');
 const storageService = require('../services/storageService');
 
+// Statically reference pdfkit standard fonts so Vercel's serverless NFT tracer always bundles them
+try {
+  require('pdfkit/standard-fonts/Helvetica');
+  require('pdfkit/standard-fonts/HelveticaBold');
+  require('pdfkit/standard-fonts/HelveticaOblique');
+  require('pdfkit/standard-fonts/HelveticaBoldOblique');
+  require('pdfkit/standard-fonts/Courier');
+  require('pdfkit/standard-fonts/CourierBold');
+} catch {
+  // Non-fatal on older pdfkit versions that load .afm files directly
+}
+
 const META_FILE = path.join(REPORTS_DIR, 'reports_meta.json');
 
 // Ensure writable reports directory exists (/tmp/omnicheck/reports on Vercel, server/reports locally)
