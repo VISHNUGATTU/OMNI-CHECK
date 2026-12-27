@@ -68,10 +68,17 @@ export function AuthProvider({ children }) {
     return res.data;
   }, []);
 
-  // Unified dual-passcode unlock: strictly separates HR and Candidate sessions to eliminate clashes
+  // Strict 2-step unlock:
+  // - Step 1 with HR passcode -> immediately unlocks HR
+  // - Step 1 with Candidate passcode -> returns { step: 'require_email' } without issuing token yet
+  // - Step 2 with Candidate passcode + registered email -> unlocks Candidate Portal
   const unlockWithPasscode = useCallback(async (passcode, email = '') => {
     const res = await unlockPortal({ passcode, email });
-    const { portal, token, user } = res.data;
+    const { step, portal, token, user } = res.data || {};
+
+    if (step === 'require_email' || !token) {
+      return res.data;
+    }
 
     if (portal === 'hr') {
       localStorage.setItem(HR_TOKEN_KEY, token);
