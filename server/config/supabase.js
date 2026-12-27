@@ -236,6 +236,14 @@ if (!client) {
       return this.executeQuery().then(resolve, reject);
     }
 
+    catch(onRejected) {
+      return this.executeQuery().catch(onRejected);
+    }
+
+    finally(onFinally) {
+      return this.executeQuery().finally(onFinally);
+    }
+
     async upsert(records, options = {}) {
       const list = Array.isArray(records) ? records : [records];
       const conflictKey = options?.onConflict || 'id';

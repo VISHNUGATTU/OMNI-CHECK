@@ -13,7 +13,7 @@ const ALL_TOPIC_DEFINITIONS = [
     category: 'Technical',
     icon: '💻',
     description: 'Probes candidate / employee depth in role benchmark technologies, system architecture, API design, and core programming paradigms.',
-    defaultCounts: { hiring: 2, assessment: 1, retention: 2, layoff: 1 }
+    defaultCounts: { hiring: 2, assessment: 2, retention: 2, layoff: 1 }
   },
   {
     id: 'coding_mcq',
@@ -32,7 +32,7 @@ const ALL_TOPIC_DEFINITIONS = [
     category: 'Behavioral',
     icon: '🧠',
     description: 'Evaluates conflict resolution, high-pressure trade-offs, ownership, crisis response, and professional accountability.',
-    defaultCounts: { hiring: 1, assessment: 1, retention: 1, layoff: 1 }
+    defaultCounts: { hiring: 1, assessment: 0, retention: 1, layoff: 1 }
   },
   {
     id: 'burnout',
@@ -59,7 +59,7 @@ const ALL_TOPIC_DEFINITIONS = [
     category: 'Resume',
     icon: '📄',
     description: 'Deep-dives into specific project deliverables, metrics, and technologies claimed on candidate credentials.',
-    defaultCounts: { hiring: 1, assessment: 0, retention: 0, layoff: 0 }
+    defaultCounts: { hiring: 1, assessment: 1, retention: 0, layoff: 0 }
   },
   {
     id: 'problem_solving',
@@ -77,7 +77,7 @@ const ALL_TOPIC_DEFINITIONS = [
     category: 'Execution',
     icon: '🛠️',
     description: 'Evaluates sprint delivery velocity, unit/integration test coverage, documentation, and maintainability standards.',
-    defaultCounts: { hiring: 0, assessment: 2, retention: 0, layoff: 1 }
+    defaultCounts: { hiring: 0, assessment: 1, retention: 0, layoff: 1 }
   },
   {
     id: 'core_criticality',

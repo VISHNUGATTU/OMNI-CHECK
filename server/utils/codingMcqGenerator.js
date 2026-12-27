@@ -97,6 +97,42 @@ console.log(r, t, flag);`,
       ],
       correctOption: "B",
       explanation: "Nullish coalescing (??) only falls back on null or undefined, so 0 is preserved for r. Logical OR (||) falls back on falsy null to 500. config.nested?.missing is undefined, falling back to false."
+    },
+    {
+      question: "What does this ES6 Map, Set, and destructuring rest snippet print?",
+      language: "javascript",
+      codeSnippet: `const tags = ['api', 'db', 'api', 'cache', 'db'];
+const unique = [...new Set(tags)];
+const [primary, ...others] = unique;
+const counts = new Map();
+others.forEach((k, i) => counts.set(k, (i + 1) * 2));
+
+console.log(primary, counts.size, counts.get('cache'));`,
+      options: [
+        { id: "A", text: "api 2 4" },
+        { id: "B", text: "api 3 4" },
+        { id: "C", text: "api 2 2" },
+        { id: "D", text: "db 2 4" }
+      ],
+      correctOption: "A",
+      explanation: "Set deduplicates to ['api', 'db', 'cache']. primary is 'api', others is ['db', 'cache'] (size 2). For 'cache' at index 1, value is (1 + 1) * 2 = 4."
+    },
+    {
+      question: "What is logged by the following object spread, mutation, and freeze behavior in JavaScript?",
+      language: "javascript",
+      codeSnippet: `const base = { limit: 10, meta: { env: 'dev' } };
+const copy = { ...base, limit: 25 };
+copy.meta.env = 'prod';
+
+console.log(base.limit, copy.limit, base.meta.env);`,
+      options: [
+        { id: "A", text: "10 25 dev" },
+        { id: "B", text: "25 25 prod" },
+        { id: "C", text: "10 25 prod" },
+        { id: "D", text: "10 10 prod" }
+      ],
+      correctOption: "C",
+      explanation: "Object spread creates a shallow copy: primitive 'limit' is independent (10 vs 25), while nested 'meta' shares the same object reference so mutating copy.meta.env updates base.meta.env to 'prod'."
     }
   ],
 
@@ -155,6 +191,47 @@ print(first, second, third)`,
       ],
       correctOption: "A",
       explanation: "first mutates the default list to ['alpha'] (len 1). second uses a new list ['custom', 'beta'] (len 2). third mutates the original default list to ['alpha', 'gamma'] (len 2)."
+    },
+    {
+      question: "What does the following Python try/except/else/finally control flow print?",
+      language: "python",
+      codeSnippet: `def run_step(divisor):
+    log = []
+    try:
+        val = 12 // divisor
+    except ZeroDivisionError:
+        log.append('err')
+    else:
+        log.append(f'ok:{val}')
+    finally:
+        log.append('done')
+    return '-'.join(log)
+
+print(run_step(3), run_step(0))`,
+      options: [
+        { id: "A", text: "ok:4-done err-done" },
+        { id: "B", text: "ok:4 err-done" },
+        { id: "C", text: "ok:4-done err-ok:0-done" },
+        { id: "D", text: "done err-done" }
+      ],
+      correctOption: "A",
+      explanation: "For divisor=3, try succeeds so else runs ('ok:4') followed by finally ('done'). For divisor=0, ZeroDivisionError triggers except ('err') and skips else, then finally runs ('done')."
+    },
+    {
+      question: "What is printed by the following late-binding lambda vs default-argument closure snippet in Python?",
+      language: "python",
+      codeSnippet: `late = [lambda x: x + i for i in range(3)]
+bound = [lambda x, i=i: x + i for i in range(3)]
+
+print(late[0](10), bound[0](10), bound[2](10))`,
+      options: [
+        { id: "A", text: "10 10 12" },
+        { id: "B", text: "12 10 12" },
+        { id: "C", text: "12 12 12" },
+        { id: "D", text: "13 10 12" }
+      ],
+      correctOption: "B",
+      explanation: "In late, i is looked up at call time when the loop has finished at i=2, so late[0](10) = 12. In bound, default arg i=i captures each iteration's value (0 and 2)."
     }
   ],
 
@@ -193,120 +270,289 @@ ORDER BY d.id;`,
       ],
       correctOption: "A",
       explanation: "Because s.active = 1 is in the LEFT JOIN's ON clause (not WHERE), all 3 rows from depts are preserved, and unmatched rows (depts 2 and 3) get NULL -> -1."
+    },
+    {
+      question: "What ranks are assigned by RANK() vs DENSE_RANK() on these tied scores?",
+      language: "sql",
+      codeSnippet: `-- scores: (A, 90), (B, 90), (C, 80)
+SELECT name,
+       RANK() OVER (ORDER BY pts DESC) AS rnk,
+       DENSE_RANK() OVER (ORDER BY pts DESC) AS drnk
+FROM scores
+ORDER BY pts DESC, name ASC;`,
+      options: [
+        { id: "A", text: "(A,1,1), (B,1,1), (C,3,2)" },
+        { id: "B", text: "(A,1,1), (B,2,2), (C,3,3)" },
+        { id: "C", text: "(A,1,1), (B,1,1), (C,2,2)" },
+        { id: "D", text: "(A,1,1), (B,1,2), (C,3,2)" }
+      ],
+      correctOption: "A",
+      explanation: "RANK() leaves a gap after ties (1, 1, 3), while DENSE_RANK() assigns consecutive integers without gaps (1, 1, 2)."
     }
   ]
 };
 
 /**
- * Distinct, non-overlapping technical archetypes per mcqIndex so multiple MCQs never look similar
+ * 8 Distinct, non-overlapping technical archetypes per language split into Core (Assessment Round 1)
+ * and Advanced/Production (Hiring Round 2, Layoff, Retention) so Assessment & Hiring NEVER repeat!
  */
 const LANGUAGE_ARCHETYPES = {
   javascript: [
     {
-      name: "Asynchronous Execution & Event Loop Ordering",
-      instruction: "Test microtask queue (Promise.then / async-await) vs macrotask queue (setTimeout) and synchronous call stack execution order. DO NOT use object reference mutation or array shallow copy.",
-      forbidden: "Do NOT use `const arr = [obj, obj]` or shallow object property mutation."
+      tier: "core",
+      name: "Functional Array Pipeline & Reduce Accumulators",
+      instruction: "Test chained array transformations (`filter`, `map`, `reduce`, `flatMap`) computing a concise numeric or string summary.",
+      forbidden: "Do NOT use `setTimeout`, `Promise`, or `const arr = [obj, obj]`."
     },
     {
-      name: "Functional Array Pipeline & Destructuring / Coalescing",
-      instruction: "Test chained array transformations (`filter`, `map`, `reduce`, `find`) combined with destructuring defaults, nullish coalescing (`??`), or optional chaining (`?.`).",
-      forbidden: "Do NOT use `setTimeout`, `Promise`, or `const arr = [obj, obj]` object reference sharing."
+      tier: "core",
+      name: "Destructuring Defaults, Nullish Coalescing (`??`) & Optional Chaining (`?.`)",
+      instruction: "Test how falsy values (`0`, `''`, `false`) behave differently under `??` vs `||` combined with nested optional chaining and destructuring defaults.",
+      forbidden: "Do NOT use timers, Promises, or simple loops."
     },
     {
-      name: "Closures, Lexical Scope & Higher-Order Functions",
-      instruction: "Test lexical scoping, closure state retention across multiple calls (e.g., factory functions, currying, or `var` vs `let` block scoping in loops).",
-      forbidden: "Do NOT repeat object reference arrays or simple event loop timers."
+      tier: "core",
+      name: "Closures, Lexical Scope & Block Scoping (`var` vs `let`)",
+      instruction: "Test lexical scoping, closure counter factories, or `var` vs `let` capture across iterations.",
+      forbidden: "Do NOT repeat array reduce pipelines or timers."
     },
     {
-      name: "ES6 Map/Set Uniqueness, Spread/Rest & Type Coercion",
-      instruction: "Test `Set` deduplication, `Map` key semantics, rest/spread parameter ordering, or short-circuit boolean evaluation (`&&`, `||`, `??`).",
-      forbidden: "Do NOT repeat any earlier snippet structure."
+      tier: "core",
+      name: "ES6 Map/Set Deduplication, Spread & Rest Parameters",
+      instruction: "Test `Set` uniqueness, `Map` insertion order, and array/object rest-spread destructuring.",
+      forbidden: "Do NOT repeat closures or Promises."
+    },
+    {
+      tier: "advanced",
+      name: "Asynchronous Execution, Microtasks vs Macrotasks & Async/Await Ordering",
+      instruction: "Test Promise microtask queue (`Promise.resolve().then`, `async/await`) interleaved with synchronous logs and `setTimeout(..., 0)`.",
+      forbidden: "Do NOT use simple array pipelines or shallow object copy."
+    },
+    {
+      tier: "advanced",
+      name: "Shallow Copy vs Reference Mutation & Immutability Traps",
+      instruction: "Test nested object reference sharing after spread `{ ...obj }` or `Object.assign`, paired with top-level primitive reassignment.",
+      forbidden: "Do NOT use `setTimeout` or `Promise`."
+    },
+    {
+      tier: "advanced",
+      name: "Higher-Order Function Composition, Currying & Memoized State",
+      instruction: "Test function composition or stateful curried wrappers that cache or accumulate values across multiple invocations.",
+      forbidden: "Do NOT repeat basic `for (var i...)` loop closures."
+    },
+    {
+      tier: "advanced",
+      name: "This-Binding, Arrow Functions vs Regular Methods & Prototype Lookup",
+      instruction: "Test lexical `this` in arrow functions vs dynamic `this` in extracted object methods or `call`/`bind`.",
+      forbidden: "Do NOT repeat timers or basic destructuring."
     }
   ],
   python: [
     {
-      name: "List/Dict Slicing, Negative Steps & Generator Expressions",
-      instruction: "Test list slicing with step/negative indices (`[::-1]`, `[start:stop:step]`) combined with a list/generator comprehension and filtering.",
-      forbidden: "Do NOT use mutable default arguments (`def fn(x, cache=[])`) in this question."
+      tier: "core",
+      name: "List Slicing, Negative Steps & Generator Filtering",
+      instruction: "Test list slicing with negative step (`[start:stop:-1]`) combined with a generator or list comprehension filter.",
+      forbidden: "Do NOT use mutable default arguments."
     },
     {
-      name: "Dictionary Unpacking, Comprehensions & Set Operations",
-      instruction: "Test dictionary comprehension, dictionary merging/unpacking (`{**d1, **d2}`), or tuple unpacking with `*rest`.",
+      tier: "core",
+      name: "Dictionary Comprehensions, Unpacking (`**`) & Key Precedence",
+      instruction: "Test dictionary comprehension filtering merged via `{**d1, **d2}` or `|` with overlapping keys.",
       forbidden: "Do NOT use list slicing or mutable default arguments."
     },
     {
-      name: "Closures, Late-Binding Lambdas or Decorator Execution",
-      instruction: "Test lambda late-binding in loops (`[lambda x: x + i for i in range(3)]` vs default arg binding) or decorator wrapper order.",
-      forbidden: "Do NOT repeat slicing or dictionary merging."
+      tier: "core",
+      name: "Tuple Unpacking (`*rest`), Zip & Enumerate Indexing",
+      instruction: "Test extended iterable unpacking (`a, *mid, b = ...`) combined with `zip` or `enumerate`.",
+      forbidden: "Do NOT repeat dictionary unpacking or slicing."
     },
     {
-      name: "Exception Handling Flow (`try/except/else/finally`) & Scope",
-      instruction: "Test execution order of `try`, `except`, `else`, and `finally` blocks when returning values or mutating state.",
-      forbidden: "Do NOT repeat earlier snippets."
+      tier: "core",
+      name: "Set Algebra (Intersection, Symmetric Difference) & Sorting Keys",
+      instruction: "Test Python set operators (`&`, `^`, `-`) or `sorted(..., key=..., reverse=True)` with deterministic tie-breaking.",
+      forbidden: "Do NOT repeat slicing or comprehensions."
+    },
+    {
+      tier: "advanced",
+      name: "Mutable Default Argument Persistence Across Calls",
+      instruction: "Test how default mutable containers (`def fn(x, cache=[])`) persist across invocations vs explicit argument overrides.",
+      forbidden: "Do NOT use simple slicing."
+    },
+    {
+      tier: "advanced",
+      name: "Closures, Late-Binding Lambdas vs Default Arg Capture",
+      instruction: "Test late-binding loop variables inside lambdas vs default-argument capture (`lambda x, i=i: ...`).",
+      forbidden: "Do NOT use mutable default list arguments."
+    },
+    {
+      tier: "advanced",
+      name: "Exception Flow (`try/except/else/finally`) & Return Precedence",
+      instruction: "Test exact execution order of `try`, `except`, `else`, and `finally` blocks across succeeding and failing calls.",
+      forbidden: "Do NOT repeat lambdas or slicing."
+    },
+    {
+      tier: "advanced",
+      name: "Generator Exhaustion, `yield` State & Decorator Wrapper Order",
+      instruction: "Test single-pass generator consumption (`next()` / second iteration empty) or stacked decorator invocation order.",
+      forbidden: "Do NOT repeat try/except or dict unpacking."
     }
   ],
   sql: [
     {
-      name: "Aggregation Functions & NULL Semantics (`COUNT`, `AVG`, `COALESCE`, `HAVING`)",
-      instruction: "Test the difference between `COUNT(*)`, `COUNT(col)`, `AVG(col)`, and `COALESCE` when `NULL` rows are present with `GROUP BY` / `HAVING`.",
-      forbidden: "Do NOT use JOINs in this question."
+      tier: "core",
+      name: "Aggregation Functions & NULL Semantics (`COUNT(*)`, `COUNT(col)`, `COALESCE`)",
+      instruction: "Test how `COUNT(*)`, `COUNT(col)`, `AVG(col)`, and `COALESCE` behave when NULL values exist.",
+      forbidden: "Do NOT use JOINs or Window Functions."
     },
     {
-      name: "LEFT JOIN vs INNER JOIN & Filtering in `ON` vs `WHERE`",
-      instruction: "Test how placing a filter condition in the `LEFT JOIN ... ON` clause differs from placing it in the `WHERE` clause when unmatched NULL rows exist.",
-      forbidden: "Do NOT repeat simple single-table COUNT/AVG queries."
+      tier: "core",
+      name: "GROUP BY, HAVING vs WHERE Filtering Order",
+      instruction: "Test filtering rows before aggregation (`WHERE`) vs filtering aggregated groups (`HAVING`).",
+      forbidden: "Do NOT use JOINs or Window Functions."
     },
     {
+      tier: "advanced",
+      name: "LEFT JOIN Filter Placement (`ON` vs `WHERE`) with Unmatched Rows",
+      instruction: "Test how placing a predicate in `LEFT JOIN ... ON` preserves NULL-padded outer rows whereas `WHERE` converts it to an inner join.",
+      forbidden: "Do NOT repeat single-table COUNT/GROUP BY."
+    },
+    {
+      tier: "advanced",
       name: "Window Functions (`ROW_NUMBER`, `RANK`, `DENSE_RANK`, `PARTITION BY`)",
-      instruction: "Test how `RANK()`, `DENSE_RANK()`, and `ROW_NUMBER()` assign numbers when ties exist within a `PARTITION BY` group.",
-      forbidden: "Do NOT repeat basic COUNT(*) or simple LEFT JOIN queries."
+      instruction: "Test ranking functions when ties exist within a `PARTITION BY` group.",
+      forbidden: "Do NOT repeat simple JOINs or basic COUNT queries."
+    },
+    {
+      tier: "advanced",
+      name: "Conditional Aggregation (`CASE WHEN`) & Running Totals (`SUM() OVER`)",
+      instruction: "Test computing pivoted counts/sums with `SUM(CASE WHEN ...)` or cumulative running totals with `SUM() OVER (ORDER BY ...)`.",
+      forbidden: "Do NOT repeat RANK() or basic NULL COUNT."
     }
   ]
 };
 
-/**
- * Determine best language based on candidate's target role and benchmark skills
- */
-function detectRoleLanguage(role = '', skills = []) {
-  const combined = `${role} ${Array.isArray(skills) ? skills.join(' ') : ''}`.toLowerCase();
+const MCQ_SCENARIO_THEMES = [
+  'API rate-limiter & request telemetry',
+  'order pricing & inventory batching',
+  'event-stream log deduplication',
+  'sensor/metrics rolling window aggregation',
+  'job scheduler & retry queue state',
+  'cache TTL & session token validation',
+  'feature-flag rollout & user bucketing',
+  'graph/task dependency ordering',
+];
 
-  if (combined.includes('python') || combined.includes('data') || combined.includes('machine learning') || combined.includes('ai') || combined.includes('ml')) {
-    return 'python';
+function hashSeed(str = '') {
+  let h = 2166136261;
+  for (let i = 0; i < str.length; i += 1) {
+    h ^= str.charCodeAt(i);
+    h = Math.imul(h, 16777619);
   }
-  if (combined.includes('sql') || combined.includes('database') || combined.includes('dba') || combined.includes('analytics')) {
-    return 'sql';
-  }
-  return 'javascript';
+  return h >>> 0;
 }
 
 /**
- * Build Gemini prompt to generate a tailored, guaranteed-distinct MCQ coding question
+ * Detects ALL candidate-relevant programming languages from role, rated skills, AND resume text
+ * so multi-stack candidates (e.g. Python + Node.js + SQL) get varied MCQs across their stack!
  */
-function buildCodingMcqPrompt({ role, skills, mcqIndex = 1, mode = 'hiring', previousMcqs = [] }) {
-  const lang = detectRoleLanguage(role, skills);
-  const archetypes = LANGUAGE_ARCHETYPES[lang] || LANGUAGE_ARCHETYPES.javascript;
-  const archetype = archetypes[(mcqIndex - 1) % archetypes.length];
+function detectRoleLanguages(role = '', skills = [], resumeText = '') {
+  const primary = `${role} ${Array.isArray(skills) ? skills.join(' ') : ''}`.toLowerCase();
+  const full = `${primary} ${String(resumeText || '').slice(0, 3000).toLowerCase()}`;
+  const langs = [];
+
+  const hasPython = /\b(python|fastapi|django|flask|pytorch|tensorflow|pandas|numpy|data scientist|machine learning|ai\/ml|ml engineer)\b/.test(full);
+  const hasJs = /\b(javascript|typescript|node\.?js|react|express|next\.?js|frontend|full[\s-]?stack|web developer)\b/.test(full);
+  const hasSql = /\b(sql|postgresql|postgres|mysql|database|dba|data analyst|analytics|bigquery)\b/.test(full);
+
+  // Order by strongest match to role/skills first
+  if (/\b(data|machine learning|ai|ml|python|fastapi)\b/.test(primary)) {
+    if (hasPython) langs.push('python');
+    if (hasSql) langs.push('sql');
+    if (hasJs) langs.push('javascript');
+  } else if (/\b(sql|database|dba|analyst|analytics)\b/.test(primary)) {
+    if (hasSql) langs.push('sql');
+    if (hasPython) langs.push('python');
+    if (hasJs) langs.push('javascript');
+  } else {
+    if (hasJs) langs.push('javascript');
+    if (hasPython) langs.push('python');
+    if (hasSql) langs.push('sql');
+  }
+
+  return langs.length > 0 ? [...new Set(langs)] : ['javascript'];
+}
+
+/**
+ * Determine primary language for a given mcqIndex, mode, and candidate stack
+ */
+function detectRoleLanguage(role = '', skills = [], resumeText = '', mcqIndex = 1, mode = 'hiring') {
+  const langs = detectRoleLanguages(role, skills, resumeText);
+  if (langs.length === 1) return langs[0];
+  // Rotate languages across mcqIndex AND shift offset between Assessment & Hiring so Round 2 feels fresh!
+  const modeOffset = String(mode || '').toLowerCase() === 'hiring' ? 1 : 0;
+  return langs[(mcqIndex - 1 + modeOffset) % langs.length];
+}
+
+/**
+ * Build Gemini prompt to generate a tailored, mode-distinct, guaranteed-unique MCQ coding question
+ */
+function buildCodingMcqPrompt({
+  role,
+  skills,
+  resumeText = '',
+  mcqIndex = 1,
+  mode = 'hiring',
+  previousMcqs = [],
+  sessionSeed = '',
+}) {
+  const normMode = String(mode || 'hiring').toLowerCase().trim();
+  const lang = detectRoleLanguage(role, skills, resumeText, mcqIndex, normMode);
+  const allArchetypes = LANGUAGE_ARCHETYPES[lang] || LANGUAGE_ARCHETYPES.javascript;
+
+  // Split archetypes by mode tier: Assessment draws from Core first; Hiring/Layoff draw from Advanced first!
+  const preferredTier = normMode === 'assessment' ? 'core' : 'advanced';
+  const tierFirst = [
+    ...allArchetypes.filter((a) => a.tier === preferredTier),
+    ...allArchetypes.filter((a) => a.tier !== preferredTier),
+  ];
+
+  // Use sessionSeed to rotate within the tier so consecutive attempts never get the same boilerplate snippet
+  const seedHash = hashSeed(`${sessionSeed || Date.now()}:${normMode}:${lang}:${mcqIndex}`);
+  const tierCount = Math.max(1, allArchetypes.filter((a) => a.tier === preferredTier).length);
+  const rotatedIndex = ((mcqIndex - 1) + (seedHash % tierCount)) % tierFirst.length;
+  const archetype = tierFirst[rotatedIndex];
+  const scenarioTheme = MCQ_SCENARIO_THEMES[(seedHash + mcqIndex) % MCQ_SCENARIO_THEMES.length];
 
   const skillArray = Array.isArray(skills) && skills.length > 0 ? skills : ['Core Programming', 'Problem Solving'];
-  const focusedSkill = skillArray[(mcqIndex - 1) % skillArray.length];
-  const secondarySkill = skillArray[mcqIndex % skillArray.length];
+  const focusedSkill = skillArray[(mcqIndex - 1 + (seedHash % skillArray.length)) % skillArray.length];
+  const secondarySkill = skillArray[(mcqIndex + (seedHash % skillArray.length)) % skillArray.length];
 
   const targetCorrectLetters = ['B', 'C', 'A', 'D'];
-  const preferredCorrectOption = targetCorrectLetters[(mcqIndex - 1) % targetCorrectLetters.length];
+  const preferredCorrectOption = targetCorrectLetters[(mcqIndex - 1 + (seedHash % 4)) % targetCorrectLetters.length];
+
+  const modeDifficultyDirective =
+    normMode === 'assessment'
+      ? 'ROUND 1 — TECHNICAL SCREENING ASSESSMENT: Focus on clean core language semantics, data transformations, edge-case logic, and foundational correctness.'
+      : normMode === 'hiring'
+      ? 'ROUND 2 — SENIOR HIRING INTERVIEW: Focus on subtle production engineering traps (async ordering, mutation/reference bugs, closure binding, SQL join/window edge cases). Must be clearly distinct from Round 1 screening.'
+      : 'PRODUCTION ENGINEERING EVALUATION: Focus on realistic reliability, performance, or subtle state-handling edge cases.';
 
   const previousBlock =
     Array.isArray(previousMcqs) && previousMcqs.length > 0
-      ? `\nPREVIOUSLY GENERATED MCQS IN THIS SESSION (STRICTLY DO NOT REPEAT OR RESEMBLE THESE):\n${previousMcqs
-          .map((m, i) => `MCQ #${i + 1} (${m.topic || 'prior'}): ${m.question}\nCode:\n${m.codeSnippet}`)
+      ? `\nPREVIOUSLY GENERATED MCQS (FROM THIS SESSION OR EARLIER ROUNDS — STRICTLY DO NOT REPEAT, CLONE, OR RESEMBLE ANY OF THESE):\n${previousMcqs
+          .slice(-8)
+          .map((m, i) => `Prior MCQ #${i + 1} (${m.language || 'code'}): ${m.question}\nCode:\n${String(m.codeSnippet || '').slice(0, 320)}`)
           .join('\n---\n')}\n`
       : '';
 
   return `
-You are a senior technical interviewer creating Coding Multiple Choice Question (MCQ) #${mcqIndex}.
+You are a senior technical interviewer creating a FRESH, ORIGINAL Coding Multiple Choice Question (MCQ #${mcqIndex}).
+Session Uniqueness Seed: ${sessionSeed || Date.now()}
 Role: ${role || 'Software Engineer'}
-Primary Target Skill for this Question: ${focusedSkill} (Secondary context: ${secondarySkill})
+Primary Target Skill: ${focusedSkill} (Secondary context: ${secondarySkill})
 Target Programming Language: ${lang.toUpperCase()}
-Mode: ${mode.toUpperCase()}
+Mode: ${normMode.toUpperCase()} — ${modeDifficultyDirective}
+Fresh Domain Context (use realistic variable names from this domain): ${scenarioTheme}
 
 MANDATORY TECHNICAL ARCHETYPE FOR MCQ #${mcqIndex}:
 - Category: "${archetype.name}"
@@ -314,11 +560,12 @@ MANDATORY TECHNICAL ARCHETYPE FOR MCQ #${mcqIndex}:
 - Restriction: ${archetype.forbidden}
 ${previousBlock}
 CRITICAL COMPETENCY & UNIQUENESS CONSTRAINTS:
-1. Base this question strictly on "${focusedSkill}" in ${lang.toUpperCase()} using the "${archetype.name}" archetype above.
-2. Do NOT refer to or follow up on any candidate conversation history.
-3. Make the code snippet realistic, self-contained (6 to 14 lines), using ONLY built-in standard library constructs (no external third-party imports), and completely distinct from any previous MCQ.
-4. Trace the code execution step-by-step to compute the EXACT stdout output.
-5. Provide 4 STRICTLY UNIQUE options (A, B, C, D) — no two options may have the same text! Place the exact true output in Option "${preferredCorrectOption}" and 3 distinct, plausible distractor outputs in the other options.
+1. Write a 100% ORIGINAL code snippet using variable names/logic inspired by "${scenarioTheme}" in ${lang.toUpperCase()} testing "${archetype.name}".
+2. NEVER recycle textbook clichés like "console.log('start'); setTimeout(...); Promise.resolve()..." or "[10, 20, 30, 40, 50]" — invent fresh values, identifiers, and structure!
+3. Do NOT refer to or follow up on any candidate conversation history.
+4. Make the code snippet self-contained (6 to 14 lines), using ONLY built-in standard library constructs (no external imports), with a deterministic stdout print/console.log/SELECT output.
+5. Trace the code execution step-by-step carefully to compute the EXACT stdout output.
+6. Provide 4 STRICTLY UNIQUE options (A, B, C, D) — no two options may have the same text! Place the exact true output in Option "${preferredCorrectOption}" and 3 distinct, plausible distractor outputs in the other options.
 
 CRITICAL FORMAT INSTRUCTION:
 Return ONLY a valid, parseable JSON object without backticks, without code blocks, without markdown:
@@ -611,13 +858,23 @@ function areMcqsTooSimilar(mcqA, mcqB) {
 }
 
 /**
- * Get fallback MCQ question guaranteed to be distinct per mcqIndex
+ * Get fallback MCQ question guaranteed to be distinct per mcqIndex, mode, and prior rounds
  */
-function getFallbackCodingMcq(role = '', skills = [], mcqIndex = 1, existingMcqs = []) {
-  const lang = detectRoleLanguage(role, skills);
+function getFallbackCodingMcq(
+  role = '',
+  skills = [],
+  mcqIndex = 1,
+  existingMcqs = [],
+  { resumeText = '', mode = 'hiring', sessionSeed = '' } = {}
+) {
+  const lang = detectRoleLanguage(role, skills, resumeText, mcqIndex, mode);
   const pool = FALLBACK_MCQS[lang] || FALLBACK_MCQS.javascript;
+  const modeShift = String(mode || '').toLowerCase() === 'hiring' ? 2 : 0;
+  const seedShift = sessionSeed ? hashSeed(sessionSeed) % pool.length : 0;
+  const startOffset = (mcqIndex - 1 + modeShift + seedShift) % pool.length;
+
   for (let offset = 0; offset < pool.length; offset++) {
-    const candidate = pool[(mcqIndex - 1 + offset) % pool.length];
+    const candidate = pool[(startOffset + offset) % pool.length];
     const collides = (existingMcqs || []).some((prev) => areMcqsTooSimilar(candidate, prev));
     if (!collides) {
       return { type: 'mcq', ...candidate };
@@ -625,12 +882,13 @@ function getFallbackCodingMcq(role = '', skills = [], mcqIndex = 1, existingMcqs
   }
   return {
     type: 'mcq',
-    ...pool[(mcqIndex - 1) % pool.length]
+    ...pool[startOffset]
   };
 }
 
 module.exports = {
   detectRoleLanguage,
+  detectRoleLanguages,
   buildCodingMcqPrompt,
   getFallbackCodingMcq,
   areMcqsTooSimilar,

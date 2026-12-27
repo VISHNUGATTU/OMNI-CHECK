@@ -1,5 +1,6 @@
 const llmService = require('./llmService');
 const { CandidateAssessment, ActivityLog } = require('../models/schemas');
+const { buildPrioritizedResumeContext } = require('../utils/resumeAnalyzer');
 
 const MILESTONES = [
   { id: 1, title: 'Work Experience & Impact', focus: 'Past responsibilities, engineering ownership, and scale' },
@@ -51,7 +52,8 @@ STRICT CONVERSATIONAL RULES:
 4. Conclude gracefully if on question 15.`;
 
     const recentHistory = chatHistory.slice(-6).map(m => `${m.role.toUpperCase()}: ${m.content}`).join('\n');
-    const prompt = `CANDIDATE RESUME SUMMARY:\n${resumeText.slice(0, 1500)}\n\nJOB REQUIREMENTS:\n${jdText.slice(0, 800)}\n\nRECENT CONVERSATION:\n${recentHistory || 'No previous messages yet. Initiate interview with Milestone 1.'}\n\nAsk the next interview question for Milestone ${currentMilestone.id} (${currentMilestone.title}):`;
+    const fullResumeContext = buildPrioritizedResumeContext(resumeText, 5500);
+    const prompt = `CANDIDATE RESUME (FULL PROJECTS, EXPERIENCE & STACK):\n${fullResumeContext}\n\nJOB REQUIREMENTS:\n${jdText.slice(0, 800)}\n\nRECENT CONVERSATION:\n${recentHistory || 'No previous messages yet. Initiate interview with Milestone 1.'}\n\nAsk the next interview question for Milestone ${currentMilestone.id} (${currentMilestone.title}):`;
 
     const question = await llmService.generateText({
       prompt,

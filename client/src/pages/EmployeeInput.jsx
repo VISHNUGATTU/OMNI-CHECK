@@ -116,7 +116,12 @@ export default function EmployeeInput({
       ? String(details.companyEmployeeId || '').trim() || assignedCandidateId
       : assignedCandidateId;
 
-  const triggerMcqPrewarm = async (selectedRole, skillsList, ratingsMap = skillRatings) => {
+  const triggerMcqPrewarm = async (
+    selectedRole,
+    skillsList,
+    ratingsMap = skillRatings,
+    overrideResumeText = resumeText
+  ) => {
     if (!selectedRole || selectedRole.trim().length < 2) return;
     setMcqCacheStatus('caching');
     try {
@@ -125,6 +130,7 @@ export default function EmployeeInput({
         role: selectedRole,
         roleSkills: skillsList,
         skillRatings: ratingsMap,
+        resumeText: overrideResumeText || '',
         mode: normalizedMode,
       });
       if (res.data?.mcqs) {
@@ -260,6 +266,9 @@ export default function EmployeeInput({
       const extracted = res.data.extractedText || '';
       setResumeText(extracted);
       triggerResumeQuestionsPrewarm(extracted, role, roleSkills);
+      if (role && role.trim().length >= 2) {
+        triggerMcqPrewarm(role, roleSkills, skillRatings, extracted);
+      }
     } catch (err) {
       console.error(err);
       const serverErr = err.response?.data?.error || err.response?.data?.message || err.message;

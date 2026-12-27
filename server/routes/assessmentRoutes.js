@@ -13,6 +13,7 @@ const { MODES, DEFAULT_MODE, getModeConfig, ALL_TOPIC_DEFINITIONS, getModeTopics
 const { generateAssessmentPDF, formatReportFilename, getReportsList, REPORTS_DIR } = require('../utils/reportGenerator');
 const { computeOverallScore } = require('../utils/scoreCalculator');
 const { resolveDataFile } = require('../utils/runtimePaths');
+const { analyzeResume, buildPrioritizedResumeContext, assignTopicAnchors } = require('../utils/resumeAnalyzer');
 const { requireHrAuth, requireCandidateOrHrAuth } = require('../middleware/authMiddleware');
 const { CandidateInvite } = require('../models/schemas');
 
@@ -199,17 +200,127 @@ function registerVercelBackgroundTask(promise) {
 function persistReadyQueueAsync(state) {
   if (!state?.assessmentId) return;
   const queueSnapshot = Array.isArray(state.readyQueue) ? state.readyQueue.slice(0, 12) : [];
-  const syncPromise = supabase
-    .from('assessments')
-    .update({
-      ready_queue: queueSnapshot,
-      topic_sequence: state.topicSequence || [],
-    })
-    .eq('id', state.assessmentId)
-    .catch((err) => {
-      console.warn('[ReadyCache] Mongo ready_queue sync notice:', err.message);
-    });
+  const syncPromise = Promise.resolve(
+    supabase
+      .from('assessments')
+      .update({
+        ready_queue: queueSnapshot,
+        topic_sequence: state.topicSequence || [],
+        topic_anchors: state.topicAnchors || {},
+        prior_questions: Array.isArray(state.priorQuestions) ? state.priorQuestions.slice(0, 24) : [],
+        session_seed: state.sessionSeed || '',
+      })
+      .eq('id', state.assessmentId)
+  ).catch((err) => {
+    console.warn('[ReadyCache] Mongo ready_queue sync notice:', err?.message || err);
+  });
   registerVercelBackgroundTask(syncPromise);
+}
+
+/**
+ * Loads previously asked open-ended questions & coding MCQs from ALL earlier rounds/attempts
+ * of this candidate (matching email OR employeeId) so Hiring Mode NEVER repeats Assessment Mode
+ * questions, project angles, or MCQ snippets!
+ */
+async function loadPriorCandidateHistory({ candidateEmail = '', employeeId = '', excludeAssessmentId = '' }) {
+  const normEmail = String(candidateEmail || '').trim().toLowerCase();
+  const normEmpId = String(employeeId || '').trim().toLowerCase();
+  if (!normEmail && !normEmpId) {
+    return { priorQuestions: [], priorMcqs: [] };
+  }
+
+  try {
+    return await withTimeout(
+      (async () => {
+        const priorAssessmentIds = new Set();
+        const relatedEmpIds = new Set();
+        if (normEmpId) relatedEmpIds.add(String(employeeId).trim());
+
+        try {
+          const allInvites = (await CandidateInvite.find()) || [];
+          for (const inv of allInvites) {
+            const invEmail = String(inv.candidateEmail || '').trim().toLowerCase();
+            const invEmpId = String(inv.employeeId || '').trim().toLowerCase();
+            if (
+              (normEmail && invEmail === normEmail) ||
+              (normEmpId && invEmpId && invEmpId === normEmpId)
+            ) {
+              if (inv.assessmentId && String(inv.assessmentId) !== String(excludeAssessmentId)) {
+                priorAssessmentIds.add(String(inv.assessmentId));
+              }
+              if (inv.employeeId) relatedEmpIds.add(String(inv.employeeId).trim());
+            }
+          }
+        } catch {
+          // Non-fatal invite lookup
+        }
+
+        const pastTranscripts = [];
+
+        // Fetch assessments by related employee IDs
+        for (const empId of [...relatedEmpIds].slice(0, 4)) {
+          try {
+            const res = await supabase.from('assessments').select('*').eq('employee_id', empId);
+            const rows = Array.isArray(res?.data) ? res.data : [];
+            for (const row of rows) {
+              if (row && String(row.id) !== String(excludeAssessmentId) && Array.isArray(row.transcript)) {
+                pastTranscripts.push(...row.transcript);
+              }
+            }
+          } catch {
+            // Non-fatal
+          }
+        }
+
+        // Also fetch directly by linked invite assessmentId in case employeeId changed between rounds
+        for (const aId of [...priorAssessmentIds].slice(0, 5)) {
+          try {
+            const res = await supabase.from('assessments').select('*').eq('id', aId).single();
+            if (res?.data && Array.isArray(res.data.transcript)) {
+              pastTranscripts.push(...res.data.transcript);
+            }
+          } catch {
+            // Non-fatal
+          }
+        }
+
+        const seenQ = new Set();
+        const priorQuestions = [];
+        const priorMcqs = [];
+
+        for (const turn of pastTranscripts) {
+          if (!turn || !turn.question) continue;
+          if (turn.type === 'mcq' || String(turn.topic || '').includes('coding_mcq')) {
+            if (turn.codeSnippet) {
+              priorMcqs.push({
+                topic: turn.topic,
+                language: turn.language || 'javascript',
+                question: turn.question,
+                codeSnippet: turn.codeSnippet,
+              });
+            }
+          } else {
+            const cleanQ = String(turn.question).trim();
+            const key = cleanQ.toLowerCase().slice(0, 90);
+            if (cleanQ.length >= 15 && !seenQ.has(key)) {
+              seenQ.add(key);
+              priorQuestions.push(cleanQ);
+            }
+          }
+        }
+
+        return {
+          priorQuestions: priorQuestions.slice(-24),
+          priorMcqs: priorMcqs.slice(-12),
+        };
+      })(),
+      2500,
+      'PriorHistoryLookup'
+    );
+  } catch (err) {
+    console.warn('[PriorHistory] Non-fatal lookup skipped:', err.message);
+    return { priorQuestions: [], priorMcqs: [] };
+  }
 }
 
 function parseJsonSafely(rawText) {
@@ -444,25 +555,59 @@ function buildQuestionPrompt({
   previousAnswer,
   mode = DEFAULT_MODE,
   isInitialProbe = false,
-  topicPreviousAnswer = null
+  topicPreviousAnswer = null,
+  assignedAnchor = null,
+  alreadyAskedQuestions = [],
+  sessionSeed = '',
 }) {
-  const safeResumeText = employee?.resume_text ? employee.resume_text.substring(0, 1500) : 'Not provided';
+  // FULL prioritized resume (up to 5,500 chars) — guarantees ALL Projects, Patents, Experience & Stack are visible!
+  const safeResumeText = buildPrioritizedResumeContext(employee?.resume_text || '', 5500);
   const roleBenchmarks = getSkillsForRole(employee?.role).join(', ') || 'Standard competencies';
   const modeKey = getModeConfig(mode).id;
 
   const contextBlock = `
-=== PROFILE CONTEXT ===
+=== PROFILE & FULL RESUME CONTEXT ===
 Target Mode: ${modeKey.toUpperCase()}
+Session Seed: ${sessionSeed || Date.now()}
 Name: ${employee?.name || 'Candidate'}
 Role: ${employee?.role || 'Not specified'}
 Role Benchmark Competencies: ${roleBenchmarks}
 Work History / Background: ${employee?.hr_work_history || 'Not provided'}
 HR / Manager Review: ${employee?.hr_feedback || 'Not provided'}
-Resume Extract: ${safeResumeText}
-=======================`;
+
+${safeResumeText}
+=====================================`;
+
+  const anchorBlock =
+    isInitialProbe && assignedAnchor
+      ? `
+=== MANDATORY ASSIGNED RESUME ANCHOR FOR THIS QUESTION ===
+Target Resume Item: ${assignedAnchor.label || assignedAnchor.title}
+Specific Details to Ground Question In: ${assignedAnchor.snippet || 'Use resume stack and projects'}
+${assignedAnchor.techStack?.length ? `Technologies in this Item: ${assignedAnchor.techStack.join(', ')}` : ''}
+Required Technical Probe Lens: ${assignedAnchor.probeLens || 'Deep technical execution'}
+STRICT ANCHORING RULE:
+- You MUST explicitly name and ground your question in "${assignedAnchor.title}" (its exact architecture, library, algorithm, database, or workflow).
+- Do NOT ignore this assigned project/item and do NOT fall back to asking about a different experience entry!
+==========================================================`
+      : '';
+
+  const dedupeList = (alreadyAskedQuestions || [])
+    .map((q) => String(q || '').trim())
+    .filter((q) => q.length >= 12)
+    .slice(-18);
+
+  const antiRepetitionBlock =
+    dedupeList.length > 0
+      ? `
+=== PREVIOUSLY ASKED QUESTIONS (PRIOR ROUNDS & THIS SESSION — STRICTLY DO NOT REPEAT OR PARAPHRASE) ===
+${dedupeList.map((q, i) => `${i + 1}. ${q}`).join('\n')}
+MANDATORY NOVELTY RULE: Your question MUST explore a completely fresh technical angle, subsystem, or scenario not already covered above.
+======================================================================================================`
+      : '';
 
   // TOPIC CONTEXT ISOLATION:
-  // - First question of each topic (isInitialProbe): ZERO prior context is passed (strictly resume + role benchmarks).
+  // - First question of each topic (isInitialProbe): ZERO prior answer context (strictly full resume + assigned anchor + role benchmarks).
   // - Follow-up questions (!isInitialProbe): ONLY prior Q&As from THIS RESPECTED TOPIC are passed.
   let topicHistoryBlock = '';
   let lastTopicAnswer = null;
@@ -491,45 +636,40 @@ Candidate Previous Response on ${currentTopic.toUpperCase()}: ${topicPreviousAns
     }
   }
 
-  // Mode Specific Instructions
+  // Strongly Differentiated Mode-Specific Personas & Evaluation Depth
   let modeSpecificPrompt = '';
 
   if (modeKey === 'hiring') {
     modeSpecificPrompt = `
-INTERVIEW TYPE: CANDIDATE PRE-EMPLOYMENT INTERVIEW (HIRING MODE)
-CRITICAL CONSTRAINT: Do NOT ask any questions about employee burnout, workload exhaustion, turnover, leaving the company, or retention.
-Focus exclusively on:
-1. Verifying concrete claims, tools, and project deliverables found in their resume.
-2. Assessing technical competence and problem-solving depth against the role benchmark skills.
-3. Probing real-world engineering or domain decisions, trade-offs, and debugging experiences.
-4. Cross-functional collaboration, team communication, and giving/receiving code or design feedback.
+INTERVIEW TYPE: ROUND 2 — SENIOR TECHNICAL & SYSTEM ARCHITECTURE HIRING INTERVIEW (HIRING MODE)
+CRITICAL CONSTRAINT: Do NOT ask about employee burnout, workload exhaustion, turnover, or retention.
+THIS IS A SENIOR HIRING ROUND (DISTINCT FROM INITIAL ASSESSMENT SCREENING):
+- Do NOT ask basic textbook definitions or generic "tell me about your work" prompts.
+- Pressure-test SYSTEM DESIGN TRADE-OFFS ("why did you choose X over Y?"), 10x–100x SCALABILITY bottlenecks, PRODUCTION FAILURE MODES, SECURITY/INTEGRITY, and INDIVIDUAL ENGINEERING OWNERSHIP on their SPECIFIC RESUME PROJECTS.
+- Challenge their architecture decisions with concrete constraints (e.g., race conditions, network partitions, high throughput, memory bounds, latency budgets).
 
 ACTIVE TOPIC: "${currentTopic.toUpperCase()}"
-Topic Guidelines:
-- RESUME_VERIFICATION: Anchor in a specific project, tool, or metric from the resume. Ask what their direct individual contribution was.
-- TECHNICAL_SKILLS: Test technical mastery and depth against benchmark competencies (${roleBenchmarks}).
-- PROBLEM_SOLVING: Probe how they diagnosed and solved an unexpected technical roadblock or failure.
-- DOMAIN_DEPTH: Test architectural decisions, quality standards, and industry best practices.
-- COLLABORATION: Ask how they navigate technical disagreements with peers or align with cross-functional partners.
-- CULTURAL_ALIGNMENT: Ask how they adapt to fast-paced priorities and communicate progress transparently.`;
+Topic Guidelines (Hiring Depth):
+- RESUME_VERIFICATION: Pick the assigned resume project and pressure-test their exact individual engineering ownership, architecture rationale, and measurable latency/accuracy/scale outcomes.
+- TECHNICAL_SKILLS: Challenge architectural trade-offs and production internals of the assigned project's stack against benchmark competencies (${roleBenchmarks}).
+- PROBLEM_SOLVING: Present a realistic production failure, bottleneck, or scaling edge case tied directly to the assigned resume project and ask how they would re-architect or recover it.
+- BEHAVIORAL: Probe a tough technical disagreement, architectural compromise, or high-stakes production deadline on the assigned project/experience.
+- COLLABORATION: Probe how they defend design trade-offs in RFCs/code reviews or coordinate API/data contracts across teams.`;
   } else if (modeKey === 'assessment') {
     modeSpecificPrompt = `
-INTERVIEW TYPE: INTERNAL EMPLOYEE WORK SKILLS & PERFORMANCE APPRAISAL (ASSESSMENT MODE)
-CRITICAL CONSTRAINT: Do NOT ask about flight-risk or whether they intend to leave the company.
-Focus exclusively on:
-1. Day-to-day execution rigor, technical skills, and deliverable quality.
-2. How they resolve complex engineering/operational challenges in their current role.
-3. Code quality, architectural consistency, test coverage, and documentation.
-4. Velocity, ownership, operational efficiency, and cross-team execution.
+INTERVIEW TYPE: ROUND 1 — TECHNICAL SCREENING & HANDS-ON COMPETENCY ASSESSMENT (ASSESSMENT MODE)
+CRITICAL CONSTRAINT: Do NOT ask about flight-risk, leaving a company, or internal HR appraisal/promotion topics.
+THIS IS A HANDS-ON TECHNICAL SCREENING ROUND (DISTINCT FROM ROUND 2 HIRING ARCHITECTURE INTERVIEW):
+- Focus on PRACTICAL IMPLEMENTATION MECHANICS: how they actually built, coded, debugged, modeled data, structured APIs, or validated algorithms inside the specific resume project/item assigned above.
+- Test concrete CS/framework fundamentals, edge-case input handling, data structures, query logic, and testing rigor tied directly to their resume projects & benchmark skills (${roleBenchmarks}).
 
 ACTIVE TOPIC: "${currentTopic.toUpperCase()}"
-Topic Guidelines:
-- WORK_SKILLS: Probe routine hands-on work skills and tool fluency in their day-to-day position.
-- PROJECT_EXECUTION: Inquire into a specific milestone or system they implemented recently, asking for concrete technical details.
-- TECHNICAL_DEPTH: Challenge their approach to edge cases, system bottlenecks, or technical debt management.
-- QUALITY_EFFICIENCY: Inquire into how they measure and ensure high delivery standards without sacrificing speed.
-- COLLABORATION: Ask about their teamwork practices, knowledge sharing, or mentoring teammates.
-- SKILL_GROWTH: Probe new tools, frameworks, or methodologies they have integrated to elevate their output.`;
+Topic Guidelines (Screening & Hands-On Depth):
+- RESUME_VERIFICATION: Anchor directly on the assigned resume project and ask HOW a specific core pipeline, algorithm, or endpoint was implemented end-to-end.
+- TECHNICAL_SKILLS: Test hands-on fluency in a concrete technology/library used in the assigned project (e.g., schema design, async workers, model inference, state management, REST/auth mechanics).
+- WORK_SKILLS: Probe their concrete implementation workflow on the assigned project — input validation, unit/integration testing, error handling, and code structure.
+- PROBLEM_SOLVING: Ask how they diagnosed and fixed a concrete bug, edge case, or unexpected behavior inside the assigned project.
+- COLLABORATION: Ask how they structured clean interfaces, documentation, Git workflows, or feedback loops while building the assigned project/experience.`;
   } else if (modeKey === 'layoff') {
     modeSpecificPrompt = `
 INTERVIEW TYPE: WORKFORCE RESTRUCTURING & BUSINESS IMPACT EVALUATION (LAYOFF REVIEW MODE)
@@ -542,32 +682,31 @@ Focus exclusively on:
 
 ACTIVE TOPIC: "${currentTopic.toUpperCase()}"
 Topic Guidelines:
-- CORE_CRITICALITY: Probe the exact critical systems, databases, pipelines, or processes that depend on their specialized knowledge.
+- CORE_CRITICALITY: Probe the exact critical systems, databases, pipelines, or processes from their profile that depend on their specialized knowledge.
 - BUSINESS_IMPACT: Ask for the single most valuable business outcome or operational metric their work directly achieved.
-- VERSATILITY: Inquire how comfortably they can adapt across adjacent tech stacks, different tools, or secondary team functions.
-- OPERATIONAL_EFFICIENCY: Ask how they eliminate redundancies, automate toil, or deliver high output with minimal resources.
-- CROSS_FUNCTIONAL: Inquire into how effectively they work across department lines without requiring hand-holding.
-- RESOURCEFULNESS: Probe an instance where they resolved an urgent, high-stakes blocker completely autonomously.`;
+- VERSATILITY / ADAPTABILITY: Inquire how comfortably they can adapt across adjacent tech stacks or absorb secondary team systems.
+- WORK_SKILLS: Ask how they eliminate redundancies, automate toil, or deliver high output under lean staffing.
+- COLLABORATION / BEHAVIORAL: Probe autonomous high-stakes execution across department lines without hand-holding.`;
   } else {
-    // Retention mode (original)
+    // Retention mode
     modeSpecificPrompt = `
 INTERVIEW TYPE: TALENT RETENTION & ENGAGEMENT EVALUATION (RETENTION MODE)
 ACTIVE TOPIC TO ASSESS: "${currentTopic.toUpperCase()}"
 Topic Guidelines:
-- SKILLS: Test depth of a resume skill against role benchmarks (${roleBenchmarks}); ask for exact contribution and impact.
-- BURNOUT: Probe concrete workload stressors, frequency, pacing, and what has or has not changed.
-- ENGAGEMENT: Test motivation against a named project and ask what specifically sustains or reduces commitment.
-- ATTRITION: Probe stated career aspirations or alignment with the team using specific evidence; do not bluntly ask if they plan to quit.`;
+- TECHNICAL_SKILLS: Test technical depth and ownership on the assigned project/system against role benchmarks (${roleBenchmarks}).
+- BURNOUT: Probe concrete workload stressors, on-call/sprint pacing, and operational friction.
+- COLLABORATION / BEHAVIORAL: Probe team dynamics, manager feedback loops, and cross-team engineering support.
+- ATTRITION: Probe stated career aspirations, technical stretch opportunities, and 12–18 month alignment without bluntly asking if they plan to quit.`;
   }
 
   const TOPIC_FOCUS_MAP = {
-    technical_skills: `Probe technical mastery, system design, API architectural trade-offs, language features, and edge cases against benchmark skills (${roleBenchmarks}).`,
-    behavioral: `Probe behavioral and situational judgment: handling high-pressure project deadlines, resolving technical disagreements, handling mistakes/outages, or priority conflicts.`,
-    burnout: `Probe workload sustainability, overtime pressure, meeting cognitive overload, pacing, and whether workload distribution is manageable long-term.`,
-    collaboration: `Probe cross-functional teamwork, code review etiquette, mentoring teammates, and constructive communication across teams.`,
-    resume_verification: `Anchor on a specific project, tool, or metric from the resume. Ask for their direct individual contribution, architectural rationale, and measurable outcomes.`,
-    problem_solving: `Challenge respondent on production outage root-causes, incident triage, memory leaks, race conditions, or complex edge cases.`,
-    work_skills: `Evaluate daily hands-on engineering craft, sprint velocity, unit/integration testing discipline, and code maintenance standards.`,
+    technical_skills: `Probe hands-on technical mastery and engineering decisions tied to the assigned resume project/item and role benchmarks (${roleBenchmarks}).`,
+    behavioral: `Probe situational judgment: handling high-pressure deadlines, resolving technical disagreements, or navigating mistakes/outages on the assigned project or experience.`,
+    burnout: `Probe workload sustainability, overtime pressure, cognitive overload, pacing, and whether workload distribution is manageable long-term.`,
+    collaboration: `Probe teamwork, API/code review discipline, stakeholder alignment, and technical communication grounded in the assigned project or experience.`,
+    resume_verification: `Anchor explicitly in the assigned resume project (by name!), probing their direct individual implementation, architecture, and measurable outcomes.`,
+    problem_solving: `Challenge the candidate with a concrete failure mode, edge case, bottleneck, or debugging scenario grounded directly in the assigned resume project.`,
+    work_skills: `Evaluate hands-on engineering execution, data/API validation, testing discipline, and maintainability on the assigned project.`,
     core_criticality: `Probe mission-critical systems, databases, or operational workflows depending on their expertise, and the tangible business impact of their role.`,
     attrition: `Inquire into long-term career aspirations, professional growth opportunities, and alignment with company goals without bluntly asking if they plan to quit.`,
     adaptability: `Probe learning agility, pivoting to unfamiliar tools or stacks, and adapting when project requirements abruptly changed.`
@@ -576,11 +715,13 @@ Topic Guidelines:
   const activeTopicGuideline = TOPIC_FOCUS_MAP[currentTopic] || `Probe the respondent's concrete skills and experience in ${currentTopic.replace(/_/g, ' ')}.`;
 
   return `
-You are a rigorous, fair, and professional HR interviewer assessing evidence without superficial praise.
+You are a rigorous, fair, and deeply technical interviewer who reads the candidate's ENTIRE resume carefully (especially their Projects, Tech Stack, Patents/Research, and Experience).
 
 ${contextBlock}
+${anchorBlock}
+${antiRepetitionBlock}
 
-${topicHistoryBlock || `=== TOPIC STATUS: OPENING QUESTION (ZERO PRIOR CONTEXT) ===\nThis is the opening question for the "${currentTopic.toUpperCase()}" competency domain.\nDo NOT reference or consider any prior answers from other topics.\n=============================================================`}
+${topicHistoryBlock || `=== TOPIC STATUS: OPENING QUESTION (ZERO PRIOR ANSWER CONTEXT) ===\nThis is the opening question for the "${currentTopic.toUpperCase()}" domain.\nDo NOT reference any prior answers from other topics. Ground it strictly in the ASSIGNED RESUME ANCHOR and full resume above.\n==================================================================`}
 
 ${modeSpecificPrompt}
 
@@ -588,29 +729,28 @@ ACTIVE QUESTION TARGET TOPIC: "${currentTopic.toUpperCase()}"
 ACTIVE TOPIC MANDATE: ${activeTopicGuideline}
 
 EVIDENCE AND SPECIFICITY RULES:
-- Anchor the question in a specific project, tool, responsibility, or prior answer from this respected topic.
-- CRITICAL CONSTRAINT: Do NOT mention, refer to, or follow up on any multiple-choice or coding snippet questions. Follow up strictly on previous project, engineering, or role discussions.
-- Never invent resume details or prior answers. If details are missing, ask for a concrete example.
-- When probing a prior answer, test what the individual personally did, how they made the decision, and what measurable result followed.
-- Challenge vague or buzzword claims directly; demand concrete examples and numbers.
-- Do not repeat a question already asked.
-- Be professional and respectful. Do NOT begin with compliments, praise, or reassurances ("That's great!", "Understood!").
+- Name a SPECIFIC project, technology, architecture component, or metric from the candidate's resume (especially the ASSIGNED RESUME ANCHOR above).
+- NEVER ask generic role boilerplate when the resume lists real projects and systems.
+- CRITICAL CONSTRAINT: Do NOT mention, refer to, or follow up on any multiple-choice or coding snippet questions.
+- Never invent resume details or prior answers.
+- Do NOT repeat, paraphrase, or ask a near-duplicate of ANY question listed in PREVIOUSLY ASKED QUESTIONS.
+- Be professional and respectful. Do NOT begin with compliments, praise, or filler ("That's great!", "Impressive!", "Understood!").
 
 CRITICAL INSTRUCTION FOR THREADING:
 ${
   isInitialProbe
-    ? `This is the FIRST question for the "${currentTopic.toUpperCase()}" topic domain. Do NOT reference or consider any prior answers from other topics. Ground this question strictly on a concrete claim or skill from their resume and benchmark competencies.`
+    ? `This is the FIRST question for the "${currentTopic.toUpperCase()}" topic domain. Ground this question specifically on the ASSIGNED RESUME ANCHOR ("${assignedAnchor?.title || 'a concrete project from their resume'}") using the "${modeKey.toUpperCase()}" depth lens.`
     : lastTopicAnswer
     ? isRubbishOrNonTechnicalAnswer(lastTopicAnswer)
       ? `This is a follow-up question on "${currentTopic.toUpperCase()}". The candidate's previous response on this topic was rubbish / non-substantive: "${lastTopicAnswer}".
-You MUST begin by explicitly quoting what they typed ("${String(lastTopicAnswer).replace(/\s+/g, ' ').trim().slice(0, 35)}") and stating clearly that typing "${String(lastTopicAnswer).replace(/\s+/g, ' ').trim().slice(0, 35)}" does not provide any technical answer to the question, then demand a concrete technical explanation on "${currentTopic.replace(/_/g, ' ')}".`
+You MUST begin by explicitly quoting what they typed ("${String(lastTopicAnswer).replace(/\s+/g, ' ').trim().slice(0, 35)}") and stating clearly that typing "${String(lastTopicAnswer).replace(/\s+/g, ' ').trim().slice(0, 35)}" does not provide any technical answer to the question, then demand a concrete technical explanation on "${assignedAnchor?.title || currentTopic.replace(/_/g, ' ')}".`
       : `This is a follow-up question on "${currentTopic.toUpperCase()}". The candidate previously answered on THIS RESPECTED TOPIC:
 "${lastTopicAnswer}".
-Pressure-test this specific response: probe deeper into the exact decision, architecture, technical trade-off, or metric claimed in this answer. Do NOT reference answers from any other topic or multiple-choice question.`
+Pressure-test this specific response: probe deeper into the exact decision, architecture, edge case, trade-off, or metric claimed in this answer. Do NOT reference answers from any other topic or multiple-choice question.`
     : `Ask a focused follow-up question on "${currentTopic.toUpperCase()}".`
 }
 
-- Ask EXACTLY ONE question. No multi-part questions.
+- Ask EXACTLY ONE crisp, specific question. No multi-part lists.
 - Maximum 2 sentences total.
 - Output ONLY the raw conversational text. No markdown, no quotes, no labels.
 `;
@@ -645,8 +785,6 @@ function getGeminiErrorResponse(error) {
 const prewarmCache = new Map();
 // Active assessment session state keyed by assessmentId
 const sessionStates = new Map();
-// Role-level MCQ cache so repeat role/competency selections are instant
-const roleMcqCache = new Map();
 
 /**
  * Extracts the structured topic plan for a mode:
@@ -730,6 +868,7 @@ function getPrewarmEntry(prewarmKey, modeKey = DEFAULT_MODE) {
     const plan = buildSessionPlan(modeKey);
     prewarmCache.set(key, {
       prewarmKey: key,
+      sessionSeed: `${key}_${modeKey}_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
       role: '',
       mode: modeKey,
       resumeText: '',
@@ -741,6 +880,10 @@ function getPrewarmEntry(prewarmKey, modeKey = DEFAULT_MODE) {
       mcqTopics: plan.mcqTopics,
       totalTurns: plan.totalTurns,
       nextFirstTopicIndex: 0,
+      topicAnchors: {},
+      priorQuestions: [],
+      priorMcqs: [],
+      askedQuestions: [],
       readyQueue: [], // Ready-to-serve questions (first questions, follow-ups, MCQs)
       inFlightPromises: new Set(),
       generatedMcqTopics: new Set(),
@@ -756,34 +899,63 @@ function getPrewarmEntry(prewarmKey, modeKey = DEFAULT_MODE) {
 
 /**
  * Deterministic instant fallback question if all Gemini models time out or rate-limit,
- * guaranteeing candidates never stall or see a timeout error on any turn.
+ * anchored to the candidate's assigned resume project & tailored cleanly to the active mode.
  */
-function buildInstantFallbackQuestion({ employee, topic, isFollowUp = false, lastAnswer = null }) {
+function buildInstantFallbackQuestion({
+  employee,
+  topic,
+  isFollowUp = false,
+  lastAnswer = null,
+  assignedAnchor = null,
+  mode = 'hiring',
+}) {
   const roleName = employee?.role || 'Software Engineer';
   const cleanTopic = String(topic || 'technical_skills').replace(/_/g, ' ');
+  const anchorTitle = assignedAnchor?.title && assignedAnchor.kind !== 'role'
+    ? `"${assignedAnchor.title}"`
+    : null;
+  const anchorTech = assignedAnchor?.techStack?.length
+    ? ` (${assignedAnchor.techStack.slice(0, 3).join(', ')})`
+    : '';
+  const isHiring = String(mode || '').toLowerCase() === 'hiring';
+
   if (isFollowUp && lastAnswer && isRubbishOrNonTechnicalAnswer(lastAnswer)) {
     const shortRubbish = String(lastAnswer).replace(/\s+/g, ' ').trim().slice(0, 35);
-    return `Your previous response ("${shortRubbish}") does not provide a technical answer. For your ${roleName} role, walk through a concrete engineering scenario related to ${cleanTopic}, including the architecture decisions, edge cases, and measurable outcome.`;
+    return `Your previous response ("${shortRubbish}") does not provide a technical answer. ${
+      anchorTitle ? `Referring specifically to ${anchorTitle}, explain` : `For your ${roleName} role, explain`
+    } the exact architecture decisions, edge cases, and measurable technical outcome for ${cleanTopic}.`;
   }
+
+  if (anchorTitle && !isFollowUp) {
+    if (isHiring) {
+      return `In your project ${anchorTitle}${anchorTech}, what architectural trade-off did you make that would break first at 50x traffic, and how would you redesign that subsystem for fault tolerance and latency?`;
+    }
+    return `In your project ${anchorTitle}${anchorTech}, walk through how you implemented the core data flow and handled one tricky technical edge case or bug during development.`;
+  }
+
   const templates = {
     technical_skills: isFollowUp
-      ? `Going deeper on your previous answer for ${roleName}: what specific bottlenecks, failure modes, or scalability trade-offs did you measure in production, and how would you redesign that layer for 10x load?`
-      : `In your work as a ${roleName}, walk through the most technically demanding backend or system architecture component you built — what trade-offs did you evaluate and how did you verify correctness?`,
+      ? `Going deeper on your previous answer${anchorTitle ? ` regarding ${anchorTitle}` : ''}: what concrete bottlenecks, failure modes, or scalability trade-offs did you measure, and how would you redesign that layer?`
+      : isHiring
+      ? `As a ${roleName}, which production architectural trade-off in your most complex system was hardest to get right, and what alternative design did you reject?`
+      : `For your ${roleName} screening, walk through the core implementation, data schema, and API validation logic of the most complex project you built.`,
     behavioral: isFollowUp
-      ? `Following up on that situation: what concrete change did you introduce to prevent the issue from recurring, and how did you align stakeholders with differing priorities?`
-      : `Describe a high-stakes technical disagreement or tight production deadline you navigated as a ${roleName}. How did you prioritize scope, communicate risk, and deliver a reliable outcome?`,
+      ? `Following up on that situation: what concrete engineering change did you introduce so the issue would not recur, and how did you align stakeholders?`
+      : `Describe a high-stakes technical disagreement or tight delivery deadline you navigated${anchorTitle ? ` on ${anchorTitle}` : ` as a ${roleName}`}, and how you balanced scope versus reliability.`,
     collaboration: isFollowUp
-      ? `How do you ensure code reviews and architectural RFCs stay constructive when two engineers strongly disagree on implementation approach?`
-      : `Tell me about a time you collaborated across engineering, product, or QA to ship a complex feature for a ${roleName} deliverable. How did you handle ambiguous requirements or handoff gaps?`,
+      ? `How do you keep architectural RFCs and code reviews objective when two engineers strongly disagree on a production design?`
+      : `Tell me how you coordinated API contracts, reviews, or handoffs${anchorTitle ? ` while shipping ${anchorTitle}` : ` across engineering and product as a ${roleName}`}.`,
     resume_verification: isFollowUp
-      ? `Focusing on the core project from your resume: what exact metrics (latency, throughput, error rate, or cost) improved because of your implementation, and which part did you personally code end-to-end?`
-      : `Pick the most complex project listed on your resume and explain its end-to-end data flow, storage choices, and one non-obvious bug you diagnosed and fixed yourself.`,
+      ? `Focusing on ${anchorTitle || 'the core project from your resume'}: which exact subsystem did you code personally end-to-end, and what concrete metric improved because of your work?`
+      : `Walk through the exact end-to-end pipeline, storage model, and measurable outcomes of ${anchorTitle || 'your flagship resume project'}.`,
     problem_solving: isFollowUp
-      ? `If that same incident occurred again under peak traffic with partial observability, what diagnostic steps and rollback safeguards would you execute in the first 10 minutes?`
-      : `Walk through how you would diagnose and resolve a sudden p99 latency spike and intermittent 500 errors in a production service owned by a ${roleName}.`,
+      ? `If that same incident happened again under peak traffic with partial logs, what exact diagnostic checks and rollback safeguards would you execute in the first 10 minutes?`
+      : isHiring
+      ? `How would you diagnose and mitigate a cascading p99 latency spike and intermittent 500s across distributed services owned by a ${roleName}?`
+      : `Describe a non-obvious bug or performance bottleneck you debugged${anchorTitle ? ` in ${anchorTitle}` : ''}, including how you isolated the root cause and verified the fix.`,
     work_skills: isFollowUp
-      ? `How do you balance test coverage, maintainability, and delivery velocity when shipping iterative updates under sprint deadlines?`
-      : `Walk through your day-to-day workflow for taking a ${roleName} ticket from specification to production — including testing strategy, observability, and deployment checks.`,
+      ? `How do you balance automated test coverage, code maintainability, and sprint delivery speed when requirements shift mid-cycle?`
+      : `Walk through how you structure validation, error handling, and automated testing${anchorTitle ? ` in ${anchorTitle}` : ` in a typical ${roleName} deliverable`}.`,
     burnout: isFollowUp
       ? `What specific workflow, tooling, or workload boundary changes would most improve your long-term sustainability and engineering focus?`
       : `How has your sprint workload, on-call rotation, and context switching been over the last quarter, and what aspects currently create the most friction?`,
@@ -791,7 +963,7 @@ function buildInstantFallbackQuestion({ employee, topic, isFollowUp = false, las
       ? `What career milestones, technical ownership opportunities, or team dynamics are most decisive for your long-term growth over the next 12–18 months?`
       : `What parts of your current ${roleName} responsibilities energize you most, and where do you see the biggest opportunity for clearer career progression?`,
     core_criticality: isFollowUp
-      ? `Which downstream services or business metrics would be most impacted if your primary owned system experienced downtime, and what documentation or handover exists today?`
+      ? `Which downstream services or business metrics would be most impacted if your primary owned system experienced downtime, and what handover exists today?`
       : `Which mission-critical production systems or revenue-impacting workflows depend directly on your ownership as a ${roleName}, and how do you quantify their operational impact?`,
     adaptability: isFollowUp
       ? `Give an example of when requirements pivoted mid-delivery and you had to adopt an unfamiliar stack or architecture quickly without compromising reliability.`
@@ -804,9 +976,17 @@ function buildInstantFallbackQuestion({ employee, topic, isFollowUp = false, las
 }
 
 /**
- * Generates an Initial ("First") Question for a conversational topic (ZERO prior answer context, strictly from resume & role skills)
+ * Generates an Initial ("First") Question for a conversational topic anchored to its assigned
+ * resume project/item, with full cross-round anti-repetition context.
  */
-async function generateFirstQuestionForTopic({ employee, topic, sessionMode }) {
+async function generateFirstQuestionForTopic({
+  employee,
+  topic,
+  sessionMode,
+  assignedAnchor = null,
+  alreadyAskedQuestions = [],
+  sessionSeed = '',
+}) {
   try {
     const prompt = buildQuestionPrompt({
       employee,
@@ -816,9 +996,12 @@ async function generateFirstQuestionForTopic({ employee, topic, sessionMode }) {
       previousAnswer: null,
       mode: sessionMode,
       isInitialProbe: true,
-      topicPreviousAnswer: null
+      topicPreviousAnswer: null,
+      assignedAnchor,
+      alreadyAskedQuestions,
+      sessionSeed,
     });
-    const questionRaw = (await generateWithFallback(prompt, { timeoutMs: 8500 })).trim();
+    const questionRaw = (await generateWithFallback(prompt, { timeoutMs: 8500, temperature: 0.85 })).trim();
     const questionText = questionRaw.replace(/^"|"$/g, '');
     if (!questionText) throw new Error('Empty generated question');
     return {
@@ -826,6 +1009,7 @@ async function generateFirstQuestionForTopic({ employee, topic, sessionMode }) {
       type: 'open_ended',
       isFollowUp: false,
       question: questionText,
+      anchorTitle: assignedAnchor?.title || '',
       mode: sessionMode
     };
   } catch (err) {
@@ -834,7 +1018,14 @@ async function generateFirstQuestionForTopic({ employee, topic, sessionMode }) {
       topic,
       type: 'open_ended',
       isFollowUp: false,
-      question: buildInstantFallbackQuestion({ employee, topic, isFollowUp: false }),
+      question: buildInstantFallbackQuestion({
+        employee,
+        topic,
+        isFollowUp: false,
+        assignedAnchor,
+        mode: sessionMode,
+      }),
+      anchorTitle: assignedAnchor?.title || '',
       mode: sessionMode
     };
   }
@@ -843,7 +1034,15 @@ async function generateFirstQuestionForTopic({ employee, topic, sessionMode }) {
 /**
  * Generates a Follow-Up Question for a conversational topic by processing previous answer context of that same topic
  */
-async function generateFollowUpQuestionForTopic({ employee, topic, transcript, sessionMode }) {
+async function generateFollowUpQuestionForTopic({
+  employee,
+  topic,
+  transcript,
+  sessionMode,
+  assignedAnchor = null,
+  alreadyAskedQuestions = [],
+  sessionSeed = '',
+}) {
   const topicTranscript = (transcript || []).filter(
     (t) => t.topic === topic && t.answer && t.type !== 'mcq'
   );
@@ -860,14 +1059,24 @@ async function generateFollowUpQuestionForTopic({ employee, topic, transcript, s
       previousAnswer: lastAnswer,
       mode: sessionMode,
       isInitialProbe: false,
-      topicPreviousAnswer: lastAnswer
+      topicPreviousAnswer: lastAnswer,
+      assignedAnchor,
+      alreadyAskedQuestions,
+      sessionSeed,
     });
-    const questionRaw = (await generateWithFallback(prompt, { timeoutMs: 8500 })).trim();
+    const questionRaw = (await generateWithFallback(prompt, { timeoutMs: 8500, temperature: 0.82 })).trim();
     questionText = questionRaw.replace(/^"|"$/g, '');
     if (!questionText) throw new Error('Empty follow-up question');
   } catch (err) {
     console.warn(`[QuestionGen] Instant fallback used for FollowUp:${topic}:`, err.message);
-    questionText = buildInstantFallbackQuestion({ employee, topic, isFollowUp: true, lastAnswer });
+    questionText = buildInstantFallbackQuestion({
+      employee,
+      topic,
+      isFollowUp: true,
+      lastAnswer,
+      assignedAnchor,
+      mode: sessionMode,
+    });
   }
 
   // If the previous answer on this topic was rubbish (e.g. "ok", "wety"), guarantee that the follow-up
@@ -887,50 +1096,74 @@ async function generateFollowUpQuestionForTopic({ employee, topic, transcript, s
     type: 'open_ended',
     isFollowUp: true,
     question: questionText,
+    anchorTitle: assignedAnchor?.title || '',
     mode: sessionMode
   };
 }
 
 /**
- * Generates a Coding MCQ strictly from selected skill competencies (NO follow-up context),
- * ensuring each MCQ in the session tests a distinct coding archetype and does not duplicate previous MCQs.
+ * Generates a FRESH, mode-tiered Coding MCQ from candidate skills + resume stack (ZERO cross-session static cache),
+ * checking against BOTH current-session MCQs AND prior-round MCQs so Hiring NEVER repeats Assessment MCQs!
  */
-async function generateMcqQuestion({ role, skills, mcqTopic, mcqIndex, sessionMode, previousMcqs = [] }) {
-  const roleCacheKey = `${(role || '').toLowerCase().trim()}::${(skills || []).slice(0, 4).join(',')}::${sessionMode}::${mcqTopic}::${mcqIndex}`;
-  if (roleMcqCache.has(roleCacheKey)) {
-    const cachedMcq = roleMcqCache.get(roleCacheKey);
-    const conflict = previousMcqs.some((prev) => areMcqsTooSimilar(prev, cachedMcq));
-    if (!conflict) {
-      return { ...cachedMcq, topic: mcqTopic };
+async function generateMcqQuestion({
+  role,
+  skills,
+  resumeText = '',
+  mcqTopic,
+  mcqIndex,
+  sessionMode,
+  previousMcqs = [],
+  sessionSeed = '',
+}) {
+  let mcqData = null;
+
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    try {
+      const mcqPrompt = buildCodingMcqPrompt({
+        role,
+        skills,
+        resumeText,
+        mcqIndex,
+        mode: sessionMode,
+        previousMcqs,
+        sessionSeed: `${sessionSeed || Date.now()}_try${attempt}`,
+      });
+      const generatedRaw = await generateWithFallback(mcqPrompt, {
+        temperature: attempt === 0 ? 0.8 : 0.92,
+        timeoutMs: 9000,
+      });
+      const candidate = parseJsonSafely(generatedRaw);
+      if (!candidate.codeSnippet || !Array.isArray(candidate.options) || candidate.options.length < 4) {
+        throw new Error('Incomplete MCQ structure');
+      }
+      if (previousMcqs.some((prev) => areMcqsTooSimilar(prev, candidate))) {
+        if (attempt === 0) {
+          console.warn(`[MCQ] Attempt 1 for ${mcqTopic} resembled a prior MCQ; regenerating with fresh archetype...`);
+          continue;
+        }
+        throw new Error(`Generated MCQ #${mcqIndex} was too similar to an earlier MCQ`);
+      }
+      mcqData = candidate;
+      break;
+    } catch (genErr) {
+      if (attempt === 1) {
+        console.warn(`AI MCQ #${mcqIndex} fallback used:`, genErr.message);
+      }
     }
   }
 
-  let mcqData = null;
-  try {
-    const mcqPrompt = buildCodingMcqPrompt({
-      role,
-      skills,
-      mcqIndex,
+  if (!mcqData) {
+    mcqData = getFallbackCodingMcq(role, skills, mcqIndex, previousMcqs, {
+      resumeText,
       mode: sessionMode,
-      previousMcqs
+      sessionSeed,
     });
-    const generatedRaw = await generateWithFallback(mcqPrompt, { temperature: 0.65 });
-    mcqData = parseJsonSafely(generatedRaw);
-    if (!mcqData.codeSnippet || !Array.isArray(mcqData.options) || mcqData.options.length < 4) {
-      throw new Error('Incomplete MCQ structure');
-    }
-    if (previousMcqs.some((prev) => areMcqsTooSimilar(prev, mcqData))) {
-      throw new Error(`Generated MCQ #${mcqIndex} was too similar to an earlier MCQ in the session`);
-    }
-  } catch (genErr) {
-    console.warn(`AI MCQ #${mcqIndex} fallback used:`, genErr.message);
-    mcqData = getFallbackCodingMcq(role, skills, mcqIndex, previousMcqs);
   }
 
   // Deterministically verify code output and deduplicate options so correctOption is 100% accurate
   mcqData = verifyAndNormalizeMcq(mcqData);
 
-  const formatted = {
+  return {
     topic: mcqTopic,
     type: 'mcq',
     isFollowUp: false,
@@ -942,8 +1175,6 @@ async function generateMcqQuestion({ role, skills, mcqTopic, mcqIndex, sessionMo
     explanation: mcqData.explanation || '',
     mode: sessionMode
   };
-  roleMcqCache.set(roleCacheKey, formatted);
-  return formatted;
 }
 
 /**
@@ -956,7 +1187,11 @@ function enqueueGenerationTask(state, taskFn, label = 'Task') {
       const qObj = await withTimeout(taskFn(), 14000, label);
       if (qObj && qObj.question) {
         state.readyQueue.push(qObj);
-        console.log(`[ReadyCache] +1 cached (${label} -> ${qObj.topic}). Ready cache size: ${state.readyQueue.length}`);
+        if (qObj.type !== 'mcq') {
+          if (!Array.isArray(state.askedQuestions)) state.askedQuestions = [];
+          state.askedQuestions.push(qObj.question);
+        }
+        console.log(`[ReadyCache] +1 cached (${label} -> ${qObj.topic}${qObj.anchorTitle ? ` [${qObj.anchorTitle}]` : ''}). Ready cache size: ${state.readyQueue.length}`);
         persistReadyQueueAsync(state);
       }
       return qObj;
@@ -975,11 +1210,11 @@ function enqueueGenerationTask(state, taskFn, label = 'Task') {
 
 /**
  * Enqueues generation of all MCQs for the session sequentially in the background so each MCQ
- * passes all previously generated MCQs in previousMcqs and guarantees non-overlapping questions.
+ * avoids ALL prior-round MCQs AND previously generated MCQs in this session.
  */
-function enqueueSessionMcqs({ state, role, skills, sessionMode }) {
+function enqueueSessionMcqs({ state, role, skills, resumeText = '', sessionMode }) {
   const mcqTopics = state.mcqTopics && state.mcqTopics.length > 0 ? state.mcqTopics : ['coding_mcq_1', 'coding_mcq_2'];
-  const skillsSig = (skills || []).slice(0, 4).join(',');
+  const skillsSig = `${(skills || []).slice(0, 4).join(',')}::${resumeText ? 'withResume' : 'noResume'}`;
   const topicsToGenerate = [];
 
   mcqTopics.forEach((mcqTopic, idx) => {
@@ -997,24 +1232,27 @@ function enqueueSessionMcqs({ state, role, skills, sessionMode }) {
     try {
       for (const { mcqTopic, mcqIndex } of topicsToGenerate) {
         const existingMcqs = [
+          ...(state.priorMcqs || []),
           ...(state.generatedMcqList || []),
           ...state.readyQueue.filter((q) => q.type === 'mcq')
         ];
-        console.log(`[Prewarm MCQs] Generating ${mcqTopic} (Archetype #${mcqIndex}) from skills (${skillsSig})...`);
+        console.log(`[Prewarm MCQs] Generating fresh ${sessionMode} ${mcqTopic} (Index #${mcqIndex}) avoiding ${existingMcqs.length} prior MCQ(s)...`);
         const mcqObj = await generateMcqQuestion({
           role: role || 'Software Engineer',
           skills,
+          resumeText: resumeText || state.resumeText || '',
           mcqTopic,
           mcqIndex,
           sessionMode,
-          previousMcqs: existingMcqs
+          previousMcqs: existingMcqs,
+          sessionSeed: state.sessionSeed || '',
         });
         if (mcqObj && mcqObj.question) {
           if (!state.generatedMcqList) state.generatedMcqList = [];
           state.generatedMcqList.push(mcqObj);
           state.readyQueue = state.readyQueue.filter((q) => q.topic !== mcqTopic);
           state.readyQueue.push(mcqObj);
-          console.log(`[ReadyCache] +1 cached (MCQ:${mcqTopic} -> ${mcqObj.topic}). Ready cache size: ${state.readyQueue.length}`);
+          console.log(`[ReadyCache] +1 cached (MCQ:${mcqTopic} -> ${mcqObj.language}). Ready cache size: ${state.readyQueue.length}`);
           persistReadyQueueAsync(state);
         }
       }
@@ -1125,6 +1363,13 @@ function scheduleTurnBackgroundGeneration({ state, employee, transcript, answere
     return;
   }
 
+  // Collect all already-asked questions (prior rounds + this session's transcript + queued questions)
+  const getCombinedAsked = () => [
+    ...(state.priorQuestions || []),
+    ...(transcript || []).filter((t) => t.type !== 'mcq' && t.question).map((t) => t.question),
+    ...(state.askedQuestions || []),
+  ];
+
   // 1. If a conversational question was just answered (NOT an MCQ), process its answer and generate its follow-up
   if (answeredTurn && answeredTurn.type !== 'mcq' && answeredTurn.answer) {
     const prevTopic = answeredTurn.topic;
@@ -1141,27 +1386,33 @@ function scheduleTurnBackgroundGeneration({ state, employee, transcript, answere
             employee,
             topic: prevTopic,
             transcript,
-            sessionMode: state.mode
+            sessionMode: state.mode,
+            assignedAnchor: state.topicAnchors?.[prevTopic] || null,
+            alreadyAskedQuestions: getCombinedAsked(),
+            sessionSeed: state.sessionSeed || '',
           }),
         `Follow-Up:${prevTopic}`
       );
     }
   }
 
-  // 2. If there are still un-created First Questions of topics, create the next topic's First Question (without previous context)
+  // 2. If there are still un-created First Questions of topics, create the next topic's First Question (anchored to its unique resume project!)
   while (state.nextFirstTopicIndex < state.distinctTopics.length) {
     const nextTopic = state.distinctTopics[state.nextFirstTopicIndex];
     state.nextFirstTopicIndex += 1;
     if (!state.startedFirstTopics.has(nextTopic)) {
       state.startedFirstTopics.add(nextTopic);
-      console.log(`[Pipeline] Creating First Question of topic #${state.nextFirstTopicIndex} ("${nextTopic}") without previous context`);
+      console.log(`[Pipeline] Creating First Question of topic #${state.nextFirstTopicIndex} ("${nextTopic}") anchored on "${state.topicAnchors?.[nextTopic]?.title || 'resume'}"`);
       enqueueGenerationTask(
         state,
         () =>
           generateFirstQuestionForTopic({
             employee,
             topic: nextTopic,
-            sessionMode: state.mode
+            sessionMode: state.mode,
+            assignedAnchor: state.topicAnchors?.[nextTopic] || null,
+            alreadyAskedQuestions: getCombinedAsked(),
+            sessionSeed: state.sessionSeed || '',
           }),
         `FirstQ:${nextTopic}`
       );
@@ -1192,7 +1443,10 @@ function scheduleTurnBackgroundGeneration({ state, employee, transcript, answere
               employee,
               topic,
               transcript,
-              sessionMode: state.mode
+              sessionMode: state.mode,
+              assignedAnchor: state.topicAnchors?.[topic] || null,
+              alreadyAskedQuestions: getCombinedAsked(),
+              sessionSeed: state.sessionSeed || '',
             }),
           `Follow-Up:${topic}`
         );
@@ -1340,14 +1594,27 @@ router.post('/employee/parse-resume', upload.single('resume'), async (req, res) 
 // PRE-ASSESSMENT CACHING ROUTES (RESUME 2 TOPICS & SKILL MCQs)
 // -------------------------------------------------------------
 
-// A. Generate MCQs when user selects skill competencies / role (NO follow-up context)
+// A. Generate MCQs when user selects skill competencies / role / resume (NO follow-up context, avoids prior rounds!)
 router.post('/employee/prewarm-mcqs', async (req, res) => {
   try {
-    const { prewarmKey, role, roleSkills, skillRatings, mode } = req.body;
+    const { prewarmKey, role, roleSkills, skillRatings, resumeText, mode } = req.body;
     const selectedMode = (mode && MODES[mode]) ? mode : getActiveMode();
     const entry = getPrewarmEntry(prewarmKey, selectedMode);
 
     if (role) entry.role = role;
+    if (resumeText && String(resumeText).trim().length >= 20) {
+      entry.resumeText = String(resumeText);
+    }
+
+    // Load prior-round MCQs for this candidate so Hiring Mode never repeats Assessment Mode MCQs
+    if (entry.priorMcqs.length === 0 && (req.candidateUser?.email || req.candidateUser?.employeeId)) {
+      const history = await loadPriorCandidateHistory({
+        candidateEmail: req.candidateUser?.email || '',
+        employeeId: req.candidateUser?.employeeId || '',
+      });
+      entry.priorQuestions = history.priorQuestions;
+      entry.priorMcqs = history.priorMcqs;
+    }
 
     // Prioritize skills that the user explicitly rated/selected on the Skills Competencies page
     const ratedSkillNames =
@@ -1370,6 +1637,7 @@ router.post('/employee/prewarm-mcqs', async (req, res) => {
       state: entry,
       role: entry.role || 'Software Engineer',
       skills: effectiveSkills,
+      resumeText: entry.resumeText || '',
       sessionMode: selectedMode
     });
 
@@ -1387,12 +1655,26 @@ router.post('/employee/prewarm-mcqs', async (req, res) => {
   }
 });
 
-// B. Right after Resume is uploaded: generate First Question of the FIRST TWO topics from resume and store in cache
+// B. Right after Resume is uploaded: parse ALL Projects/Experience/Patents, load prior rounds to avoid repeats,
+//    assign a DIFFERENT resume project/anchor to every topic, and prewarm first 4 topics in parallel!
 router.post('/employee/prewarm-questions', async (req, res) => {
   try {
     const { prewarmKey, employeeId, name, role, roleSkills, resumeText, mode } = req.body;
     const selectedMode = (mode && MODES[mode]) ? mode : getActiveMode();
-    const plan = buildSessionPlan(selectedMode);
+
+    let inviteDispersedTopics = null;
+    if (req.candidateUser?.inviteId) {
+      try {
+        const inviteRecord = await CandidateInvite.findById(req.candidateUser.inviteId);
+        if (Array.isArray(inviteRecord?.dispersedTopics) && inviteRecord.dispersedTopics.length > 0) {
+          inviteDispersedTopics = inviteRecord.dispersedTopics;
+        }
+      } catch {
+        // Fallback to mode defaults
+      }
+    }
+
+    const plan = buildSessionPlan(selectedMode, inviteDispersedTopics);
     const entry = getPrewarmEntry(prewarmKey, selectedMode);
 
     entry.role = role || entry.role || 'Software Engineer';
@@ -1403,13 +1685,36 @@ router.post('/employee/prewarm-questions', async (req, res) => {
     entry.mcqTopics = plan.mcqTopics;
     entry.totalTurns = plan.totalTurns;
 
+    // Load cross-round history (e.g., Assessment Round questions) so Hiring Round NEVER repeats them!
+    const history = await loadPriorCandidateHistory({
+      candidateEmail: req.candidateUser?.email || '',
+      employeeId: employeeId || req.candidateUser?.employeeId || '',
+    });
+    entry.priorQuestions = history.priorQuestions;
+    entry.priorMcqs = history.priorMcqs;
+
     // If resume changed, reset conversational first questions while preserving cached MCQs
     if (resumeText && entry.resumeText !== resumeText) {
       entry.resumeText = resumeText;
       entry.readyQueue = entry.readyQueue.filter((q) => q.type === 'mcq');
       entry.startedFirstTopics.clear();
       entry.nextFirstTopicIndex = 0;
+      entry.askedQuestions = [];
     }
+
+    // Parse FULL resume into structured Projects / Experience / Patents and assign UNIQUE anchors per topic!
+    const parsedResume = analyzeResume(resumeText || entry.resumeText || '');
+    entry.topicAnchors = assignTopicAnchors({
+      parsedResume,
+      distinctTopics: entry.distinctTopics,
+      mode: selectedMode,
+      sessionSeed: entry.sessionSeed,
+      priorQuestions: entry.priorQuestions,
+    });
+
+    console.log(
+      `[Prewarm Resume] Parsed ${parsedResume.projects.length} project(s), ${parsedResume.experiences.length} experience(s), ${parsedResume.researchAndPatents.length} patent/research item(s); avoiding ${entry.priorQuestions.length} prior-round question(s).`
+    );
 
     const employeeObj = {
       id: employeeId || 'PREWARM',
@@ -1418,7 +1723,7 @@ router.post('/employee/prewarm-questions', async (req, res) => {
       resume_text: resumeText || entry.resumeText || ''
     };
 
-    // Pre-generate up to 4 distinct conversational topic First Questions in parallel while candidate finishes Steps 2-4
+    // Pre-generate up to 4 distinct conversational topic First Questions in parallel, EACH anchored to a DIFFERENT resume project/item!
     const prewarmLimit = Math.min(4, entry.distinctTopics.length);
     const firstPromises = [];
 
@@ -1427,14 +1732,18 @@ router.post('/employee/prewarm-questions', async (req, res) => {
       entry.nextFirstTopicIndex += 1;
       if (!entry.startedFirstTopics.has(topic)) {
         entry.startedFirstTopics.add(topic);
-        console.log(`[Prewarm Resume] Generating First Question of Topic #${entry.nextFirstTopicIndex} ("${topic}") from resume...`);
+        const assignedAnchor = entry.topicAnchors[topic] || null;
+        console.log(`[Prewarm Resume] Generating ${selectedMode} FirstQ Topic #${entry.nextFirstTopicIndex} ("${topic}") -> Anchor: "${assignedAnchor?.title || 'role'}"`);
         const p = enqueueGenerationTask(
           entry,
           () =>
             generateFirstQuestionForTopic({
               employee: employeeObj,
               topic,
-              sessionMode: selectedMode
+              sessionMode: selectedMode,
+              assignedAnchor,
+              alreadyAskedQuestions: entry.priorQuestions,
+              sessionSeed: entry.sessionSeed,
             }),
           `ResumeFirstQ:${topic}`
         );
@@ -1451,6 +1760,7 @@ router.post('/employee/prewarm-questions', async (req, res) => {
       status: 'cached',
       prewarmKey: entry.prewarmKey,
       mode: selectedMode,
+      parsedProjectsCount: parsedResume.projects.length,
       cachedQuestionCount: entry.readyQueue.length,
       inFlightCount: entry.inFlightPromises.size
     });
@@ -1631,10 +1941,40 @@ router.post('/employee/start', async (req, res) => {
 
     // Transfer prewarmed state (or create fresh session state) for this assessmentId
     const prewarmEntry = prewarmKey ? prewarmCache.get(prewarmKey) : null;
+    const sessionSeed =
+      prewarmEntry?.sessionSeed ||
+      `sess_${assessmentData.id}_${selectedMode}_${Date.now()}`;
+
+    let priorQuestions = Array.isArray(prewarmEntry?.priorQuestions) ? [...prewarmEntry.priorQuestions] : [];
+    let priorMcqs = Array.isArray(prewarmEntry?.priorMcqs) ? [...prewarmEntry.priorMcqs] : [];
+    if (priorQuestions.length === 0 && priorMcqs.length === 0) {
+      const history = await loadPriorCandidateHistory({
+        candidateEmail: req.candidateUser?.email || '',
+        employeeId,
+        excludeAssessmentId: assessmentData.id,
+      });
+      priorQuestions = history.priorQuestions;
+      priorMcqs = history.priorMcqs;
+    }
+
+    const parsedResume = analyzeResume(enrichedResumeText);
+    const topicAnchors =
+      prewarmEntry?.topicAnchors && Object.keys(prewarmEntry.topicAnchors).length > 0
+        ? { ...prewarmEntry.topicAnchors }
+        : assignTopicAnchors({
+            parsedResume,
+            distinctTopics: plan.distinctTopics,
+            mode: selectedMode,
+            sessionSeed,
+            priorQuestions,
+          });
+
     const sessionState = {
       assessmentId: assessmentData.id,
+      sessionSeed,
       mode: selectedMode,
       role: role || prewarmEntry?.role || 'Software Engineer',
+      resumeText: enrichedResumeText,
       topicSequence: plan.topicSequence,
       distinctTopics: plan.distinctTopics,
       followUpsNeeded: { ...plan.followUpsNeeded },
@@ -1642,6 +1982,10 @@ router.post('/employee/start', async (req, res) => {
       mcqTopics: plan.mcqTopics,
       totalTurns: plan.totalTurns,
       nextFirstTopicIndex: prewarmEntry ? prewarmEntry.nextFirstTopicIndex : 0,
+      topicAnchors,
+      priorQuestions,
+      priorMcqs,
+      askedQuestions: prewarmEntry ? [...(prewarmEntry.askedQuestions || [])] : [],
       readyQueue: prewarmEntry ? [...prewarmEntry.readyQueue] : [],
       inFlightPromises: prewarmEntry ? prewarmEntry.inFlightPromises : new Set(),
       generatedMcqTopics: prewarmEntry ? prewarmEntry.generatedMcqTopics : new Set(),
@@ -1664,6 +2008,7 @@ router.post('/employee/start', async (req, res) => {
         state: sessionState,
         role: role || 'Software Engineer',
         skills: benchmarkSkills,
+        resumeText: enrichedResumeText,
         sessionMode: selectedMode
       });
     }
@@ -1681,7 +2026,13 @@ router.post('/employee/start', async (req, res) => {
             generateFirstQuestionForTopic({
               employee: employeeObj,
               topic,
-              sessionMode: selectedMode
+              sessionMode: selectedMode,
+              assignedAnchor: sessionState.topicAnchors[topic] || null,
+              alreadyAskedQuestions: [
+                ...sessionState.priorQuestions,
+                ...sessionState.askedQuestions,
+              ],
+              sessionSeed: sessionState.sessionSeed,
             }),
           `StartFirstQ:${topic}`
         );
@@ -1702,7 +2053,13 @@ router.post('/employee/start', async (req, res) => {
       firstQuestionData = await generateFirstQuestionForTopic({
         employee: employeeObj,
         topic: fallbackTopic,
-        sessionMode: selectedMode
+        sessionMode: selectedMode,
+        assignedAnchor: sessionState.topicAnchors[fallbackTopic] || null,
+        alreadyAskedQuestions: [
+          ...sessionState.priorQuestions,
+          ...sessionState.askedQuestions,
+        ],
+        sessionSeed: sessionState.sessionSeed,
       });
     }
 
@@ -1734,6 +2091,9 @@ router.post('/employee/start', async (req, res) => {
         transcript: initialTranscript,
         ready_queue: sessionState.readyQueue.slice(0, 12),
         topic_sequence: sessionState.topicSequence,
+        topic_anchors: sessionState.topicAnchors,
+        prior_questions: sessionState.priorQuestions.slice(0, 24),
+        session_seed: sessionState.sessionSeed,
       })
       .eq('id', assessmentData.id);
 
@@ -1795,10 +2155,25 @@ router.post('/assessment/next-question', async (req, res) => {
         nextIdx += 1;
       }
 
+      const hydratedSeed = assessment.session_seed || `hyd_${assessmentId}_${sessionMode}`;
+      const hydratedPriorQ = Array.isArray(assessment.prior_questions) ? assessment.prior_questions : [];
+      const hydratedAnchors =
+        assessment.topic_anchors && Object.keys(assessment.topic_anchors).length > 0
+          ? assessment.topic_anchors
+          : assignTopicAnchors({
+              parsedResume: analyzeResume(employee?.resume_text || ''),
+              distinctTopics: plan.distinctTopics,
+              mode: sessionMode,
+              sessionSeed: hydratedSeed,
+              priorQuestions: hydratedPriorQ,
+            });
+
       sessionState = {
         assessmentId,
+        sessionSeed: hydratedSeed,
         mode: sessionMode,
         role: employee?.role || 'Software Engineer',
+        resumeText: employee?.resume_text || '',
         topicSequence: plan.topicSequence,
         distinctTopics: plan.distinctTopics,
         followUpsNeeded: { ...plan.followUpsNeeded },
@@ -1806,6 +2181,12 @@ router.post('/assessment/next-question', async (req, res) => {
         mcqTopics: plan.mcqTopics,
         totalTurns: plan.totalTurns,
         nextFirstTopicIndex: nextIdx,
+        topicAnchors: hydratedAnchors,
+        priorQuestions: hydratedPriorQ,
+        priorMcqs: [],
+        askedQuestions: (assessment.transcript || [])
+          .filter((t) => t.type !== 'mcq' && t.question)
+          .map((t) => t.question),
         readyQueue: hydratedQueue,
         inFlightPromises: new Set(),
         generatedMcqTopics: new Set(),
@@ -1874,17 +2255,27 @@ router.post('/assessment/next-question', async (req, res) => {
     // Fast on-demand generation ONLY if cache was empty and no in-flight task yielded within 3.5s
     if (!questionData) {
       const fallbackTopic = plan.topicSequence[currentTurn] || sessionState.distinctTopics[0] || 'technical_skills';
+      const combinedAsked = [
+        ...(sessionState.priorQuestions || []),
+        ...transcript.filter((t) => t.type !== 'mcq' && t.question).map((t) => t.question),
+        ...(sessionState.askedQuestions || []),
+      ];
       if (fallbackTopic.includes('coding_mcq')) {
         const mcqMatch = fallbackTopic.match(/(\d+)$/);
         const fallbackMcqIndex = mcqMatch ? parseInt(mcqMatch[1], 10) : 1;
-        const previousTranscriptMcqs = transcript.filter((t) => t.type === 'mcq');
+        const previousTranscriptMcqs = [
+          ...(sessionState.priorMcqs || []),
+          ...transcript.filter((t) => t.type === 'mcq'),
+        ];
         questionData = await generateMcqQuestion({
           role: employee?.role || 'Software Engineer',
           skills: getSkillsForRole(employee?.role),
+          resumeText: employee?.resume_text || '',
           mcqTopic: fallbackTopic,
           mcqIndex: fallbackMcqIndex,
           sessionMode,
-          previousMcqs: previousTranscriptMcqs
+          previousMcqs: previousTranscriptMcqs,
+          sessionSeed: sessionState.sessionSeed || '',
         });
       } else {
         const alreadyAskedOnTopic = transcript.some(
@@ -1895,12 +2286,18 @@ router.post('/assessment/next-question', async (req, res) => {
               employee,
               topic: fallbackTopic,
               transcript,
-              sessionMode
+              sessionMode,
+              assignedAnchor: sessionState.topicAnchors?.[fallbackTopic] || null,
+              alreadyAskedQuestions: combinedAsked,
+              sessionSeed: sessionState.sessionSeed || '',
             })
           : await generateFirstQuestionForTopic({
               employee,
               topic: fallbackTopic,
-              sessionMode
+              sessionMode,
+              assignedAnchor: sessionState.topicAnchors?.[fallbackTopic] || null,
+              alreadyAskedQuestions: combinedAsked,
+              sessionSeed: sessionState.sessionSeed || '',
             });
       }
     }
@@ -2462,6 +2859,8 @@ router.post('/assessment/evaluate', async (req, res) => {
 
     const qualityAudit = auditTranscriptResponses(transcript);
 
+    const evalResumeContext = buildPrioritizedResumeContext(employee?.resume_text || '', 5500);
+
     let evaluationPrompt = '';
 
     if (sessionMode === 'hiring') {
@@ -2469,7 +2868,7 @@ router.post('/assessment/evaluate', async (req, res) => {
 You are an expert technical recruiter and executive hiring committee lead.
 Candidate: ${employee?.name || 'Unknown'} (Applying for: ${employee?.role || 'Unknown'})
 Expected Benchmark Skills: ${skillsString}
-Resume Extract: ${employee?.resume_text ? employee.resume_text.slice(0, 1500) : 'None provided'}${mcqSummaryForPrompt}${qualityAudit.promptAuditSummary}
+Resume (Full Projects, Experience & Stack): ${evalResumeContext}${mcqSummaryForPrompt}${qualityAudit.promptAuditSummary}
 Interview Transcript: ${JSON.stringify(transcript)}
 
 Perform a rigorous evaluation of the candidate's verified skills, real-world project contributions, and team collaboration based STRICTLY on their interview answers.
@@ -2507,7 +2906,7 @@ Output ONLY a valid raw JSON object (strictly no markdown, no code blocks):
 You are a senior technical assessor evaluating a candidate's structured technical & skill assessment.
 Candidate: ${employee?.name || 'Unknown'} (Track / Role: ${employee?.role || 'Unknown'})
 Expected Benchmark Skills: ${skillsString}
-Resume / Academic Profile: ${employee?.resume_text ? employee.resume_text.slice(0, 1500) : 'None provided'}${mcqSummaryForPrompt}${qualityAudit.promptAuditSummary}
+Resume / Projects & Profile: ${evalResumeContext}${mcqSummaryForPrompt}${qualityAudit.promptAuditSummary}
 Assessment Transcript: ${JSON.stringify(transcript)}
 
 Evaluate the candidate's technical fundamentals, problem solving, code comprehension, and practical readiness based STRICTLY on their assessment answers.
@@ -2588,7 +2987,7 @@ Output ONLY a valid raw JSON object (strictly no markdown, no code blocks):
       evaluationPrompt = `
 Employee: ${employee?.name || 'Unknown'} (Role: ${employee?.role || 'Unknown'})
 Expected Benchmark Skills for this Role: ${skillsString}
-Resume: ${employee?.resume_text ? employee.resume_text.slice(0, 1000) : 'None'}
+Resume (Full Projects, Experience & Stack): ${evalResumeContext}
 HR Work History: ${employee?.hr_work_history || 'None'}
 HR Feedback: ${employee?.hr_feedback || 'None'}${mcqSummaryForPrompt}${qualityAudit.promptAuditSummary}
 
