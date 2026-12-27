@@ -221,7 +221,7 @@ function UnifiedEcosystemScene({ uid }) {
       <g filter={`url(#sh-${uid})`}>
         <rect x="444" y="288" width="172" height="88" rx="15" fill="#FFFFFF" stroke="#E7E4DC" strokeWidth="1.4" />
         <text x="458" y="310" fill="#141311" fontSize="8.5" fontFamily="monospace" fontWeight="bold">03 • READYQUEUE</text>
-        <text x="458" y="328" fill="#141311" fontSize="11.5" fontWeight="bold">0.0s Turn Latency</text>
+        <text x="458" y="328" fill="#141311" fontSize="11.5" fontWeight="bold">~38ms Turn Latency</text>
         <rect x="458" y="340" width="44" height="22" rx="6" fill="#141311" />
         <text x="480" y="354" textAnchor="middle" fill="#FFFFFF" fontSize="8.5" fontFamily="monospace" fontWeight="bold">T1-Q1</text>
         <rect x="507" y="340" width="46" height="22" rx="6" fill="#ECFDF5" stroke="#6EE7B7" />

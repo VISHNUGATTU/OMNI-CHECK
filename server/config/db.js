@@ -35,8 +35,34 @@ function writeLocalDb(data) {
   }
 }
 
+function normalizeDoc(doc) {
+  if (!doc) return null;
+  const obj = typeof doc.toObject === 'function' ? doc.toObject() : { ...doc };
+  if (obj._id !== undefined && obj._id !== null) {
+    const strId = String(obj._id);
+    obj._id = strId;
+    obj.id = strId;
+  }
+  return obj;
+}
+
+function isValidObjectId(val) {
+  if (!val) return false;
+  const s = String(val);
+  if (!/^[a-fA-F0-9]{24}$/.test(s)) return false;
+  try {
+    return mongoose.Types.ObjectId.isValid(s);
+  } catch {
+    return false;
+  }
+}
+
 let isMongoConnected = false;
 let connectPromise = null;
+
+function isMongoReady() {
+  return isMongoConnected && mongoose.connection.readyState === 1;
+}
 
 async function connectDB() {
   if (mongoose.connection.readyState === 1) {
@@ -75,7 +101,7 @@ async function connectDB() {
   return connectPromise;
 }
 
-// Resilient collection wrapper that automatically uses MongoDB when connected or Local JSON when offline
+// Resilient collection wrapper that uses native MongoDB ObjectIds when connected, or Local JSON when offline
 class ResilientCollection {
   constructor(collectionName, mongooseModel) {
     this.name = collectionName;
@@ -83,9 +109,10 @@ class ResilientCollection {
   }
 
   async find(filter = {}) {
-    if (isMongoConnected && this.model) {
+    if (isMongoReady() && this.model) {
       try {
-        return await this.model.find(filter).lean();
+        const docs = await this.model.find(filter).lean();
+        return (docs || []).map(normalizeDoc);
       } catch (e) {
         console.warn(`[DB] Mongo find error for ${this.name}: ${e.message}`);
       }
@@ -101,11 +128,13 @@ class ResilientCollection {
   }
 
   async findById(id) {
-    if (isMongoConnected && this.model) {
+    if (isMongoReady() && this.model) {
       try {
-        return await this.model.findById(id).lean();
+        if (!isValidObjectId(id)) return null;
+        const doc = await this.model.findById(id).lean();
+        return normalizeDoc(doc);
       } catch (e) {
-        console.warn(`[DB] Mongo findById error: ${e.message}`);
+        console.warn(`[DB] Mongo findById error for ${this.name}: ${e.message}`);
       }
     }
     const db = readLocalDb();
@@ -114,6 +143,22 @@ class ResilientCollection {
   }
 
   async create(data) {
+    if (isMongoReady() && this.model) {
+      try {
+        const mongoPayload = { ...data };
+        // Never force non-ObjectId string _id into Mongoose ObjectId schemas
+        if (mongoPayload._id && !isValidObjectId(mongoPayload._id)) {
+          delete mongoPayload._id;
+        }
+        delete mongoPayload.id;
+        const doc = await this.model.create(mongoPayload);
+        return normalizeDoc(doc);
+      } catch (e) {
+        console.error(`[DB] Mongo create error for ${this.name}: ${e.message}`);
+        throw e;
+      }
+    }
+
     const generatedId = data._id || data.id || `doc_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`;
     const record = {
       _id: generatedId,
@@ -123,15 +168,6 @@ class ResilientCollection {
       updatedAt: new Date().toISOString()
     };
 
-    if (isMongoConnected && this.model) {
-      try {
-        const doc = await this.model.create(record);
-        return doc.toObject();
-      } catch (e) {
-        console.warn(`[DB] Mongo create error for ${this.name}: ${e.message}`);
-      }
-    }
-
     const db = readLocalDb();
     if (!db[this.name]) db[this.name] = [];
     db[this.name].unshift(record);
@@ -140,11 +176,18 @@ class ResilientCollection {
   }
 
   async findByIdAndUpdate(id, updateData) {
-    if (isMongoConnected && this.model) {
+    if (isMongoReady() && this.model) {
       try {
-        return await this.model.findByIdAndUpdate(id, updateData, { new: true }).lean();
+        if (!isValidObjectId(id)) return null;
+        const cleanUpdate = { ...updateData, updatedAt: new Date() };
+        delete cleanUpdate._id;
+        delete cleanUpdate.id;
+        const doc = await this.model
+          .findByIdAndUpdate(id, { $set: cleanUpdate }, { new: true })
+          .lean();
+        return normalizeDoc(doc);
       } catch (e) {
-        console.warn(`[DB] Mongo update error: ${e.message}`);
+        console.warn(`[DB] Mongo update error for ${this.name}: ${e.message}`);
       }
     }
 
@@ -164,11 +207,12 @@ class ResilientCollection {
   }
 
   async deleteOne(filter) {
-    if (isMongoConnected && this.model) {
+    if (isMongoReady() && this.model) {
       try {
         await this.model.deleteOne(filter);
+        return { acknowledged: true };
       } catch (e) {
-        console.warn(`[DB] Mongo delete error: ${e.message}`);
+        console.warn(`[DB] Mongo delete error for ${this.name}: ${e.message}`);
       }
     }
     const db = readLocalDb();
@@ -187,7 +231,7 @@ class ResilientCollection {
 module.exports = {
   connectDB,
   ResilientCollection,
-  isMongoConnected: () => isMongoConnected,
+  isMongoConnected: () => isMongoReady(),
   readLocalDb,
   writeLocalDb
 };
