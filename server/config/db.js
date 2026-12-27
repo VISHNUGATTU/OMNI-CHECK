@@ -183,7 +183,7 @@ class ResilientCollection {
         delete cleanUpdate._id;
         delete cleanUpdate.id;
         const doc = await this.model
-          .findByIdAndUpdate(id, { $set: cleanUpdate }, { new: true })
+          .findByIdAndUpdate(id, { $set: cleanUpdate }, { returnDocument: 'after' })
           .lean();
         return normalizeDoc(doc);
       } catch (e) {
