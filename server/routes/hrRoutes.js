@@ -342,8 +342,12 @@ router.post('/campaigns/dispatch', requireHrAuth, async (req, res) => {
     } = req.body || {};
 
     const cleanTitle = String(title || '').trim();
+    const cleanInstructions = String(instructions || '').trim();
     if (!cleanTitle) {
       return res.status(400).json({ error: 'Campaign / Assessment Title is required (e.g. SDE-1 Dec 2026).' });
+    }
+    if (!cleanInstructions) {
+      return res.status(400).json({ error: 'Candidate instructions are mandatory before launching a test drive.' });
     }
     if (!Array.isArray(candidates) || candidates.length === 0) {
       return res.status(400).json({ error: 'Upload an Excel roster or add at least one candidate to dispatch.' });
@@ -489,6 +493,132 @@ router.post('/campaigns/dispatch', requireHrAuth, async (req, res) => {
     });
   } catch (err) {
     console.error('[HR/CampaignDispatch] Error:', err.message);
+    return res.status(500).json({ error: err.message });
+  }
+});
+
+// Append another Excel batch of candidates under the SAME existing Drive / Campaign Title
+router.post('/campaigns/:id/add-candidates', requireHrAuth, async (req, res) => {
+  try {
+    const campaign = await AssessmentCampaign.findById(req.params.id);
+    if (!campaign) {
+      return res.status(404).json({ error: 'Drive / Campaign not found.' });
+    }
+
+    const candidates = Array.isArray(req.body?.candidates) ? req.body.candidates : [];
+    if (candidates.length === 0) {
+      return res.status(400).json({ error: 'Upload an Excel roster with at least one valid candidate.' });
+    }
+
+    const campaignId = String(campaign._id || campaign.id);
+    const safeMode = normalizeModeKey(campaign.mode, 'hiring');
+    const cleanRoles = Array.isArray(campaign.roles) ? campaign.roles : [];
+    const effectiveTopicsConfig =
+      campaign.topicsConfig && Object.keys(campaign.topicsConfig).length > 0
+        ? campaign.topicsConfig
+        : getDefaultTopicsConfig(safeMode);
+    const dispersedTopics =
+      Array.isArray(campaign.dispersedTopics) && campaign.dispersedTopics.length > 0
+        ? campaign.dispersedTopics
+        : disperseTopics(effectiveTopicsConfig);
+
+    const reservedPasscodes = new Set();
+    const createdInvites = [];
+    let emailsSent = 0;
+    let emailsFailed = 0;
+
+    for (let i = 0; i < candidates.length; i += 1) {
+      const row = candidates[i] || {};
+      const cName = String(row.candidateName || row.name || '').trim();
+      const cEmail = String(row.candidateEmail || row.email || '').trim().toLowerCase();
+      if (!cName || !cEmail || !cEmail.includes('@')) continue;
+
+      const rowRole =
+        String(row.role || '').trim() || cleanRoles[0] || 'Full Stack Developer';
+      const rowEmpId =
+        String(row.employeeId || '').trim() || `CAND-${Date.now().toString().slice(-4)}${i + 1}`;
+
+      const passcode = await allocateUniqueCandidatePasscode(reservedPasscodes);
+      const testLink = buildTestLink(passcode);
+
+      if (row.workHistory || row.managerFeedback || rowEmpId) {
+        try {
+          await supabase.from('employees').upsert(
+            {
+              id: rowEmpId,
+              name: cName,
+              role: rowRole,
+              hr_work_history: row.workHistory || null,
+              hr_feedback: row.managerFeedback || null,
+            },
+            { onConflict: 'id' }
+          );
+        } catch {
+          // Non-fatal if Supabase is offline
+        }
+      }
+
+      const emailResult = await sendCandidatePasscodeEmail({
+        toEmail: cEmail,
+        candidateName: cName,
+        passcode,
+        campaignTitle: campaign.title,
+        role: rowRole,
+        portalType: 'assessment',
+        mode: safeMode,
+        scheduledFor: row.scheduledFor || '',
+        notes: campaign.instructions || row.notes || '',
+      });
+
+      if (emailResult.sent) emailsSent += 1;
+      else emailsFailed += 1;
+
+      const invite = await CandidateInvite.create({
+        campaignId,
+        campaignTitle: campaign.title,
+        passcode,
+        testLink,
+        candidateName: cName,
+        candidateEmail: cEmail,
+        phone: String(row.phone || '').trim(),
+        employeeId: rowEmpId,
+        role: rowRole,
+        allowedRoles: cleanRoles,
+        portalType: 'assessment',
+        mode: safeMode,
+        topicsConfig: effectiveTopicsConfig,
+        dispersedTopics,
+        scheduledFor: String(row.scheduledFor || '').trim(),
+        notes: campaign.instructions || row.notes || '',
+        workHistory: String(row.workHistory || '').trim(),
+        managerFeedback: String(row.managerFeedback || '').trim(),
+        emailSent: Boolean(emailResult.sent),
+        emailProvider: emailResult.provider || '',
+        emailError: emailResult.sent ? '' : emailResult.reason || '',
+        emailSentAt: emailResult.sent ? new Date().toISOString() : null,
+        status: 'Scheduled',
+      });
+
+      createdInvites.push({ ...invite, emailResult });
+    }
+
+    const updatedCampaign = await AssessmentCampaign.findByIdAndUpdate(campaignId, {
+      candidateCount: Number(campaign.candidateCount || 0) + createdInvites.length,
+      emailsSentCount: Number(campaign.emailsSentCount || 0) + emailsSent,
+    });
+
+    return res.status(201).json({
+      success: true,
+      campaign: updatedCampaign || campaign,
+      invites: createdInvites,
+      summary: {
+        total: createdInvites.length,
+        emailsSent,
+        emailsFailed,
+      },
+    });
+  } catch (err) {
+    console.error('[HR/AddCandidates] Error:', err.message);
     return res.status(500).json({ error: err.message });
   }
 });

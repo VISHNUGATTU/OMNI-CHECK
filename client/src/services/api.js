@@ -92,6 +92,8 @@ export const parseCampaignExcel = (formData) =>
     headers: { 'Content-Type': 'multipart/form-data' },
   });
 export const dispatchHrCampaign = (payload) => api.post('/hr/campaigns/dispatch', payload);
+export const appendCandidatesToCampaign = (campaignId, candidates) =>
+  api.post(`/hr/campaigns/${campaignId}/add-candidates`, { candidates });
 export const declareCandidateResult = (inviteId, payload) =>
   api.post(`/hr/invites/${inviteId}/declare-result`, payload);
 

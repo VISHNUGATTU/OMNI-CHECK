@@ -1,10 +1,12 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import axios from 'axios';
 import {
   API_BASE_URL,
   getHrCampaigns,
   parseCampaignExcel,
   dispatchHrCampaign,
+  appendCandidatesToCampaign,
   getCandidateInvites,
   resendCandidateInvite,
   revokeCandidateInvite,
@@ -17,7 +19,6 @@ import TopicIcon from '../components/ui/TopicIcon';
 import HRResultsPanel from '../components/hr/HRResultsPanel';
 import { OmniCheckLoader, OmniCheckMiniLoader } from '../components/brand/OmniCheckBrand';
 import {
-  FiSliders,
   FiUsers,
   FiUpload,
   FiUserPlus,
@@ -42,14 +43,9 @@ import {
   FiAward,
   FiBriefcase,
   FiZap,
+  FiLock,
+  FiFolder,
 } from 'react-icons/fi';
-
-const DRIVE_TITLE_SUGGESTIONS = {
-  hiring: ['SDE-1 Dec 2026', 'Full Stack Campus Drive 2026', 'Data & AI Hiring Batch'],
-  assessment: ['Q4 Engineering Skills Appraisal', 'Annual Tech Execution Review 2026'],
-  retention: ['H2 Talent Retention & Well-being Check', 'Senior Staff Engagement Pulse'],
-  layoff: ['Q4 Workforce Alignment & Impact Review', 'Org Restructuring Criticality Audit'],
-};
 
 const WIZARD_STEPS = [
   { id: 1, label: 'Mode & Title' },
@@ -201,7 +197,11 @@ function disperseTopicsClient(topicCounts) {
 
 export default function HRDashboard() {
   const { emailConfigured } = useAuth();
-  const [activeTab, setActiveTab] = useState('builder'); // 'builder' | 'drives' | 'results'
+  const [searchParams, setSearchParams] = useSearchParams();
+  const rawView = searchParams.get('view') || 'launch';
+  const activeView = rawView === 'drives' || rawView === 'results' ? rawView : 'launch';
+
+  // Strict progressive wizard state: only steps <= wizardStep are shown
   const [wizardStep, setWizardStep] = useState(1);
   const [toastMessage, setToastMessage] = useState('');
 
@@ -213,15 +213,15 @@ export default function HRDashboard() {
   const [reports, setReports] = useState([]);
   const [isLoadingData, setIsLoadingData] = useState(true);
 
-  // Campaign Builder State
-  const [selectedMode, setSelectedMode] = useState('hiring');
+  // Step 1-4 Campaign Builder State (Starts empty so HR MUST select mode, enter title, roles, and mandatory instructions)
+  const [selectedMode, setSelectedMode] = useState('');
   const [driveTitle, setDriveTitle] = useState('');
-  const [selectedRoles, setSelectedRoles] = useState(['Full Stack Developer', 'Data Analyst']);
+  const [selectedRoles, setSelectedRoles] = useState([]);
   const [roleSearch, setRoleSearch] = useState('');
   const [customRoleInput, setCustomRoleInput] = useState('');
   const [instructions, setInstructions] = useState('');
 
-  // Excel Roster & Bulk Dispatch State
+  // Step 4 Excel Roster & Bulk Dispatch State
   const excelInputRef = useRef(null);
   const [isDragOver, setIsDragOver] = useState(false);
   const [isParsingExcel, setIsParsingExcel] = useState(false);
@@ -238,10 +238,18 @@ export default function HRDashboard() {
   const [isDispatching, setIsDispatching] = useState(false);
   const [dispatchSuccess, setDispatchSuccess] = useState(null);
 
-  // Active Drives filter & clipboard state
+  // My Drives view + Append-Another-Excel modal state
   const [driveFilterId, setDriveFilterId] = useState('all');
   const [copiedKey, setCopiedKey] = useState('');
   const [resendingId, setResendingId] = useState('');
+  const [appendTargetDrive, setAppendTargetDrive] = useState(null);
+  const appendExcelInputRef = useRef(null);
+  const [appendDragOver, setAppendDragOver] = useState(false);
+  const [appendParsing, setAppendParsing] = useState(false);
+  const [appendFileName, setAppendFileName] = useState('');
+  const [appendCandidates, setAppendCandidates] = useState([]);
+  const [appendInvalidRows, setAppendInvalidRows] = useState([]);
+  const [appendDispatching, setAppendDispatching] = useState(false);
 
   const showToast = (msg) => {
     setToastMessage(msg);
@@ -249,7 +257,6 @@ export default function HRDashboard() {
   };
 
   const loadAllHrData = async () => {
-    setIsLoadingData(true);
     try {
       const [modeRes, campRes, invRes, repRes] = await Promise.allSettled([
         axios.get(`${API_BASE_URL}/settings/mode-config`),
@@ -278,13 +285,20 @@ export default function HRDashboard() {
   };
 
   useEffect(() => {
-    loadAllHrData();
+    let active = true;
+    (async () => {
+      if (active) await loadAllHrData();
+    })();
+    return () => {
+      active = false;
+    };
   }, []);
 
   // Derived mode topics config & live AI-sequenced flow
+  const activeModeKey = selectedMode || 'hiring';
   const currentTopicsConfig = useMemo(
-    () => modeTopicsData[selectedMode]?.topicsConfig || {},
-    [modeTopicsData, selectedMode]
+    () => modeTopicsData[activeModeKey]?.topicsConfig || {},
+    [modeTopicsData, activeModeKey]
   );
   const aiDispersedFlow = useMemo(
     () => disperseTopicsClient(currentTopicsConfig),
@@ -293,8 +307,12 @@ export default function HRDashboard() {
   const totalQCount = aiDispersedFlow.length;
   const mcqQCount = aiDispersedFlow.filter((t) => t.includes('coding_mcq')).length;
   const convQCount = totalQCount - mcqQCount;
+  const selectedModeTheme = getClientModeTheme(activeModeKey);
 
-  const selectedModeTheme = getClientModeTheme(selectedMode);
+  // Strict step completion gates
+  const step1Valid = Boolean(selectedMode) && driveTitle.trim().length > 0;
+  const step2Valid = step1Valid && selectedRoles.length > 0 && instructions.trim().length > 0;
+  const step3Valid = step2Valid && totalQCount > 0;
 
   // Filtered role catalog
   const filteredRoleGroups = useMemo(() => {
@@ -335,8 +353,8 @@ export default function HRDashboard() {
     setCustomRoleInput('');
   };
 
-  // Topic customization for selected mode
   const handleToggleTopic = (topicId) => {
+    if (!selectedMode) return;
     setModeTopicsData((prev) => {
       const modeData = prev[selectedMode] || {};
       const nextConfig = { ...(modeData.topicsConfig || {}) };
@@ -354,6 +372,7 @@ export default function HRDashboard() {
   };
 
   const handleChangeTopicCount = (topicId, newCount) => {
+    if (!selectedMode) return;
     const safeCount = Math.min(10, Math.max(1, parseInt(newCount, 10) || 1));
     setModeTopicsData((prev) => {
       const modeData = prev[selectedMode] || {};
@@ -368,6 +387,7 @@ export default function HRDashboard() {
   };
 
   const handleResetModeTopics = async () => {
+    if (!selectedMode) return;
     try {
       const res = await axios.post(`${API_BASE_URL}/settings/mode-config/reset`, {
         modeKey: selectedMode,
@@ -380,20 +400,20 @@ export default function HRDashboard() {
             topicsConfig: res.data.topicsConfig,
           },
         }));
-        showToast(`Reset ${selectedModeTheme.name} topics to recommended defaults.`);
+        showToast(`Reset ${selectedModeTheme.name} topics to defaults.`);
       }
     } catch {
       showToast('Could not reset topic defaults.');
     }
   };
 
-  // Download dynamic Excel template pre-filled with HR's Drive Title, Mode & Selected Roles
-  const handleDownloadTemplate = async () => {
+  // Download dynamic Excel template for either current wizard drive OR an existing Drive in My Drives
+  const handleDownloadTemplate = async ({ title, mode, roles }) => {
     try {
       const params = new URLSearchParams({
-        title: driveTitle.trim() || `${selectedModeTheme.shortTitle} Drive 2026`,
-        mode: selectedMode,
-        roles: selectedRoles.join(','),
+        title: (title || 'Assessment_Drive').trim(),
+        mode: mode || 'hiring',
+        roles: (roles || []).join(','),
       });
       const res = await axios.get(`${API_BASE_URL}/hr/campaigns/template?${params.toString()}`, {
         responseType: 'blob',
@@ -401,7 +421,7 @@ export default function HRDashboard() {
       const blobUrl = window.URL.createObjectURL(new Blob([res.data]));
       const a = document.createElement('a');
       a.href = blobUrl;
-      const safeName = (driveTitle.trim() || 'OMNI_CHECK_Drive').replace(/[^a-zA-Z0-9_-]+/g, '_');
+      const safeName = (title || 'OMNI_CHECK_Drive').replace(/[^a-zA-Z0-9_-]+/g, '_');
       a.download = `${safeName}_Candidate_Template.xlsx`;
       document.body.appendChild(a);
       a.click();
@@ -412,7 +432,7 @@ export default function HRDashboard() {
     }
   };
 
-  // Parse uploaded Excel file
+  // Parse uploaded Excel for Step 4 new drive
   const processExcelFile = async (file) => {
     if (!file) return;
     if (!/\.(xlsx|xls|csv)$/i.test(file.name)) {
@@ -425,8 +445,8 @@ export default function HRDashboard() {
 
     const fd = new FormData();
     fd.append('file', file);
-    fd.append('defaultTitle', driveTitle.trim() || `${selectedModeTheme.shortTitle} Drive`);
-    fd.append('defaultMode', selectedMode);
+    fd.append('defaultTitle', driveTitle.trim());
+    fd.append('defaultMode', selectedMode || 'hiring');
     fd.append('defaultRole', selectedRoles[0] || 'Full Stack Developer');
 
     try {
@@ -447,6 +467,70 @@ export default function HRDashboard() {
     }
   };
 
+  // Parse uploaded Excel for appending to an EXISTING Drive in My Drives
+  const processAppendExcelFile = async (file, targetDrive) => {
+    if (!file || !targetDrive) return;
+    if (!/\.(xlsx|xls|csv)$/i.test(file.name)) {
+      alert('Please upload a valid Excel (.xlsx, .xls) or CSV file.');
+      return;
+    }
+    setAppendParsing(true);
+    setAppendFileName(file.name);
+    setAppendInvalidRows([]);
+
+    const fd = new FormData();
+    fd.append('file', file);
+    fd.append('defaultTitle', targetDrive.title);
+    fd.append('defaultMode', targetDrive.mode || 'hiring');
+    fd.append('defaultRole', targetDrive.roles?.[0] || 'Full Stack Developer');
+
+    try {
+      const res = await parseCampaignExcel(fd);
+      const parsed = (res.data?.candidates || []).map((c) => ({
+        ...c,
+        campaignTitle: targetDrive.title,
+        mode: targetDrive.mode || c.mode,
+      }));
+      setAppendCandidates((prev) => {
+        const existingEmails = new Set(prev.map((c) => c.candidateEmail.toLowerCase()));
+        const uniqueNew = parsed.filter((c) => !existingEmails.has(c.candidateEmail.toLowerCase()));
+        return [...prev, ...uniqueNew];
+      });
+      setAppendInvalidRows(res.data?.invalidRows || []);
+      showToast(`Parsed ${parsed.length} candidate(s) for "${targetDrive.title}".`);
+    } catch (err) {
+      alert(err.response?.data?.error || 'Could not parse the uploaded Excel file.');
+    } finally {
+      setAppendParsing(false);
+      if (appendExcelInputRef.current) appendExcelInputRef.current.value = '';
+    }
+  };
+
+  const handleDispatchAppendCandidates = async () => {
+    if (!appendTargetDrive || appendCandidates.length === 0) return;
+    const driveId = appendTargetDrive._id || appendTargetDrive.id;
+    setAppendDispatching(true);
+    try {
+      const res = await appendCandidatesToCampaign(driveId, appendCandidates);
+      const summary = res.data?.summary || {};
+      showToast(
+        summary.emailsSent > 0
+          ? `Added ${summary.total} candidate(s) to "${appendTargetDrive.title}" — emailed ${summary.emailsSent} test link(s)!`
+          : `Added ${summary.total} candidate(s) to "${appendTargetDrive.title}" and generated test links.`
+      );
+      setAppendTargetDrive(null);
+      setAppendCandidates([]);
+      setAppendFileName('');
+      setAppendInvalidRows([]);
+      setDriveFilterId(String(driveId));
+      await loadAllHrData();
+    } catch (err) {
+      alert(err.response?.data?.error || 'Failed to schedule additional candidates.');
+    } finally {
+      setAppendDispatching(false);
+    }
+  };
+
   const handleAddManualCandidate = (e) => {
     e.preventDefault();
     const cName = manualCandidate.candidateName.trim();
@@ -460,8 +544,8 @@ export default function HRDashboard() {
         candidateEmail: cEmail,
         phone: manualCandidate.phone.trim(),
         role: manualCandidate.role || selectedRoles[0] || 'Full Stack Developer',
-        mode: selectedMode,
-        campaignTitle: driveTitle.trim() || `${selectedModeTheme.shortTitle} Drive`,
+        mode: selectedMode || 'hiring',
+        campaignTitle: driveTitle.trim(),
         employeeId: `CAND-${Date.now().toString().slice(-4)}`,
         scheduledFor: manualCandidate.scheduledFor || '',
       },
@@ -479,11 +563,9 @@ export default function HRDashboard() {
     setRosterCandidates((prev) => prev.filter((_, idx) => idx !== index));
   };
 
-  // Generate Test Links + Passcodes + Bulk Email All Candidates
   const handleDispatchCampaign = async () => {
-    if (!driveTitle.trim()) {
-      alert('Please enter a Drive / Assessment Title in Step 1 (e.g. SDE-1 Dec 2026).');
-      setWizardStep(1);
+    if (!step1Valid || !step2Valid || !step3Valid) {
+      alert('Please complete all required steps (Mode, Title, Roles, Instructions, Questions) first.');
       return;
     }
     if (rosterCandidates.length === 0) {
@@ -493,7 +575,6 @@ export default function HRDashboard() {
 
     setIsDispatching(true);
     try {
-      // Also activate selected mode globally on server
       await axios.post(`${API_BASE_URL}/settings/mode`, { mode: selectedMode }).catch(() => {});
 
       const res = await dispatchHrCampaign({
@@ -508,7 +589,7 @@ export default function HRDashboard() {
       setDispatchSuccess(res.data);
       setRosterCandidates([]);
       setUploadedFileName('');
-      loadAllHrData();
+      await loadAllHrData();
 
       const summary = res.data?.summary || {};
       showToast(
@@ -535,7 +616,7 @@ export default function HRDashboard() {
     setResendingId(id);
     try {
       const res = await resendCandidateInvite(id);
-      loadAllHrData();
+      await loadAllHrData();
       showToast(
         res.data?.emailResult?.sent
           ? `Test link & passcode re-emailed to ${inv.candidateEmail}.`
@@ -552,7 +633,7 @@ export default function HRDashboard() {
     if (!window.confirm(`Revoke passcode ${inv.passcode} for ${inv.candidateName}?`)) return;
     try {
       await revokeCandidateInvite(inv._id || inv.id);
-      loadAllHrData();
+      await loadAllHrData();
       showToast(`Passcode ${inv.passcode} revoked.`);
     } catch (err) {
       alert(err.response?.data?.error || 'Failed to revoke invite.');
@@ -561,7 +642,9 @@ export default function HRDashboard() {
 
   const resetBuilderForNewDrive = () => {
     setDispatchSuccess(null);
+    setSelectedMode('');
     setDriveTitle('');
+    setSelectedRoles([]);
     setInstructions('');
     setRosterCandidates([]);
     setInvalidExcelRows([]);
@@ -577,8 +660,6 @@ export default function HRDashboard() {
     return matched ? matched.shortLabel : topicString.replace(/_/g, ' ');
   };
 
-  const pendingHrDecisionsCount = invites.filter((i) => i.status === 'Completed').length;
-
   const filteredDriveInvites = useMemo(() => {
     if (driveFilterId === 'all') return invites;
     return invites.filter((i) => String(i.campaignId || '') === driveFilterId);
@@ -589,11 +670,14 @@ export default function HRDashboard() {
       <OmniCheckLoader
         fullScreen
         accent="emerald"
-        label="LOADING HR COMMAND CONSOLE..."
+        label="LOADING HR COMMAND CENTRE..."
         sublabel="Synchronizing assessment modes, role catalog, active drives, and candidate results."
       />
     );
   }
+
+  // Only show completed steps + current active step in the creation trail (NEVER reveal upcoming steps)
+  const visibleSteps = WIZARD_STEPS.filter((st) => st.id <= wizardStep);
 
   return (
     <div className="min-h-[calc(100vh-4rem)] bg-[#FAF9F6] text-stone-800 pb-16">
@@ -607,15 +691,15 @@ export default function HRDashboard() {
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 space-y-6">
         {/* ========================================================= */}
-        {/* COMPACT LUMINOUS HR HEADER BANNER                         */}
+        {/* SLIM CONTEXTUAL VIEW HEADER (NO DUPLICATE MAIN TABS)      */}
         {/* ========================================================= */}
-        <div className="relative light-hero rounded-2xl border border-[#E7E4DC] p-6 overflow-hidden shadow-soft">
-          <div className="pointer-events-none absolute inset-0 dot-grid-light opacity-45" />
-          <div className="relative z-10 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+        <div className="relative light-hero rounded-2xl border border-[#E7E4DC] px-6 py-5 overflow-hidden shadow-soft">
+          <div className="pointer-events-none absolute inset-0 dot-grid-light opacity-40" />
+          <div className="relative z-10 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
             <div>
               <div className="flex flex-wrap items-center gap-2.5">
                 <span className="font-mono text-[10px] uppercase tracking-[0.2em] text-emerald-800 font-bold">
-                  HR GOVERNANCE &amp; DRIVE DISPATCH
+                  HR COMMAND CENTRE
                 </span>
                 <span
                   className={`px-2.5 py-0.5 rounded-full font-mono text-[10px] font-bold border ${
@@ -627,135 +711,33 @@ export default function HRDashboard() {
                   {emailConfigured ? 'AUTO-EMAIL LIVE' : 'SMTP SETUP PENDING'}
                 </span>
               </div>
-              <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-[#141311] tracking-tight mt-1">
-                HR Assessment Command Console
+              <h1 className="font-display text-2xl font-extrabold text-[#141311] tracking-tight mt-1">
+                {activeView === 'launch'
+                  ? 'Launch New Assessment Drive'
+                  : activeView === 'drives'
+                  ? 'My Drives & Scheduled Candidates'
+                  : 'Score Analysis & Result Declaration'}
               </h1>
-              <p className="text-xs sm:text-sm text-stone-600 mt-1">
-                Configure mode &amp; drive title, choose roles &amp; topics, upload candidate Excel to email test links, then review AI scores and declare final HR decisions.
-              </p>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2.5">
+            {activeView === 'launch' && dispatchSuccess && (
               <button
                 type="button"
-                onClick={() => {
-                  resetBuilderForNewDrive();
-                  setActiveTab('builder');
-                }}
-                className="btn-primary-shimmer inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold cursor-pointer"
+                onClick={resetBuilderForNewDrive}
+                className="btn-primary px-4 py-2 text-xs cursor-pointer self-start"
               >
                 <FiPlus className="w-3.5 h-3.5" />
-                <span>New Test Drive</span>
+                <span>Start Another Drive</span>
               </button>
-              <button
-                type="button"
-                onClick={() => {
-                  loadAllHrData();
-                  setActiveTab('results');
-                }}
-                className="btn-secondary px-4 py-2.5 text-xs"
-              >
-                <FiAward className="w-3.5 h-3.5 text-emerald-700" />
-                <span>
-                  Declare Results
-                  {pendingHrDecisionsCount > 0 ? ` (${pendingHrDecisionsCount})` : ''}
-                </span>
-              </button>
-            </div>
+            )}
           </div>
         </div>
 
         {/* ========================================================= */}
-        {/* 3-PILLAR HR WORKSPACE TABS                                */}
+        {/* VIEW 1: LAUNCH DRIVE (STRICT PROGRESSIVE STEPPER)         */}
         {/* ========================================================= */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-          {[
-            {
-              id: 'builder',
-              step: '01',
-              label: 'Launch Test Drive',
-              desc: 'Mode, title, roles, topics & Excel link dispatch',
-              icon: FiSliders,
-              badge: null,
-            },
-            {
-              id: 'drives',
-              step: '02',
-              label: 'Active Drives & Test Links',
-              desc: 'Track sent passcodes, links & live status',
-              icon: FiLink,
-              badge: invites.filter((i) => i.status !== 'Revoked').length,
-            },
-            {
-              id: 'results',
-              step: '03',
-              label: 'Score Analysis & Declare Results',
-              desc: 'Review AI verdicts & email HR final decisions',
-              icon: FiAward,
-              badge: pendingHrDecisionsCount > 0 ? pendingHrDecisionsCount : reports.length,
-              highlightBadge: pendingHrDecisionsCount > 0,
-            },
-          ].map((tab) => {
-            const Icon = tab.icon;
-            const isActive = activeTab === tab.id;
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => setActiveTab(tab.id)}
-                className={`group text-left p-4 rounded-2xl border transition-all cursor-pointer flex items-start justify-between gap-3 ${
-                  isActive
-                    ? 'bg-emerald-50 border-emerald-500 text-[#141311] ring-2 ring-emerald-500/15 shadow-soft'
-                    : 'bg-white border-[#E7E4DC] hover:border-emerald-300 shadow-card'
-                }`}
-              >
-                <div className="flex items-start gap-3 min-w-0">
-                  <div
-                    className={`p-2.5 rounded-xl border shrink-0 ${
-                      isActive
-                        ? 'bg-[#141311] border-[#141311] text-emerald-300'
-                        : 'bg-[#FAF9F6] border-[#E7E4DC] text-emerald-700'
-                    }`}
-                  >
-                    <Icon className="w-4 h-4" />
-                  </div>
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-2">
-                      <span className="font-mono text-[10px] font-bold uppercase text-emerald-800">
-                        {tab.step}
-                      </span>
-                      <span className="font-display text-sm font-bold text-[#141311] truncate">
-                        {tab.label}
-                      </span>
-                    </div>
-                    <p className="text-xs text-stone-500 mt-0.5 truncate">{tab.desc}</p>
-                  </div>
-                </div>
-
-                {typeof tab.badge === 'number' && tab.badge > 0 && (
-                  <span
-                    className={`text-[11px] font-mono font-bold px-2 py-0.5 rounded-full shrink-0 ${
-                      tab.highlightBadge
-                        ? 'bg-amber-600 text-white'
-                        : isActive
-                        ? 'bg-emerald-700 text-white'
-                        : 'bg-[#FAF9F6] text-emerald-800 border border-[#E7E4DC]'
-                    }`}
-                  >
-                    {tab.badge}
-                  </span>
-                )}
-              </button>
-            );
-          })}
-        </div>
-
-        {/* ========================================================= */}
-        {/* TAB 1: GUIDED 4-STEP DRIVE BUILDER & EXCEL DISPATCH       */}
-        {/* ========================================================= */}
-        {activeTab === 'builder' && (
+        {activeView === 'launch' && (
           <div className="space-y-5">
-            {/* SUCCESS VIEW AFTER DISPATCHING LINKS & EMAILS */}
             {dispatchSuccess ? (
               <div className="card p-6 sm:p-8 space-y-6 border-emerald-300 shadow-lift">
                 <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-5 border-b border-[#E7E4DC]">
@@ -778,7 +760,7 @@ export default function HRDashboard() {
                         {dispatchSuccess.summary?.emailsFailed > 0
                           ? ` • ${dispatchSuccess.summary.emailsFailed} pending manual share`
                           : ''}
-                        . Once candidates submit, review AI scores and declare results in Tab 03.
+                        .
                       </p>
                     </div>
                   </div>
@@ -786,24 +768,23 @@ export default function HRDashboard() {
                   <div className="flex flex-wrap items-center gap-2 shrink-0">
                     <button
                       type="button"
-                      onClick={() => setActiveTab('results')}
-                      className="btn-primary px-4 py-2.5 text-xs cursor-pointer"
+                      onClick={() => setSearchParams({ view: 'drives' })}
+                      className="btn-secondary px-4 py-2.5 text-xs"
                     >
-                      <FiAward className="w-3.5 h-3.5" />
-                      <span>Go to Score Analysis</span>
+                      <FiFolder className="w-3.5 h-3.5 text-emerald-700" />
+                      <span>Open My Drives</span>
                     </button>
                     <button
                       type="button"
-                      onClick={resetBuilderForNewDrive}
-                      className="btn-secondary px-4 py-2.5 text-xs"
+                      onClick={() => setSearchParams({ view: 'results' })}
+                      className="btn-primary px-4 py-2.5 text-xs cursor-pointer"
                     >
-                      <FiPlus className="w-3.5 h-3.5" />
-                      <span>Launch Another Drive</span>
+                      <FiAward className="w-3.5 h-3.5" />
+                      <span>Score Analysis &amp; Results</span>
                     </button>
                   </div>
                 </div>
 
-                {/* Dispatched Candidate Links & Passcodes Table */}
                 <div className="border border-[#E7E4DC] rounded-xl overflow-hidden bg-white">
                   <div className="overflow-x-auto">
                     <table className="w-full text-left text-xs text-stone-700">
@@ -845,10 +826,7 @@ export default function HRDashboard() {
                                     <FiCheck className="w-3 h-3" /> SENT
                                   </span>
                                 ) : (
-                                  <span
-                                    className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200 font-mono text-[10px] font-bold"
-                                    title={inv.emailError || ''}
-                                  >
+                                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200 font-mono text-[10px] font-bold">
                                     <FiAlertCircle className="w-3 h-3" /> MANUAL SHARE
                                   </span>
                                 )}
@@ -859,12 +837,13 @@ export default function HRDashboard() {
                                     type="button"
                                     onClick={() =>
                                       handleCopyText(
-                                        inv.testLink || `${window.location.origin}/portal?code=${inv.passcode}`,
+                                        inv.testLink ||
+                                          `${window.location.origin}/portal?code=${inv.passcode}`,
                                         `link_${invId}`,
                                         `Copied direct test link for ${inv.candidateName}.`
                                       )
                                     }
-                                    className="px-2.5 py-1.5 rounded-lg bg-[#FAF9F6] hover:bg-emerald-50 border border-[#E7E4DC] font-semibold text-stone-700 hover:text-emerald-800 inline-flex items-center gap-1 cursor-pointer"
+                                    className="px-2.5 py-1.5 rounded-lg bg-[#FAF9F6] hover:bg-emerald-50 border border-[#E7E4DC] font-semibold text-stone-700 inline-flex items-center gap-1 cursor-pointer"
                                   >
                                     {copiedKey === `link_${invId}` ? (
                                       <FiCheck className="w-3 h-3 text-emerald-600" />
@@ -882,7 +861,7 @@ export default function HRDashboard() {
                                         `Copied passcode ${inv.passcode}.`
                                       )
                                     }
-                                    className="px-2.5 py-1.5 rounded-lg bg-[#FAF9F6] hover:bg-emerald-50 border border-[#E7E4DC] font-semibold text-stone-700 hover:text-emerald-800 inline-flex items-center gap-1 cursor-pointer"
+                                    className="px-2.5 py-1.5 rounded-lg bg-[#FAF9F6] hover:bg-emerald-50 border border-[#E7E4DC] font-semibold text-stone-700 inline-flex items-center gap-1 cursor-pointer"
                                   >
                                     {copiedKey === `code_${invId}` ? (
                                       <FiCheck className="w-3 h-3 text-emerald-600" />
@@ -903,68 +882,65 @@ export default function HRDashboard() {
               </div>
             ) : (
               <>
-                {/* 4-STEP HORIZONTAL PROGRESS BAR */}
-                <div className="card p-3 grid grid-cols-2 lg:grid-cols-4 gap-2">
-                  {WIZARD_STEPS.map((st) => {
+                {/* COMPLETED + CURRENT STEPS ONLY (Next unreached steps are strictly hidden) */}
+                <div className="card p-3 flex flex-wrap items-center gap-2">
+                  {visibleSteps.map((st, idx) => {
                     const isCurrent = wizardStep === st.id;
-                    const isDone = wizardStep > st.id;
+                    const isDone = st.id < wizardStep;
                     return (
-                      <button
-                        key={st.id}
-                        type="button"
-                        onClick={() => setWizardStep(st.id)}
-                        className={`p-3 rounded-xl border text-left transition-all cursor-pointer flex items-center gap-3 ${
-                          isCurrent
-                            ? 'bg-[#141311] text-white border-[#141311] shadow-xs'
-                            : isDone
-                            ? 'bg-emerald-50/70 text-[#141311] border-emerald-200 hover:border-emerald-400'
-                            : 'bg-[#FAF9F6] text-stone-500 border-[#E7E4DC] hover:text-[#141311]'
-                        }`}
-                      >
-                        <span
-                          className={`h-7 w-7 rounded-lg font-mono text-xs font-extrabold flex items-center justify-center shrink-0 ${
+                      <React.Fragment key={st.id}>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (isDone) setWizardStep(st.id);
+                          }}
+                          className={`px-3.5 py-2.5 rounded-xl border text-left transition-all flex items-center gap-2.5 ${
                             isCurrent
-                              ? 'bg-emerald-500 text-white'
-                              : isDone
-                              ? 'bg-emerald-600 text-white'
-                              : 'bg-white border border-[#E7E4DC] text-stone-500'
+                              ? 'bg-[#141311] text-white border-[#141311] shadow-xs cursor-default'
+                              : 'bg-emerald-50/80 text-[#141311] border-emerald-200 hover:border-emerald-400 cursor-pointer'
                           }`}
                         >
-                          {isDone ? <FiCheck className="w-3.5 h-3.5" /> : `0${st.id}`}
-                        </span>
-                        <div className="min-w-0">
-                          <div
-                            className={`font-mono text-[9.5px] uppercase tracking-wider font-bold ${
-                              isCurrent ? 'text-emerald-300' : 'text-stone-400'
+                          <span
+                            className={`h-6 w-6 rounded-lg font-mono text-[11px] font-extrabold flex items-center justify-center shrink-0 ${
+                              isCurrent ? 'bg-emerald-500 text-white' : 'bg-emerald-600 text-white'
                             }`}
                           >
-                            Step 0{st.id}
+                            {isDone ? <FiCheck className="w-3.5 h-3.5" /> : `0${st.id}`}
+                          </span>
+                          <div className="leading-tight">
+                            <div
+                              className={`font-mono text-[9px] uppercase tracking-wider font-bold ${
+                                isCurrent ? 'text-emerald-300' : 'text-emerald-700'
+                              }`}
+                            >
+                              {isDone ? 'Completed' : `Active Step 0${st.id}`}
+                            </div>
+                            <div className="font-display text-xs font-bold">{st.label}</div>
                           </div>
-                          <div className="font-display text-xs sm:text-sm font-bold truncate">
-                            {st.label}
-                          </div>
-                        </div>
-                      </button>
+                        </button>
+                        {idx < visibleSteps.length - 1 && (
+                          <span className="text-stone-300 text-xs select-none">→</span>
+                        )}
+                      </React.Fragment>
                     );
                   })}
                 </div>
 
                 {/* --------------------------------------------------------- */}
-                {/* STEP 1: SELECT ASSESSMENT MODE (4 MODES) & DRIVE TITLE    */}
+                {/* STEP 1: SELECT MODE (4 MODES) & ENTER DRIVE TITLE         */}
                 {/* --------------------------------------------------------- */}
                 {wizardStep === 1 && (
                   <div className="card p-6 sm:p-8 space-y-6">
                     <div className="border-b border-[#E7E4DC] pb-4">
-                      <span className="eyebrow text-emerald-700">Step 01 of 04</span>
+                      <span className="eyebrow text-emerald-700">Step 01</span>
                       <h2 className="font-display text-xl sm:text-2xl font-extrabold text-[#141311] mt-0.5">
-                        Select Assessment Mode &amp; Name Your Drive
+                        Select Assessment Mode &amp; Drive Title
                       </h2>
                       <p className="text-xs sm:text-sm text-stone-500 mt-1">
-                        Choose one of the 4 HR operating modes and give this drive a clear title (e.g. SDE-1 Dec 2026).
+                        Select one of the 4 HR operating modes and enter the title for this drive to unlock the next step.
                       </p>
                     </div>
 
-                    {/* 4 Mode Cards */}
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                       {Object.values(MODE_THEMES).map((m) => {
                         const isSelected = selectedMode === m.id;
@@ -1018,49 +994,38 @@ export default function HRDashboard() {
                       })}
                     </div>
 
-                    {/* Drive Title Input */}
-                    <div className="p-5 rounded-2xl bg-[#FAF9F6] border border-[#E7E4DC] space-y-3">
+                    {/* Clean Drive Title Input — NO Quick Examples */}
+                    <div className="p-5 rounded-2xl bg-[#FAF9F6] border border-[#E7E4DC] space-y-2">
                       <label htmlFor="drive-title" className="field-label text-[#141311]">
-                        Assessment Drive / Mode Title *
+                        Assessment Drive Title *
                       </label>
                       <input
                         id="drive-title"
                         type="text"
+                        required
                         value={driveTitle}
                         onChange={(e) => setDriveTitle(e.target.value)}
-                        placeholder={`e.g. ${DRIVE_TITLE_SUGGESTIONS[selectedMode]?.[0] || 'SDE-1 Dec 2026'}`}
+                        placeholder="e.g. SDE-1 Dec 2026"
                         className="field bg-white text-sm font-semibold"
                       />
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="font-mono text-[10px] uppercase text-stone-500">Quick Examples:</span>
-                        {(DRIVE_TITLE_SUGGESTIONS[selectedMode] || []).map((ex) => (
-                          <button
-                            key={ex}
-                            type="button"
-                            onClick={() => setDriveTitle(ex)}
-                            className="px-2.5 py-1 rounded-lg bg-white hover:bg-emerald-50 border border-[#E7E4DC] hover:border-emerald-300 text-xs font-medium text-stone-700 cursor-pointer"
-                          >
-                            {ex}
-                          </button>
-                        ))}
-                      </div>
                     </div>
 
-                    <div className="flex items-center justify-end pt-2">
+                    <div className="flex items-center justify-between pt-2">
+                      <div className="text-xs text-stone-500 flex items-center gap-1.5">
+                        {!step1Valid && (
+                          <>
+                            <FiLock className="w-3.5 h-3.5 text-amber-600" />
+                            <span>Select a mode and enter a drive title to continue.</span>
+                          </>
+                        )}
+                      </div>
                       <button
                         type="button"
-                        onClick={() => {
-                          if (!driveTitle.trim()) {
-                            setDriveTitle(
-                              DRIVE_TITLE_SUGGESTIONS[selectedMode]?.[0] ||
-                                `${selectedModeTheme.shortTitle} Drive 2026`
-                            );
-                          }
-                          setWizardStep(2);
-                        }}
-                        className="btn-primary px-6 py-3 text-xs sm:text-sm cursor-pointer"
+                        disabled={!step1Valid}
+                        onClick={() => setWizardStep(2)}
+                        className="btn-primary px-6 py-3 text-xs sm:text-sm cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
                       >
-                        <span>Next: Select Roles &amp; Instructions</span>
+                        <span>Continue</span>
                         <FiArrowRight className="w-4 h-4" />
                       </button>
                     </div>
@@ -1068,20 +1033,20 @@ export default function HRDashboard() {
                 )}
 
                 {/* --------------------------------------------------------- */}
-                {/* STEP 2: MULTI-SELECT ROLES CATALOG + INSTRUCTIONS         */}
+                {/* STEP 2: SELECT OPEN ROLES & MANDATORY INSTRUCTIONS        */}
                 {/* --------------------------------------------------------- */}
                 {wizardStep === 2 && (
                   <div className="card p-6 sm:p-8 space-y-6">
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#E7E4DC] pb-4">
                       <div>
                         <span className="eyebrow text-emerald-700">
-                          Step 02 of 04 • {driveTitle || selectedModeTheme.name}
+                          Step 02 • {driveTitle} ({selectedModeTheme.shortTitle})
                         </span>
                         <h2 className="font-display text-xl sm:text-2xl font-extrabold text-[#141311] mt-0.5">
-                          Select Open Roles &amp; Add Candidate Instructions
+                          Select Open Roles &amp; Mandatory Instructions
                         </h2>
                         <p className="text-xs sm:text-sm text-stone-500 mt-1">
-                          Pick all roles candidates can apply/test for (Full Stack, Data Analyst, DevOps, etc.) and write instructions for the assessment.
+                          Select at least one role and write candidate instructions (mandatory) to proceed.
                         </p>
                       </div>
                       <span className="px-3 py-1.5 rounded-full bg-emerald-50 border border-emerald-200 font-mono text-xs font-bold text-emerald-800 shrink-0 self-start">
@@ -1089,7 +1054,6 @@ export default function HRDashboard() {
                       </span>
                     </div>
 
-                    {/* Role Search + Custom Role Adder */}
                     <div className="grid grid-cols-1 md:grid-cols-12 gap-3">
                       <div className="md:col-span-7 relative">
                         <FiSearch className="w-4 h-4 text-stone-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
@@ -1097,7 +1061,7 @@ export default function HRDashboard() {
                           type="text"
                           value={roleSearch}
                           onChange={(e) => setRoleSearch(e.target.value)}
-                          placeholder="Filter roles by title or skill (e.g. Full Stack, Data Analyst, Python, AWS)..."
+                          placeholder="Search roles or skills (Full Stack, Data Analyst, DevOps, Python...)"
                           className="field pl-10 text-xs"
                         />
                       </div>
@@ -1125,11 +1089,10 @@ export default function HRDashboard() {
                       </div>
                     </div>
 
-                    {/* Selected Roles Pill Bar */}
                     {selectedRoles.length > 0 && (
                       <div className="p-3.5 rounded-2xl bg-emerald-50/50 border border-emerald-200 flex flex-wrap items-center gap-2">
                         <span className="font-mono text-[10px] font-bold uppercase text-emerald-900 mr-1">
-                          Active Roles:
+                          Selected Roles:
                         </span>
                         {selectedRoles.map((r) => (
                           <span
@@ -1151,8 +1114,7 @@ export default function HRDashboard() {
                       </div>
                     )}
 
-                    {/* Categorized Multi-Select Role Catalog */}
-                    <div className="space-y-4 max-h-[380px] overflow-y-auto pr-1">
+                    <div className="space-y-4 max-h-[360px] overflow-y-auto pr-1">
                       {filteredRoleGroups.map((group) => {
                         const groupTitles = group.roles.map((r) => r.title);
                         const allInGroupSelected = groupTitles.every((t) => selectedRoles.includes(t));
@@ -1213,22 +1175,32 @@ export default function HRDashboard() {
                       })}
                     </div>
 
-                    {/* Instructions Box */}
+                    {/* Mandatory Instructions Box */}
                     <div className="space-y-2">
-                      <label htmlFor="drive-instructions" className="field-label">
-                        Candidate Instructions (Sent in Invite Email &amp; Shown Before Test)
-                      </label>
+                      <div className="flex items-center justify-between gap-2">
+                        <label htmlFor="drive-instructions" className="field-label mb-0 text-[#141311]">
+                          Candidate Instructions * (Mandatory)
+                        </label>
+                        {!instructions.trim() && (
+                          <span className="font-mono text-[10px] font-bold text-amber-700 uppercase">
+                            Required
+                          </span>
+                        )}
+                      </div>
                       <textarea
                         id="drive-instructions"
+                        required
                         rows={3}
                         value={instructions}
                         onChange={(e) => setInstructions(e.target.value)}
-                        placeholder="e.g. Complete this assessment in one sitting within 48 hours. Ensure stable internet, upload your latest PDF resume, and answer technical questions with concrete project metrics."
-                        className="field text-xs leading-relaxed"
+                        placeholder="Write mandatory exam guidelines, time limits, webcam/proctoring rules, and instructions sent to candidates..."
+                        className={`field text-xs leading-relaxed ${
+                          !instructions.trim() ? 'border-amber-300 focus:border-emerald-600' : ''
+                        }`}
                       />
                     </div>
 
-                    <div className="flex items-center justify-between pt-3 border-t border-[#E7E4DC]">
+                    <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-[#E7E4DC]">
                       <button
                         type="button"
                         onClick={() => setWizardStep(1)}
@@ -1237,34 +1209,47 @@ export default function HRDashboard() {
                         <FiArrowLeft className="w-3.5 h-3.5" />
                         <span>Back</span>
                       </button>
-                      <button
-                        type="button"
-                        disabled={selectedRoles.length === 0}
-                        onClick={() => setWizardStep(3)}
-                        className="btn-primary px-6 py-3 text-xs sm:text-sm cursor-pointer disabled:opacity-40"
-                      >
-                        <span>Next: Select Mode Questions</span>
-                        <FiArrowRight className="w-4 h-4" />
-                      </button>
+
+                      <div className="flex items-center gap-3">
+                        {!step2Valid && (
+                          <span className="text-xs text-stone-500 hidden sm:inline-flex items-center gap-1.5">
+                            <FiLock className="w-3.5 h-3.5 text-amber-600" />
+                            <span>
+                              {selectedRoles.length === 0
+                                ? 'Select at least 1 role'
+                                : 'Add candidate instructions'}
+                            </span>
+                          </span>
+                        )}
+                        <button
+                          type="button"
+                          disabled={!step2Valid}
+                          onClick={() => setWizardStep(3)}
+                          className="btn-primary px-6 py-3 text-xs sm:text-sm cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                        >
+                          <span>Continue</span>
+                          <FiArrowRight className="w-4 h-4" />
+                        </button>
+                      </div>
                     </div>
                   </div>
                 )}
 
                 {/* --------------------------------------------------------- */}
-                {/* STEP 3: MODE QUESTIONS & COUNTS (AI 0-LATENCY AUTO FLOW)  */}
+                {/* STEP 3: MODE QUESTIONS & AI ZERO-LATENCY AUTO-FLOW        */}
                 {/* --------------------------------------------------------- */}
                 {wizardStep === 3 && (
                   <div className="card p-6 sm:p-8 space-y-6">
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#E7E4DC] pb-4">
                       <div>
                         <span className="eyebrow text-emerald-700">
-                          Step 03 of 04 • {selectedModeTheme.name} Questions
+                          Step 03 • {selectedModeTheme.name} Questions
                         </span>
                         <h2 className="font-display text-xl sm:text-2xl font-extrabold text-[#141311] mt-0.5">
-                          Choose What to Ask &amp; Number of Questions
+                          Select Questions &amp; Counts (AI Auto-Sequenced)
                         </h2>
                         <p className="text-xs sm:text-sm text-stone-500 mt-1">
-                          Pick topics and counts for <strong>{selectedModeTheme.name}</strong>. The AI automatically sequences the turn flow for zero-latency (~38ms) delivery.
+                          Choose topics and counts for <strong>{selectedModeTheme.name}</strong>. The AI automatically sequences turns for zero-latency (~38ms) delivery.
                         </p>
                       </div>
                       <button
@@ -1273,21 +1258,15 @@ export default function HRDashboard() {
                         className="btn-secondary px-3.5 py-2 text-xs shrink-0 self-start"
                       >
                         <FiRotateCcw className="w-3.5 h-3.5" />
-                        <span>Reset {selectedModeTheme.shortTitle} Defaults</span>
+                        <span>Reset Defaults</span>
                       </button>
                     </div>
 
-                    {/* AI Auto-Sequenced Zero-Latency Flow Preview */}
                     <div className="p-4 rounded-2xl bg-[#FAF9F6] border border-[#E7E4DC] space-y-3">
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <div className="flex items-center gap-2">
-                          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 border border-emerald-200 font-mono text-[10px] font-bold text-emerald-800">
-                            <FiZap className="w-3 h-3" /> AI AUTO-SEQUENCED • ZERO-WAIT FLOW
-                          </span>
-                          <span className="text-xs text-stone-500 hidden sm:inline">
-                            First 2 topics pre-warm on resume upload; follow-ups &amp; MCQs buffer asynchronously.
-                          </span>
-                        </div>
+                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 border border-emerald-200 font-mono text-[10px] font-bold text-emerald-800">
+                          <FiZap className="w-3 h-3" /> AI AUTO-SEQUENCED • ZERO-WAIT FLOW
+                        </span>
                         <div className="flex items-center gap-2 font-mono text-[11px] font-bold">
                           <span className="px-2.5 py-1 rounded-lg bg-white border border-[#E7E4DC] text-[#141311]">
                             {totalQCount} Total
@@ -1304,7 +1283,7 @@ export default function HRDashboard() {
                       {aiDispersedFlow.length === 0 ? (
                         <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-semibold flex items-center gap-2">
                           <FiAlertCircle className="w-4 h-4 shrink-0" />
-                          <span>Enable at least one topic below to generate the AI question sequence.</span>
+                          <span>Enable at least one topic below to proceed.</span>
                         </div>
                       ) : (
                         <div className="flex items-center gap-2 overflow-x-auto py-1">
@@ -1349,13 +1328,12 @@ export default function HRDashboard() {
                       )}
                     </div>
 
-                    {/* Topic Toggles & Counts Grid */}
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                       {allTopicDefinitions.map((topicDef) => {
                         const cfg = currentTopicsConfig[topicDef.id] || { enabled: false, count: 1 };
                         const isEnabled = cfg.enabled !== false && cfg.count > 0;
                         const count = cfg.count || 1;
-                        const isRecommendedForMode = (topicDef.defaultCounts?.[selectedMode] || 0) > 0;
+                        const isRecommended = (topicDef.defaultCounts?.[selectedMode] || 0) > 0;
 
                         return (
                           <div
@@ -1403,7 +1381,7 @@ export default function HRDashboard() {
                                   >
                                     {topicDef.label}
                                   </span>
-                                  {isRecommendedForMode && (
+                                  {isRecommended && (
                                     <span className="font-mono text-[9px] font-bold px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-800 border border-emerald-200">
                                       RECOMMENDED
                                     </span>
@@ -1458,11 +1436,11 @@ export default function HRDashboard() {
                       </button>
                       <button
                         type="button"
-                        disabled={totalQCount === 0}
+                        disabled={!step3Valid}
                         onClick={() => setWizardStep(4)}
-                        className="btn-primary px-6 py-3 text-xs sm:text-sm cursor-pointer disabled:opacity-40"
+                        className="btn-primary px-6 py-3 text-xs sm:text-sm cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
                       >
-                        <span>Next: Upload Candidate Excel &amp; Send Links</span>
+                        <span>Continue</span>
                         <FiArrowRight className="w-4 h-4" />
                       </button>
                     </div>
@@ -1476,20 +1454,24 @@ export default function HRDashboard() {
                   <div className="card p-6 sm:p-8 space-y-6">
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#E7E4DC] pb-4">
                       <div>
-                        <span className="eyebrow text-emerald-700">
-                          Step 04 of 04 • Final HR Dispatch
-                        </span>
+                        <span className="eyebrow text-emerald-700">Step 04 • Final Dispatch</span>
                         <h2 className="font-display text-xl sm:text-2xl font-extrabold text-[#141311] mt-0.5">
                           Upload Candidate Excel &amp; Generate Test Links
                         </h2>
                         <p className="text-xs sm:text-sm text-stone-500 mt-1">
-                          Upload your candidate sheet (Title, Mode, Candidate Name, Email, Phone, Role) and let OMNI-CHECK email personalized test links &amp; passcodes to every candidate.
+                          Upload your candidate sheet and generate unique test links &amp; passcodes emailed directly to all candidates.
                         </p>
                       </div>
 
                       <button
                         type="button"
-                        onClick={handleDownloadTemplate}
+                        onClick={() =>
+                          handleDownloadTemplate({
+                            title: driveTitle,
+                            mode: selectedMode,
+                            roles: selectedRoles,
+                          })
+                        }
                         className="btn-secondary px-4 py-2.5 text-xs shrink-0 self-start"
                       >
                         <FiDownload className="w-3.5 h-3.5 text-emerald-700" />
@@ -1497,10 +1479,9 @@ export default function HRDashboard() {
                       </button>
                     </div>
 
-                    {/* Active Drive Summary Pill Strip */}
                     <div className="p-4 rounded-2xl bg-[#FAF9F6] border border-[#E7E4DC] flex flex-wrap items-center gap-3 text-xs">
                       <span className="font-bold text-[#141311]">
-                        Drive: <span className="text-emerald-800">{driveTitle || 'Untitled Drive'}</span>
+                        Drive: <span className="text-emerald-800">{driveTitle}</span>
                       </span>
                       <span className="text-stone-300">|</span>
                       <span className="font-semibold text-stone-700">
@@ -1516,7 +1497,6 @@ export default function HRDashboard() {
                       </span>
                     </div>
 
-                    {/* Excel Dropzone */}
                     <div
                       onDragOver={(e) => {
                         e.preventDefault();
@@ -1575,7 +1555,6 @@ export default function HRDashboard() {
                       </div>
                     )}
 
-                    {/* Quick Manual Candidate Add Inline */}
                     <form
                       onSubmit={handleAddManualCandidate}
                       className="p-4 rounded-2xl bg-[#FAF9F6] border border-[#E7E4DC] space-y-3"
@@ -1635,7 +1614,6 @@ export default function HRDashboard() {
                       </div>
                     </form>
 
-                    {/* Parsed Roster Preview Table */}
                     {rosterCandidates.length > 0 && (
                       <div className="space-y-2.5">
                         <div className="flex items-center justify-between">
@@ -1697,7 +1675,6 @@ export default function HRDashboard() {
                       </div>
                     )}
 
-                    {/* Final Dispatch Footer */}
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-4 border-t border-[#E7E4DC]">
                       <button
                         type="button"
@@ -1705,14 +1682,14 @@ export default function HRDashboard() {
                         className="btn-secondary px-4 py-2.5 text-xs self-start"
                       >
                         <FiArrowLeft className="w-3.5 h-3.5" />
-                        <span>Back to Questions</span>
+                        <span>Back</span>
                       </button>
 
                       <button
                         type="button"
                         disabled={isDispatching || rosterCandidates.length === 0}
                         onClick={handleDispatchCampaign}
-                        className="btn-primary btn-primary-shimmer px-7 py-3.5 text-xs sm:text-sm font-bold cursor-pointer disabled:opacity-45"
+                        className="btn-primary btn-primary-shimmer px-7 py-3.5 text-xs sm:text-sm font-bold cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
                       >
                         {isDispatching ? (
                           <OmniCheckMiniLoader
@@ -1737,78 +1714,134 @@ export default function HRDashboard() {
         )}
 
         {/* ========================================================= */}
-        {/* TAB 2: ACTIVE DRIVES & DISPATCHED TEST LINKS              */}
+        {/* VIEW 2: MY DRIVES + UPLOAD ANOTHER EXCEL TO SAME DRIVE    */}
         {/* ========================================================= */}
-        {activeTab === 'drives' && (
+        {activeView === 'drives' && (
           <div className="space-y-5">
-            {/* Campaign Filter Chips */}
+            {/* Drive Cards Grid */}
             {campaigns.length > 0 && (
-              <div className="card p-4 flex flex-wrap items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => setDriveFilterId('all')}
-                  className={`px-3.5 py-2 rounded-xl text-xs font-bold border cursor-pointer ${
-                    driveFilterId === 'all'
-                      ? 'bg-[#141311] text-white border-[#141311]'
-                      : 'bg-[#FAF9F6] text-stone-700 border-[#E7E4DC]'
-                  }`}
-                >
-                  All Drives ({invites.length})
-                </button>
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                 {campaigns.map((c) => {
                   const cid = String(c._id || c.id);
-                  const active = driveFilterId === cid;
+                  const mTheme = getClientModeTheme(c.mode || 'hiring');
+                  const mColors = mTheme.colors || {};
+                  const isFiltered = driveFilterId === cid;
+
                   return (
-                    <button
+                    <div
                       key={cid}
-                      type="button"
-                      onClick={() => setDriveFilterId(cid)}
-                      className={`px-3.5 py-2 rounded-xl text-xs font-bold border cursor-pointer flex items-center gap-2 ${
-                        active
-                          ? 'bg-emerald-50 text-emerald-900 border-emerald-500'
-                          : 'bg-white text-stone-700 border-[#E7E4DC] hover:border-emerald-300'
+                      className={`card p-5 flex flex-col justify-between gap-4 transition-all ${
+                        isFiltered ? 'border-emerald-500 ring-2 ring-emerald-500/15 shadow-soft' : ''
                       }`}
                     >
-                      <span>{c.title}</span>
-                      <span className="font-mono text-[10px] uppercase px-1.5 py-0.5 rounded bg-[#FAF9F6] border border-[#E7E4DC]">
-                        {c.mode} • {c.stats?.total || c.candidateCount || 0}
-                      </span>
-                    </button>
+                      <div className="space-y-2.5">
+                        <div className="flex items-start justify-between gap-2">
+                          <h3 className="font-display text-base font-extrabold text-[#141311] leading-snug">
+                            {c.title}
+                          </h3>
+                          <span
+                            className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold border shrink-0 ${mColors.badgeBg} ${mColors.badgeText} ${mColors.badgeBorder}`}
+                          >
+                            <ModeIcon mode={c.mode || 'hiring'} className="w-3 h-3" />
+                            <span>{mTheme.shortTitle}</span>
+                          </span>
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-1.5 font-mono text-[10px] text-stone-600">
+                          <span className="px-2 py-0.5 rounded bg-[#FAF9F6] border border-[#E7E4DC] font-bold text-[#141311]">
+                            {c.stats?.total ?? c.candidateCount ?? 0} Candidates
+                          </span>
+                          <span className="px-2 py-0.5 rounded bg-emerald-50 border border-emerald-200 text-emerald-800 font-bold">
+                            {c.stats?.completed ?? 0} Completed
+                          </span>
+                          <span className="px-2 py-0.5 rounded bg-amber-50 border border-amber-200 text-amber-800 font-bold">
+                            {c.stats?.declared ?? 0} Declared
+                          </span>
+                        </div>
+
+                        {Array.isArray(c.roles) && c.roles.length > 0 && (
+                          <div className="text-[11px] text-stone-500 truncate">
+                            Roles: {c.roles.join(', ')}
+                          </div>
+                        )}
+                      </div>
+
+                      <div className="pt-3 border-t border-[#E7E4DC] flex flex-wrap items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setAppendTargetDrive(c);
+                            setAppendCandidates([]);
+                            setAppendFileName('');
+                            setAppendInvalidRows([]);
+                          }}
+                          className="btn-primary flex-1 py-2 px-3 text-xs cursor-pointer"
+                        >
+                          <FiUpload className="w-3.5 h-3.5" />
+                          <span>Add Excel Batch</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setDriveFilterId(isFiltered ? 'all' : cid)}
+                          className={`px-3 py-2 rounded-xl text-xs font-semibold border cursor-pointer ${
+                            isFiltered
+                              ? 'bg-[#141311] text-white border-[#141311]'
+                              : 'bg-[#FAF9F6] text-stone-700 hover:bg-emerald-50 border-[#E7E4DC]'
+                          }`}
+                        >
+                          {isFiltered ? 'Showing' : 'Filter'}
+                        </button>
+                      </div>
+                    </div>
                   );
                 })}
               </div>
             )}
 
+            {/* Dispatched Invites List */}
             <div className="card p-6 space-y-4">
-              <div className="flex items-center justify-between">
+              <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
                   <h2 className="font-display text-base font-extrabold text-[#141311]">
-                    Dispatched Candidate Test Links &amp; Passcodes ({filteredDriveInvites.length})
+                    Dispatched Test Links &amp; Passcodes ({filteredDriveInvites.length})
                   </h2>
                   <p className="text-xs text-stone-500">
-                    Each link pre-fills the candidate&apos;s unique passcode and routes strictly into Candidate UI.
+                    {driveFilterId === 'all'
+                      ? 'Showing candidates across all drives. Click "Add Excel Batch" on any drive above to schedule more candidates under the same title.'
+                      : 'Filtered to selected drive.'}
                   </p>
                 </div>
-                <button
-                  type="button"
-                  onClick={loadAllHrData}
-                  className="p-2.5 rounded-xl bg-[#FAF9F6] hover:bg-emerald-50 border border-[#E7E4DC] text-stone-600 cursor-pointer"
-                  title="Refresh"
-                >
-                  <FiRefreshCw className="w-4 h-4" />
-                </button>
+                <div className="flex items-center gap-2">
+                  {driveFilterId !== 'all' && (
+                    <button
+                      type="button"
+                      onClick={() => setDriveFilterId('all')}
+                      className="btn-secondary px-3 py-2 text-xs"
+                    >
+                      Show All Drives
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={loadAllHrData}
+                    className="p-2.5 rounded-xl bg-[#FAF9F6] hover:bg-emerald-50 border border-[#E7E4DC] text-stone-600 cursor-pointer"
+                    title="Refresh"
+                  >
+                    <FiRefreshCw className="w-4 h-4" />
+                  </button>
+                </div>
               </div>
 
               {filteredDriveInvites.length === 0 ? (
                 <div className="py-12 text-center rounded-2xl border border-dashed border-[#D6D1C4] bg-[#FAF9F6] space-y-3">
                   <FiUsers className="w-8 h-8 text-stone-400 mx-auto" />
-                  <p className="font-display text-sm font-bold text-[#141311]">No Dispatched Links Yet</p>
+                  <p className="font-display text-sm font-bold text-[#141311]">No Drives Launched Yet</p>
                   <button
                     type="button"
-                    onClick={() => setActiveTab('builder')}
+                    onClick={() => setSearchParams({ view: 'launch' })}
                     className="btn-primary text-xs px-4 py-2 cursor-pointer"
                   >
-                    Launch Your First Test Drive
+                    Launch Your First Drive
                   </button>
                 </div>
               ) : (
@@ -1818,7 +1851,8 @@ export default function HRDashboard() {
                     const isRevoked = inv.status === 'Revoked';
                     const isDone = inv.status === 'Completed' || inv.status === 'Result Declared';
                     const testLink =
-                      inv.testLink || `${window.location.origin}/portal?code=${encodeURIComponent(inv.passcode)}`;
+                      inv.testLink ||
+                      `${window.location.origin}/portal?code=${encodeURIComponent(inv.passcode)}`;
 
                     return (
                       <div
@@ -1934,7 +1968,7 @@ export default function HRDashboard() {
                           {isDone && (
                             <button
                               type="button"
-                              onClick={() => setActiveTab('results')}
+                              onClick={() => setSearchParams({ view: 'results' })}
                               className="px-3 py-2 rounded-lg bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-xs font-bold text-emerald-800 cursor-pointer"
                             >
                               View Score &amp; Declare →
@@ -1951,9 +1985,9 @@ export default function HRDashboard() {
         )}
 
         {/* ========================================================= */}
-        {/* TAB 3: SCORE ANALYSIS, AI VERDICT & HR RESULT DECLARATION */}
+        {/* VIEW 3: SCORE ANALYSIS & RESULT DECLARATION               */}
         {/* ========================================================= */}
-        {activeTab === 'results' && (
+        {activeView === 'results' && (
           <HRResultsPanel
             invites={invites}
             campaigns={campaigns}
@@ -1964,6 +1998,166 @@ export default function HRDashboard() {
           />
         )}
       </div>
+
+      {/* ========================================================= */}
+      {/* MODAL: UPLOAD ANOTHER EXCEL BATCH TO EXISTING DRIVE       */}
+      {/* ========================================================= */}
+      {appendTargetDrive && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-stone-900/40 backdrop-blur-sm p-4">
+          <div className="w-full max-w-2xl bg-white border border-[#E7E4DC] rounded-3xl shadow-lift overflow-hidden">
+            <div className="h-1.5 w-full bg-gradient-to-r from-[#141311] via-[#059669] to-[#D97706]" />
+            <div className="p-6 space-y-5 max-h-[85vh] overflow-y-auto">
+              <div className="flex items-start justify-between gap-3 pb-3 border-b border-[#E7E4DC]">
+                <div>
+                  <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-emerald-800">
+                    APPEND CANDIDATES TO EXISTING DRIVE
+                  </span>
+                  <h3 className="font-display text-lg font-extrabold text-[#141311] mt-0.5">
+                    {appendTargetDrive.title}
+                  </h3>
+                  <p className="text-xs text-stone-500 mt-0.5">
+                    Mode: <strong className="uppercase">{appendTargetDrive.mode}</strong> • Inherits the exact same instructions, open roles, and AI question flow.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setAppendTargetDrive(null)}
+                  className="p-2 rounded-xl text-stone-400 hover:text-[#141311] hover:bg-[#FAF9F6] cursor-pointer"
+                >
+                  <FiX className="w-4 h-4" />
+                </button>
+              </div>
+
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs text-stone-600">
+                  Upload a new Excel / CSV file to schedule additional candidates under this drive:
+                </span>
+                <button
+                  type="button"
+                  onClick={() =>
+                    handleDownloadTemplate({
+                      title: appendTargetDrive.title,
+                      mode: appendTargetDrive.mode,
+                      roles: appendTargetDrive.roles,
+                    })
+                  }
+                  className="btn-secondary px-3 py-1.5 text-xs shrink-0"
+                >
+                  <FiDownload className="w-3.5 h-3.5 text-emerald-700" />
+                  <span>Template</span>
+                </button>
+              </div>
+
+              <div
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  setAppendDragOver(true);
+                }}
+                onDragLeave={() => setAppendDragOver(false)}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  setAppendDragOver(false);
+                  processAppendExcelFile(e.dataTransfer.files?.[0], appendTargetDrive);
+                }}
+                onClick={() => appendExcelInputRef.current?.click()}
+                className={`border-2 border-dashed rounded-2xl p-6 text-center cursor-pointer transition-all ${
+                  appendDragOver
+                    ? 'border-emerald-500 bg-emerald-50'
+                    : 'border-emerald-300 hover:border-emerald-500 bg-[#FAF9F6]'
+                }`}
+              >
+                <input
+                  ref={appendExcelInputRef}
+                  type="file"
+                  accept=".xlsx,.xls,.csv"
+                  onChange={(e) => processAppendExcelFile(e.target.files?.[0], appendTargetDrive)}
+                  className="hidden"
+                />
+                {appendParsing ? (
+                  <OmniCheckMiniLoader size={18} label="Parsing Candidate Excel..." />
+                ) : (
+                  <>
+                    <FiUpload className="w-6 h-6 text-emerald-700 mx-auto mb-2" />
+                    <p className="text-xs font-bold text-[#141311]">
+                      {appendFileName
+                        ? `Loaded: ${appendFileName} (click to add another file)`
+                        : 'Click or drop .xlsx / .xls / .csv here'}
+                    </p>
+                  </>
+                )}
+              </div>
+
+              {appendInvalidRows.length > 0 && (
+                <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900">
+                  Skipped {appendInvalidRows.length} incomplete row(s) missing valid Name or Email.
+                </div>
+              )}
+
+              {appendCandidates.length > 0 && (
+                <div className="border border-[#E7E4DC] rounded-xl overflow-hidden max-h-52 overflow-y-auto">
+                  <table className="w-full text-left text-xs text-stone-700">
+                    <thead className="bg-[#FAF9F6] text-stone-500 font-mono uppercase text-[10px] border-b border-[#E7E4DC] sticky top-0">
+                      <tr>
+                        <th className="px-3 py-2">Name</th>
+                        <th className="px-3 py-2">Email</th>
+                        <th className="px-3 py-2">Role</th>
+                        <th className="px-3 py-2 text-right">Remove</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[#E7E4DC]">
+                      {appendCandidates.map((c, idx) => (
+                        <tr key={`${c.candidateEmail}-${idx}`}>
+                          <td className="px-3 py-2 font-semibold text-[#141311]">{c.candidateName}</td>
+                          <td className="px-3 py-2 font-mono text-[11px]">{c.candidateEmail}</td>
+                          <td className="px-3 py-2">{c.role}</td>
+                          <td className="px-3 py-2 text-right">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setAppendCandidates((prev) => prev.filter((_, i) => i !== idx))
+                              }
+                              className="text-stone-400 hover:text-rose-600 cursor-pointer"
+                            >
+                              <FiX className="w-3.5 h-3.5" />
+                            </button>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+
+              <div className="flex items-center justify-end gap-2.5 pt-2 border-t border-[#E7E4DC]">
+                <button
+                  type="button"
+                  onClick={() => setAppendTargetDrive(null)}
+                  className="btn-secondary px-4 py-2 text-xs"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  disabled={appendDispatching || appendCandidates.length === 0}
+                  onClick={handleDispatchAppendCandidates}
+                  className="btn-primary btn-primary-shimmer px-5 py-2.5 text-xs font-bold cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
+                >
+                  {appendDispatching ? (
+                    <OmniCheckMiniLoader size={14} label="Sending Links & Emails..." />
+                  ) : (
+                    <>
+                      <FiSend className="w-3.5 h-3.5" />
+                      <span>
+                        Generate Test Links &amp; Email ({appendCandidates.length})
+                      </span>
+                    </>
+                  )}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
