@@ -3,6 +3,7 @@ import api, { declareCandidateResult } from '../../services/api';
 import { getClientModeTheme } from '../../data/modeThemes';
 import ModeIcon from '../ui/ModeIcon';
 import { OmniCheckLoader, OmniCheckMiniLoader } from '../brand/OmniCheckBrand';
+import BulkShortlistWorkspace from './BulkShortlistWorkspace';
 import {
   FiCheckCircle,
   FiFileText,
@@ -11,7 +12,6 @@ import {
   FiSearch,
   FiRefreshCw,
   FiSend,
-  FiAlertCircle,
   FiAward,
   FiUserCheck,
   FiClock,
@@ -21,9 +21,14 @@ import {
   FiFolder,
   FiTrendingUp,
   FiBriefcase,
+  FiLock,
+  FiChevronDown,
+  FiChevronUp,
+  FiChevronLeft,
+  FiChevronRight,
 } from 'react-icons/fi';
 
-// Mode-Accurate Full-Cycle HR Decision Options
+// Mode-Accurate Full-Cycle HR Decision Options (used in single-candidate expanded override)
 const MODE_DECISION_OPTIONS = {
   assessment: [
     {
@@ -133,7 +138,7 @@ function getScoreBadgeStyle(score) {
 }
 
 function getRankBadgeStyle(rank) {
-  if (rank === 1) return 'bg-gradient-to-r from-amber-500 to-amber-600 text-white border-amber-600 shadow-xs';
+  if (rank === 1) return 'bg-gradient-to-r from-amber-500 to-amber-600 text-white border-amber-600';
   if (rank === 2) return 'bg-gradient-to-r from-[#141311] to-emerald-700 text-white border-emerald-700';
   if (rank === 3) return 'bg-teal-700 text-white border-teal-700';
   return 'bg-[#FAF9F6] text-[#141311] border-[#D6D1C4]';
@@ -168,7 +173,6 @@ function suggestDecisionFromAi(mode, invite) {
     }
     return 'Can Still Work — Position Retained';
   }
-  // Retention mode
   if (/do not retain|flag for review|cannot continue|exit|separation/i.test(ai) || (score !== null && score < 45)) {
     return 'Cannot Continue Working — Separation Initiated';
   }
@@ -178,35 +182,6 @@ function suggestDecisionFromAi(mode, invite) {
   return options[0].value;
 }
 
-function getRemarksPlaceholder(mode, selectedDecision) {
-  const dec = String(selectedDecision || '').toLowerCase();
-  if (mode === 'assessment') {
-    if (dec.startsWith('fail')) {
-      return 'e.g. Thank you for participating. Focus on core backend problem solving and apply again in future drives.';
-    }
-    return 'e.g. Congratulations on passing! Please complete the scheduled Hiring Assessment within 48 hours.';
-  }
-  if (mode === 'hiring') {
-    if (dec.includes('fail')) {
-      return 'e.g. Thank you for interviewing with us. We encourage you to re-apply for upcoming roles.';
-    }
-    return 'e.g. Congratulations! HR will share your offer details and onboarding timeline shortly.';
-  }
-  if (mode === 'layoff') {
-    if (dec.includes('cannot continue') || dec.includes('laid off')) {
-      return 'e.g. People Operations will schedule a 1-on-1 call today to walk through severance and transition support.';
-    }
-    if (dec.includes('reassigned')) {
-      return 'e.g. You will transition to the Platform Reliability team starting next Monday — manager intro scheduled.';
-    }
-    return 'e.g. Your current position is confirmed retained. Thank you for your critical ownership and contributions.';
-  }
-  if (dec.includes('cannot continue') || dec.includes('separation')) {
-    return 'e.g. HR will reach out today regarding formal separation steps, notice period, and exit handover.';
-  }
-  return 'e.g. Confirmed continuing in your role — scheduling a growth, workload balance, and career check-in next week.';
-}
-
 export default function HRResultsPanel({
   invites = [],
   campaigns = [],
@@ -214,15 +189,25 @@ export default function HRResultsPanel({
   onRefresh,
   onShowToast,
 }) {
-  // HR MUST pick a scheduled Drive Title first — never dump all drives mixed together by default
+  // HR MUST pick a scheduled Drive Title first — never mix drives together by default
   const [selectedDriveKey, setSelectedDriveKey] = useState('');
-  const [statusFilter, setStatusFilter] = useState('pending_hr');
-  const [searchQuery, setSearchQuery] = useState('');
 
-  // Per-invite HR decision, promotion target (for Assessment Pass -> Existing Hiring Drive), & remarks
+  // Main Scoreboard filters: ONLY Name & Score Range (+ Threshold Cutoff)
+  const [nameQuery, setNameQuery] = useState('');
+  const [minScoreFilter, setMinScoreFilter] = useState('');
+  const [maxScoreFilter, setMaxScoreFilter] = useState('');
+  const [pageSize, setPageSize] = useState(50);
+  const [currentPage, setCurrentPage] = useState(1);
+  const [expandedInviteId, setExpandedInviteId] = useState('');
+
+  // Threshold Score & Lock State (unlocks Dual Add/Delete Shortlist & 1-Click Mass Email Dispatch)
+  const [thresholdScore, setThresholdScore] = useState(60);
+  const [resultsLocked, setResultsLocked] = useState(false);
+  const [lockedSelectedIds, setLockedSelectedIds] = useState(() => new Set());
+
+  // Per-invite single-row override states (inside expanded row details)
   const [draftDecisions, setDraftDecisions] = useState({});
   const [draftPromoteCampaign, setDraftPromoteCampaign] = useState({});
-  const [draftPromoteRole, setDraftPromoteRole] = useState({});
   const [draftRemarks, setDraftRemarks] = useState({});
   const [editingDeclared, setEditingDeclared] = useState({});
   const [submittingId, setSubmittingId] = useState('');
@@ -233,7 +218,7 @@ export default function HRResultsPanel({
     [invites]
   );
 
-  // Existing scheduled Hiring Mode drives available for full-cycle Assessment Pass -> Hiring promotion
+  // Existing scheduled Hiring Mode drives available for Assessment Pass -> Hiring promotion
   const hiringCampaigns = useMemo(
     () =>
       (campaigns || [])
@@ -252,6 +237,7 @@ export default function HRResultsPanel({
         key: id,
         title: c.title || 'Untitled Drive',
         mode: c.mode || 'hiring',
+        cutoffScore: typeof c.cutoffScore === 'number' ? c.cutoffScore : 60,
         createdAt: c.createdAt || null,
         invites: [],
       });
@@ -268,6 +254,7 @@ export default function HRResultsPanel({
             key: fallbackKey,
             title: inv.campaignTitle || 'Direct Scheduled Tests',
             mode: inv.mode || 'hiring',
+            cutoffScore: 60,
             createdAt: inv.createdAt || null,
             invites: [],
           });
@@ -329,14 +316,6 @@ export default function HRResultsPanel({
     return sorted.map((inv, idx) => ({ ...inv, _rank: idx + 1 }));
   }, [driveInvites]);
 
-  const rankByInviteId = useMemo(() => {
-    const m = new Map();
-    rankedSubmitted.forEach((inv) => {
-      m.set(String(inv._id || inv.id), inv._rank);
-    });
-    return m;
-  }, [rankedSubmitted]);
-
   const pendingReviewCount = rankedSubmitted.filter((i) => i.status !== 'Result Declared').length;
   const declaredCount = rankedSubmitted.filter((i) => i.status === 'Result Declared').length;
 
@@ -350,43 +329,86 @@ export default function HRResultsPanel({
     return { top, avg };
   }, [rankedSubmitted]);
 
-  const filteredInvites = useMemo(() => {
-    let base;
-    if (statusFilter === 'pending_hr') {
-      base = rankedSubmitted.filter((i) => i.status !== 'Result Declared');
-    } else if (statusFilter === 'declared') {
-      base = rankedSubmitted.filter((i) => i.status === 'Result Declared');
-    } else if (statusFilter === 'all_invites') {
-      const unsubmitted = driveInvites.filter((inv) => !rankByInviteId.has(String(inv._id || inv.id)));
-      base = [...rankedSubmitted, ...unsubmitted];
-    } else {
-      base = rankedSubmitted;
-    }
-
-    const q = searchQuery.toLowerCase().trim();
-    if (!q) return base;
-
-    return base.filter((inv) => {
-      return (
-        (inv.candidateName || '').toLowerCase().includes(q) ||
-        (inv.candidateEmail || '').toLowerCase().includes(q) ||
-        (inv.role || '').toLowerCase().includes(q) ||
-        (inv.aiDecision || '').toLowerCase().includes(q) ||
-        (inv.hrDecision || '').toLowerCase().includes(q)
-      );
+  // Live threshold preview counts on ranked scoreboard
+  const thresholdPreview = useMemo(() => {
+    let above = 0;
+    let below = 0;
+    rankedSubmitted.forEach((inv) => {
+      const s = resolveNumericScore(inv);
+      if (s !== null && s >= thresholdScore) above += 1;
+      else below += 1;
     });
-  }, [driveInvites, rankedSubmitted, rankByInviteId, statusFilter, searchQuery]);
+    return { above, below };
+  }, [rankedSubmitted, thresholdScore]);
+
+  // Main Scoreboard filtered strictly by Name & Score Range (fast even at 10,000 candidates!)
+  const filteredLeaderboard = useMemo(() => {
+    const q = nameQuery.toLowerCase().trim();
+    const minVal = minScoreFilter !== '' ? Number(minScoreFilter) : null;
+    const maxVal = maxScoreFilter !== '' ? Number(maxScoreFilter) : null;
+
+    return rankedSubmitted.filter((inv) => {
+      if (q) {
+        const matchesName =
+          (inv.candidateName || '').toLowerCase().includes(q) ||
+          (inv.candidateEmail || '').toLowerCase().includes(q) ||
+          (inv.employeeId || '').toLowerCase().includes(q);
+        if (!matchesName) return false;
+      }
+      const s = resolveNumericScore(inv);
+      if (minVal !== null && !Number.isNaN(minVal) && (s === null || s < minVal)) {
+        return false;
+      }
+      if (maxVal !== null && !Number.isNaN(maxVal) && (s === null || s > maxVal)) {
+        return false;
+      }
+      return true;
+    });
+  }, [rankedSubmitted, nameQuery, minScoreFilter, maxScoreFilter]);
+
+  const totalPages = Math.max(1, Math.ceil(filteredLeaderboard.length / pageSize));
+  const safePage = Math.min(currentPage, totalPages);
+  const visibleRows = filteredLeaderboard.slice((safePage - 1) * pageSize, safePage * pageSize);
 
   const handleSelectDrive = (drive) => {
     setSelectedDriveKey(drive.key);
-    setSearchQuery('');
-    if (drive.awaitingHrCount > 0) {
-      setStatusFilter('pending_hr');
-    } else if (drive.submittedCount > 0) {
-      setStatusFilter('reviewable');
-    } else {
-      setStatusFilter('all_invites');
-    }
+    setNameQuery('');
+    setMinScoreFilter('');
+    setMaxScoreFilter('');
+    setCurrentPage(1);
+    setExpandedInviteId('');
+    setThresholdScore(typeof drive.cutoffScore === 'number' ? drive.cutoffScore : 60);
+    setResultsLocked(false);
+    setLockedSelectedIds(new Set());
+  };
+
+  // Lock Results at Current Threshold -> pre-populate Next Phase shortlist with everyone >= threshold
+  const handleLockResults = () => {
+    const initialSet = new Set();
+    rankedSubmitted.forEach((inv) => {
+      const s = resolveNumericScore(inv);
+      if (s !== null && s >= thresholdScore) {
+        initialSet.add(String(inv._id || inv.id));
+      }
+    });
+    setLockedSelectedIds(initialSet);
+    setResultsLocked(true);
+  };
+
+  const handleAddToShortlist = (invId) => {
+    setLockedSelectedIds((prev) => {
+      const next = new Set(prev);
+      next.add(String(invId));
+      return next;
+    });
+  };
+
+  const handleRemoveFromShortlist = (invId) => {
+    setLockedSelectedIds((prev) => {
+      const next = new Set(prev);
+      next.delete(String(invId));
+      return next;
+    });
   };
 
   // Authenticated PDF View & Download (sends X-HR-Token header via api client)
@@ -451,8 +473,9 @@ export default function HRResultsPanel({
     }
   };
 
-  const handleDeclareResult = async (invite) => {
-    const invId = invite._id || invite.id;
+  // Single-candidate override inside expanded drawer
+  const handleDeclareSingleResult = async (invite) => {
+    const invId = String(invite._id || invite.id);
     const mode = invite.mode || selectedDrive?.mode || 'hiring';
     const decisionOptions = MODE_DECISION_OPTIONS[mode] || MODE_DECISION_OPTIONS.hiring;
     const chosenDecision =
@@ -467,7 +490,6 @@ export default function HRResultsPanel({
     const remarks =
       draftRemarks[invId] !== undefined ? draftRemarks[invId] : invite.hrRemarks || '';
 
-    // For Assessment Mode + Pass: include selected existing Hiring Drive for automatic full-cycle scheduling
     const defaultHiringId =
       invite.promotedToCampaignId ||
       (hiringCampaigns[0] ? String(hiringCampaigns[0]._id || hiringCampaigns[0].id) : '');
@@ -478,18 +500,6 @@ export default function HRResultsPanel({
           : defaultHiringId
         : '';
 
-    const targetHiringCampaign = hiringCampaigns.find(
-      (c) => String(c._id || c.id) === selectedHiringId
-    );
-    const promoteRole =
-      selectedHiringId && targetHiringCampaign
-        ? draftPromoteRole[invId] ||
-          (Array.isArray(targetHiringCampaign.roles) &&
-          targetHiringCampaign.roles.includes(invite.role)
-            ? invite.role
-            : targetHiringCampaign.roles?.[0] || invite.role)
-        : '';
-
     setSubmittingId(invId);
     try {
       const res = await declareCandidateResult(invId, {
@@ -497,7 +507,6 @@ export default function HRResultsPanel({
         workStatusDecision,
         hrRemarks: remarks,
         promoteToCampaignId: selectedHiringId,
-        promoteRole,
       });
       const emailResult = res.data?.emailResult;
       const promotedInvite = res.data?.promotedInvite;
@@ -506,15 +515,13 @@ export default function HRResultsPanel({
       if (onShowToast) {
         if (promotedInvite) {
           onShowToast(
-            emailResult?.sent
-              ? `Passed ${invite.candidateName} & scheduled into "${promotedInvite.campaignTitle}" (Passcode ${promotedInvite.passcode}) — email sent!`
-              : `Passed ${invite.candidateName} & scheduled into "${promotedInvite.campaignTitle}" (Passcode ${promotedInvite.passcode}).`
+            `Passed ${invite.candidateName} & scheduled into "${promotedInvite.campaignTitle}" (Passcode ${promotedInvite.passcode}).`
           );
         } else {
           onShowToast(
             emailResult?.sent
-              ? `Declared "${chosenDecision}" for ${invite.candidateName} — email sent to ${invite.candidateEmail}.`
-              : `Declared "${chosenDecision}" for ${invite.candidateName} (${emailResult?.reason || 'configure SMTP to auto-email'}).`
+              ? `Declared "${chosenDecision}" for ${invite.candidateName} — email sent.`
+              : `Declared "${chosenDecision}" for ${invite.candidateName}.`
           );
         }
       }
@@ -549,7 +556,7 @@ export default function HRResultsPanel({
               Choose a Drive / Test Title to Review Ranked Scores
             </h3>
             <p className="text-xs text-stone-500 mt-1">
-              Select a scheduled drive below to view candidates ranked from highest AI score to lowest, inspect PDFs, advance Assessment passers into Hiring drives, or declare final employee status.
+              Pick a drive below to filter candidates by name &amp; score, set a cutoff threshold, lock results, customize the next-phase list, and bulk-send Hiring links or decision emails.
             </p>
           </div>
           <button
@@ -569,7 +576,7 @@ export default function HRResultsPanel({
               No Scheduled Drives Found Yet
             </p>
             <p className="text-xs text-stone-500 max-w-md mx-auto">
-              Launch a drive from <strong>Launch Drive</strong> first. Once candidates submit tests, select the drive title here to review ranked scores and declare results.
+              Launch a drive from <strong>Launch Drive</strong> first. Once candidates submit tests, select the drive title here.
             </p>
           </div>
         ) : (
@@ -644,19 +651,22 @@ export default function HRResultsPanel({
   }
 
   // =========================================================================
-  // VIEW B: SELECTED DRIVE RANKED SCOREBOARD & FULL-CYCLE HR WORKFLOW
+  // VIEW B: SELECTED DRIVE — RANKED SCOREBOARD -> LOCKED SHORTLIST -> BULK SEND
   // =========================================================================
   const driveTheme = getClientModeTheme(selectedDrive.mode);
   const driveColors = driveTheme.colors || {};
 
   return (
     <div className="space-y-6">
-      {/* Selected Drive Header & Drive Switcher (NO Mode Filter — mode is fixed by the Drive) */}
+      {/* Selected Drive Header & Switcher (Mode fixed by Drive — ZERO Mode Filter!) */}
       <div className="card p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div className="flex flex-wrap items-center gap-3 min-w-0">
           <button
             type="button"
-            onClick={() => setSelectedDriveKey('')}
+            onClick={() => {
+              setSelectedDriveKey('');
+              setResultsLocked(false);
+            }}
             className="btn-secondary px-3 py-2 text-xs shrink-0 cursor-pointer"
           >
             <FiArrowLeft className="w-3.5 h-3.5" />
@@ -676,7 +686,7 @@ export default function HRResultsPanel({
               </span>
             </div>
             <p className="text-xs text-stone-500 mt-0.5">
-              Candidates ranked automatically from <strong>#1 Top Scorer to Bottom</strong> by AI Overall Score (0–100).
+              Ranked top scorer to bottom • Set a threshold cutoff, lock results, add/remove candidates, and send bulk emails.
             </p>
           </div>
         </div>
@@ -692,7 +702,7 @@ export default function HRResultsPanel({
           >
             {driveEntries.map((d) => (
               <option key={d.key} value={d.key}>
-                {d.title} ({d.awaitingHrCount} awaiting)
+                {d.title} ({d.submittedCount} submitted)
               </option>
             ))}
           </select>
@@ -708,7 +718,7 @@ export default function HRResultsPanel({
         </div>
       </div>
 
-      {/* Drive-Scoped KPI & Leaderboard Summary Strip */}
+      {/* Drive KPI Strip */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="card p-4 flex items-center justify-between">
           <div>
@@ -773,564 +783,593 @@ export default function HRResultsPanel({
         </div>
       </div>
 
-      {/* Status Filter Tabs & Candidate Search (NO Mode filter!) */}
-      <div className="card p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-2">
-          {[
-            { id: 'pending_hr', label: `Awaiting HR Review (${pendingReviewCount})` },
-            { id: 'reviewable', label: `Ranked Leaderboard (${rankedSubmitted.length})` },
-            { id: 'declared', label: `Declared (${declaredCount})` },
-            { id: 'all_invites', label: `All Scheduled (${driveInvites.length})` },
-          ].map((tab) => (
-            <button
-              key={tab.id}
-              type="button"
-              onClick={() => setStatusFilter(tab.id)}
-              className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
-                statusFilter === tab.id
-                  ? 'bg-[#141311] text-white border-[#141311]'
-                  : 'bg-[#FAF9F6] text-stone-600 hover:text-[#141311] border-[#E7E4DC]'
-              }`}
-            >
-              {tab.label}
-            </button>
-          ))}
-        </div>
-
-        <div className="relative w-full lg:w-64">
-          <FiSearch className="w-3.5 h-3.5 text-stone-400 absolute left-3 top-1/2 -translate-y-1/2" />
-          <input
-            type="text"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search candidate, role, verdict..."
-            className="field pl-8 py-2 text-xs"
-          />
-        </div>
-      </div>
-
-      {/* Ranked Candidate Cards & Full-Cycle Workflow Controls */}
-      {filteredInvites.length === 0 ? (
-        <div className="card p-12 text-center border-dashed border-2 border-[#D6D1C4] space-y-2">
-          <FiAward className="w-8 h-8 text-stone-400 mx-auto" />
-          <p className="font-display text-sm font-bold text-[#141311]">
-            {statusFilter === 'pending_hr'
-              ? `No Candidates Awaiting HR Review in "${selectedDrive.title}"`
-              : `No Matching Candidates in "${selectedDrive.title}"`}
-          </p>
-          <p className="text-xs text-stone-500 max-w-md mx-auto">
-            {statusFilter === 'pending_hr' && driveInvites.length > 0
-              ? 'Switch to "Ranked Leaderboard", "Declared", or "All Scheduled" above to view all candidates.'
-              : 'Once candidates submit this drive, they appear here ranked from highest AI score to lowest.'}
-          </p>
-        </div>
+      {/* ===================================================================== */}
+      {/* LOCKED WORKSPACE vs MAIN RANKED SCOREBOARD WITH THRESHOLD CUTOFF      */}
+      {/* ===================================================================== */}
+      {resultsLocked ? (
+        <BulkShortlistWorkspace
+          key={selectedDrive.key}
+          selectedDrive={selectedDrive}
+          rankedSubmitted={rankedSubmitted}
+          thresholdScore={thresholdScore}
+          selectedIdSet={lockedSelectedIds}
+          onAddCandidate={handleAddToShortlist}
+          onRemoveCandidate={handleRemoveFromShortlist}
+          onUnlock={() => setResultsLocked(false)}
+          hiringCampaigns={hiringCampaigns}
+          resolveNumericScore={resolveNumericScore}
+          getScoreBadgeStyle={getScoreBadgeStyle}
+          onViewPdf={handlePdfAction}
+          onDispatchComplete={onRefresh}
+          onShowToast={onShowToast}
+        />
       ) : (
-        <div className="space-y-4">
-          {filteredInvites.map((inv) => {
-            const invId = String(inv._id || inv.id);
-            const rank = rankByInviteId.get(invId) || null;
-            const overallScore = resolveNumericScore(inv);
-            const aiPassFail =
-              inv.aiPassFail || (overallScore !== null ? (overallScore >= 60 ? 'Pass' : 'Fail') : '');
-            const mode = inv.mode || selectedDrive.mode || 'hiring';
-            const decisionOptions = MODE_DECISION_OPTIONS[mode] || MODE_DECISION_OPTIONS.hiring;
-            const normalizedExistingDecision =
-              mode === 'assessment' && inv.hrDecision?.toLowerCase().startsWith('pass')
-                ? 'Pass'
-                : inv.hrDecision;
-            const selectedDecision =
-              draftDecisions[invId] ||
-              normalizedExistingDecision ||
-              suggestDecisionFromAi(mode, inv);
-            const currentRemarks =
-              draftRemarks[invId] !== undefined ? draftRemarks[invId] : inv.hrRemarks || '';
-            const isDeclared = inv.status === 'Result Declared' && !editingDeclared[invId];
-            const hasSubmitted =
-              inv.status === 'Completed' || inv.status === 'Result Declared' || Boolean(inv.aiDecision);
-            const aiText = inv.aiDecision || 'Awaiting Submission';
-            const isAiNegative =
-              /do not|separation|pip|redundant|flag for review|not selected|not qualified|high attrition|\bfail\b/i.test(
-                aiText
-              ) || aiPassFail === 'Fail';
-            const isAiPositive = !isAiNegative && hasSubmitted;
-            const hasPdf = Boolean(inv.downloadUrl || inv.reportFile);
-            const isViewingPdf = pdfActionId === `${invId}:view`;
-            const isDownloadingPdf = pdfActionId === `${invId}:download`;
-
-            // Assessment Pass -> Existing Hiring Drive selector values
-            const defaultHiringId =
-              inv.promotedToCampaignId ||
-              (hiringCampaigns[0] ? String(hiringCampaigns[0]._id || hiringCampaigns[0].id) : '');
-            const chosenHiringId =
-              draftPromoteCampaign[invId] !== undefined
-                ? draftPromoteCampaign[invId]
-                : defaultHiringId;
-            const chosenHiringCampaign = hiringCampaigns.find(
-              (c) => String(c._id || c.id) === chosenHiringId
-            );
-            const chosenHiringRoles = Array.isArray(chosenHiringCampaign?.roles)
-              ? chosenHiringCampaign.roles
-              : [];
-            const chosenHiringRole =
-              draftPromoteRole[invId] ||
-              (chosenHiringRoles.includes(inv.role) ? inv.role : chosenHiringRoles[0] || inv.role);
-
-            const isAssessmentPass = mode === 'assessment' && selectedDecision === 'Pass';
-
-            return (
-              <div key={invId} className="card p-5 sm:p-6 space-y-5 shadow-soft">
-                {/* Card Header with Rank Badge & Overall Score Pill */}
-                <div className="flex flex-col md:flex-row md:items-start justify-between gap-3 pb-4 border-b border-[#E7E4DC]">
-                  <div className="flex items-start gap-3 min-w-0">
-                    {rank !== null && (
-                      <div
-                        className={`h-11 w-11 rounded-2xl border flex flex-col items-center justify-center shrink-0 font-mono ${getRankBadgeStyle(
-                          rank
-                        )}`}
-                        title={`Rank #${rank} in ${selectedDrive.title}`}
-                      >
-                        <span className="text-[9px] uppercase leading-none opacity-80">Rank</span>
-                        <span className="text-sm font-extrabold leading-tight">#{rank}</span>
-                      </div>
-                    )}
-
-                    <div className="space-y-1 min-w-0">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <h3 className="font-display text-lg font-extrabold text-[#141311]">
-                          {inv.candidateName}
-                        </h3>
-                        {overallScore !== null && (
-                          <span
-                            className={`inline-flex items-center gap-1.5 font-mono text-xs font-extrabold px-2.5 py-0.5 rounded-full border ${getScoreBadgeStyle(
-                              overallScore
-                            )}`}
-                          >
-                            <span>Score: {overallScore}/100</span>
-                            {aiPassFail && (
-                              <span className="text-[10px] uppercase opacity-80">
-                                • AI {aiPassFail}
-                              </span>
-                            )}
-                          </span>
-                        )}
-                        <span
-                          className={`font-mono text-[10px] font-bold uppercase px-2.5 py-0.5 rounded-full border ${
-                            inv.status === 'Result Declared'
-                              ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
-                              : inv.status === 'Completed'
-                              ? 'bg-amber-50 text-amber-800 border-amber-200'
-                              : 'bg-[#FAF9F6] text-stone-500 border-[#E7E4DC]'
-                          }`}
-                        >
-                          {inv.status}
-                        </span>
-                      </div>
-
-                      <div className="text-xs text-stone-500 flex flex-wrap items-center gap-x-3 gap-y-1">
-                        <span>{inv.candidateEmail}</span>
-                        {inv.phone && (
-                          <>
-                            <span>•</span>
-                            <span className="font-mono">{inv.phone}</span>
-                          </>
-                        )}
-                        <span>•</span>
-                        <span className="font-semibold text-[#141311]">{inv.role}</span>
-                        {inv.employeeId && (
-                          <>
-                            <span>•</span>
-                            <span className="font-mono">{inv.employeeId}</span>
-                          </>
-                        )}
-                      </div>
-
-                      {inv.profileDetails &&
-                        typeof inv.profileDetails === 'object' &&
-                        Object.keys(inv.profileDetails).filter(
-                          (k) => !['mode', 'submittedAt'].includes(k) && inv.profileDetails[k]
-                        ).length > 0 && (
-                          <div className="flex flex-wrap gap-1.5 pt-1">
-                            {Object.entries(inv.profileDetails)
-                              .filter(
-                                ([k, v]) =>
-                                  !['mode', 'submittedAt'].includes(k) && String(v || '').trim()
-                              )
-                              .slice(0, 6)
-                              .map(([k, v]) => (
-                                <span
-                                  key={k}
-                                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-[#FAF9F6] border border-[#E7E4DC] text-[10.5px] text-stone-600"
-                                >
-                                  <span className="font-mono font-semibold text-stone-500">
-                                    {k}:
-                                  </span>
-                                  <span className="font-semibold text-[#141311] max-w-[200px] truncate">
-                                    {String(v)}
-                                  </span>
-                                </span>
-                              ))}
-                          </div>
-                        )}
-                    </div>
-                  </div>
-
-                  {hasPdf && (
-                    <div className="flex items-center gap-2 shrink-0">
-                      <button
-                        type="button"
-                        disabled={isViewingPdf || isDownloadingPdf}
-                        onClick={() => handlePdfAction(inv, 'view')}
-                        className="btn-secondary px-3 py-2 text-xs cursor-pointer disabled:opacity-50"
-                      >
-                        {isViewingPdf ? (
-                          <OmniCheckMiniLoader size={13} label="Opening PDF..." />
-                        ) : (
-                          <>
-                            <FiEye className="w-3.5 h-3.5 text-emerald-700" />
-                            <span>View PDF Report</span>
-                          </>
-                        )}
-                      </button>
-                      <button
-                        type="button"
-                        disabled={isViewingPdf || isDownloadingPdf}
-                        onClick={() => handlePdfAction(inv, 'download')}
-                        className="p-2 rounded-xl bg-[#FAF9F6] hover:bg-emerald-50 border border-[#E7E4DC] text-stone-700 cursor-pointer disabled:opacity-50"
-                        title="Download PDF Report"
-                      >
-                        <FiDownload className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
-                  )}
-                </div>
-
-                {/* Body: Left = AI Score Analysis | Right = Full-Cycle HR Action & Email Workflow */}
-                <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-                  {/* AI Score Analysis */}
-                  <div className="lg:col-span-6 p-4 rounded-2xl bg-[#FAF9F6] border border-[#E7E4DC] space-y-3.5">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-stone-500">
-                        AI SCORE ANALYSIS &amp; VERDICT
-                      </span>
-                      <span
-                        className={`text-xs font-bold px-3 py-1 rounded-full border ${
-                          !hasSubmitted
-                            ? 'bg-white text-stone-500 border-[#E7E4DC]'
-                            : isAiNegative
-                            ? 'bg-rose-50 text-rose-700 border-rose-200'
-                            : isAiPositive
-                            ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
-                            : 'bg-amber-50 text-amber-800 border-amber-200'
-                        }`}
-                      >
-                        AI Verdict: {aiText}
-                      </span>
-                    </div>
-
-                    {hasSubmitted ? (
-                      <>
-                        {overallScore !== null && (
-                          <div className="p-3 rounded-xl bg-white border border-[#E7E4DC] space-y-1.5">
-                            <div className="flex items-center justify-between text-xs font-mono">
-                              <span className="text-stone-500 uppercase font-bold text-[10px]">
-                                Overall AI Performance Score
-                              </span>
-                              <span className="font-extrabold text-[#141311]">
-                                {overallScore} / 100
-                              </span>
-                            </div>
-                            <div className="w-full h-2 rounded-full bg-[#E7E4DC] overflow-hidden">
-                              <div
-                                className={`h-full rounded-full transition-all ${
-                                  overallScore >= 75
-                                    ? 'bg-emerald-600'
-                                    : overallScore >= 60
-                                    ? 'bg-teal-600'
-                                    : overallScore >= 45
-                                    ? 'bg-amber-500'
-                                    : 'bg-rose-600'
-                                }`}
-                                style={{ width: `${Math.max(4, overallScore)}%` }}
-                              />
-                            </div>
-                          </div>
-                        )}
-
-                        {inv.scoreSummary && (
-                          <p className="text-xs text-stone-700 leading-relaxed bg-white p-3 rounded-xl border border-[#E7E4DC]">
-                            {inv.scoreSummary}
-                          </p>
-                        )}
-
-                        <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-                          {typeof inv.integrityScore === 'number' && (
-                            <div className="p-2.5 rounded-xl bg-white border border-[#E7E4DC]">
-                              <div className="font-mono text-[9.5px] uppercase text-stone-500">
-                                Proctoring Integrity
-                              </div>
-                              <div
-                                className={`font-mono text-xs font-extrabold mt-0.5 ${
-                                  inv.integrityScore >= 85
-                                    ? 'text-emerald-700'
-                                    : inv.integrityScore >= 60
-                                    ? 'text-amber-700'
-                                    : 'text-rose-700'
-                                }`}
-                              >
-                                {inv.integrityScore}% ({inv.proctoringStatus || 'Clean'})
-                              </div>
-                            </div>
-                          )}
-                          {inv.codingMcqScore && (
-                            <div className="p-2.5 rounded-xl bg-white border border-[#E7E4DC]">
-                              <div className="font-mono text-[9.5px] uppercase text-stone-500">
-                                Coding MCQs
-                              </div>
-                              <div className="font-mono text-xs font-extrabold text-[#141311] mt-0.5">
-                                {inv.codingMcqScore}
-                              </div>
-                            </div>
-                          )}
-                          {inv.scoreBreakdown &&
-                            Object.entries(inv.scoreBreakdown).map(([k, v]) => (
-                              <div key={k} className="p-2.5 rounded-xl bg-white border border-[#E7E4DC]">
-                                <div className="font-mono text-[9.5px] uppercase text-stone-500 truncate">
-                                  {k}
-                                </div>
-                                <div className="font-mono text-xs font-extrabold text-[#141311] mt-0.5">
-                                  {String(v)}
-                                </div>
-                              </div>
-                            ))}
-                        </div>
-                      </>
-                    ) : (
-                      <div className="p-4 rounded-xl bg-white border border-[#E7E4DC] text-xs text-stone-500">
-                        Candidate has not submitted this drive yet (Passcode:{' '}
-                        <span className="font-mono font-bold text-[#141311]">{inv.passcode}</span>).
-                        You can still declare a manual HR result on the right if needed.
-                      </div>
-                    )}
-                  </div>
-
-                  {/* HR Full-Cycle Action & Result Email Panel */}
-                  <div className="lg:col-span-6 p-4 rounded-2xl bg-white border border-[#E7E4DC] space-y-4">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-emerald-800">
-                        {mode === 'assessment'
-                          ? 'HR PASS / FAIL & HIRING ADVANCEMENT'
-                          : mode === 'retention' || mode === 'layoff'
-                          ? 'EMPLOYMENT CONTINUATION DECISION'
-                          : 'HR HIRING DECISION & EMAIL'}
-                      </span>
-                      {isDeclared && (
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setEditingDeclared((prev) => ({ ...prev, [invId]: true }))
-                          }
-                          className="inline-flex items-center gap-1 text-[11px] font-semibold text-stone-500 hover:text-[#141311] cursor-pointer"
-                        >
-                          <FiEdit3 className="w-3 h-3" /> Update / Resend
-                        </button>
-                      )}
-                    </div>
-
-                    {isDeclared ? (
-                      <div className="space-y-3">
-                        <div className="p-4 rounded-xl bg-emerald-50/70 border border-emerald-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                          <div>
-                            <div className="font-mono text-[10px] font-bold uppercase text-emerald-800">
-                              DECLARED RESULT
-                            </div>
-                            <div className="font-display text-base font-extrabold text-[#141311] mt-0.5">
-                              {inv.hrDecision}
-                            </div>
-                            {inv.workStatusDecision && (
-                              <div className="font-mono text-[11px] font-bold text-stone-700 mt-0.5">
-                                Status: {inv.workStatusDecision}
-                              </div>
-                            )}
-                          </div>
-                          {inv.resultEmailSent ? (
-                            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white border border-emerald-200 font-mono text-[10px] font-bold text-emerald-800 shrink-0">
-                              <FiCheckCircle className="w-3.5 h-3.5 text-emerald-600" />
-                              EMAILED
-                            </span>
-                          ) : (
-                            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-50 border border-amber-200 font-mono text-[10px] font-bold text-amber-800 shrink-0">
-                              <FiAlertCircle className="w-3.5 h-3.5" />
-                              {inv.resultEmailError || 'Email not sent'}
-                            </span>
-                          )}
-                        </div>
-
-                        {inv.promotedToCampaignTitle && (
-                          <div className="p-3.5 rounded-xl bg-teal-50/70 border border-teal-200 flex flex-wrap items-center justify-between gap-2 text-xs">
-                            <div className="flex items-center gap-2 text-teal-950 font-semibold">
-                              <FiBriefcase className="w-4 h-4 text-teal-700 shrink-0" />
-                              <span>
-                                Advanced to Hiring Drive:{' '}
-                                <strong>{inv.promotedToCampaignTitle}</strong>
-                              </span>
-                            </div>
-                            {inv.promotedPasscode && (
-                              <span className="font-mono text-[11px] font-bold px-2.5 py-0.5 rounded-lg bg-white border border-teal-200 text-teal-900">
-                                Passcode: {inv.promotedPasscode}
-                              </span>
-                            )}
-                          </div>
-                        )}
-
-                        {inv.hrRemarks && (
-                          <p className="text-xs text-stone-600 bg-[#FAF9F6] p-3 rounded-xl border border-[#E7E4DC]">
-                            <strong className="text-[#141311]">HR Message:</strong> {inv.hrRemarks}
-                          </p>
-                        )}
-                      </div>
-                    ) : (
-                      <div className="space-y-3.5">
-                        {/* Decision Buttons */}
-                        <div
-                          className={`grid grid-cols-1 ${
-                            decisionOptions.length === 2 ? 'sm:grid-cols-2' : 'sm:grid-cols-3'
-                          } gap-2`}
-                        >
-                          {decisionOptions.map((opt) => {
-                            const active = selectedDecision === opt.value;
-                            return (
-                              <button
-                                key={opt.value}
-                                type="button"
-                                onClick={() =>
-                                  setDraftDecisions((prev) => ({ ...prev, [invId]: opt.value }))
-                                }
-                                className={`px-3 py-2.5 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
-                                  active ? opt.tone : opt.idle
-                                }`}
-                              >
-                                {opt.label}
-                              </button>
-                            );
-                          })}
-                        </div>
-
-                        {/* FULL-CYCLE: Assessment PASS -> Select Existing Scheduled Hiring Mode Drive */}
-                        {isAssessmentPass && (
-                          <div className="p-3.5 rounded-2xl bg-emerald-50/60 border border-emerald-200 space-y-3">
-                            <div className="flex items-center justify-between gap-2">
-                              <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-emerald-900 flex items-center gap-1.5">
-                                <FiBriefcase className="w-3.5 h-3.5 text-emerald-700" />
-                                <span>Advance Passed Candidate to Existing Hiring Drive</span>
-                              </span>
-                            </div>
-
-                            {hiringCampaigns.length > 0 ? (
-                              <div className="space-y-2.5">
-                                <select
-                                  value={chosenHiringId}
-                                  onChange={(e) => {
-                                    const nextId = e.target.value;
-                                    setDraftPromoteCampaign((prev) => ({ ...prev, [invId]: nextId }));
-                                  }}
-                                  className="field py-2 text-xs bg-white font-semibold cursor-pointer"
-                                >
-                                  {hiringCampaigns.map((hc) => {
-                                    const hcId = String(hc._id || hc.id);
-                                    return (
-                                      <option key={hcId} value={hcId}>
-                                        {hc.title} ({(hc.roles || []).slice(0, 2).join(', ') || 'Hiring Mode'})
-                                      </option>
-                                    );
-                                  })}
-                                  <option value="">
-                                    Pass Only — Do not schedule Hiring Drive yet
-                                  </option>
-                                </select>
-
-                                {chosenHiringId && chosenHiringRoles.length > 1 && (
-                                  <div>
-                                    <label className="block font-mono text-[10px] font-semibold uppercase text-emerald-900 mb-1">
-                                      Target Role in &ldquo;{chosenHiringCampaign?.title}&rdquo;
-                                    </label>
-                                    <select
-                                      value={chosenHiringRole}
-                                      onChange={(e) =>
-                                        setDraftPromoteRole((prev) => ({
-                                          ...prev,
-                                          [invId]: e.target.value,
-                                        }))
-                                      }
-                                      className="field py-2 text-xs bg-white cursor-pointer"
-                                    >
-                                      {chosenHiringRoles.map((r) => (
-                                        <option key={r} value={r}>
-                                          {r}
-                                        </option>
-                                      ))}
-                                    </select>
-                                  </div>
-                                )}
-
-                                {chosenHiringId && (
-                                  <p className="text-[11px] text-emerald-900/90 leading-relaxed">
-                                    Auto-generates a fresh Hiring passcode &amp; launch link and emails it directly to{' '}
-                                    <strong className="font-mono">{inv.candidateEmail}</strong>.
-                                  </p>
-                                )}
-                              </div>
-                            ) : (
-                              <p className="text-[11px] text-amber-900 bg-amber-50 border border-amber-200 rounded-xl p-2.5">
-                                No Hiring Mode drive is scheduled yet. You can still declare <strong>Pass</strong> now, or create a Hiring Mode drive under <strong>Launch Drive</strong> first to auto-promote this candidate.
-                              </p>
-                            )}
-                          </div>
-                        )}
-
-                        <div>
-                          <label className="block font-mono text-[10px] font-semibold uppercase tracking-wider text-stone-500 mb-1">
-                            {mode === 'retention' || mode === 'layoff'
-                              ? 'HR Message & Action Details (Sent Directly in Employee Email)'
-                              : 'HR Message / Next Steps (Included in Candidate Email)'}
-                          </label>
-                          <textarea
-                            rows={2}
-                            value={currentRemarks}
-                            onChange={(e) =>
-                              setDraftRemarks((prev) => ({ ...prev, [invId]: e.target.value }))
-                            }
-                            placeholder={getRemarksPlaceholder(mode, selectedDecision)}
-                            className="field py-2 text-xs"
-                          />
-                        </div>
-
-                        <button
-                          type="button"
-                          disabled={submittingId === invId}
-                          onClick={() => handleDeclareResult(inv)}
-                          className="btn-primary btn-primary-shimmer w-full py-2.5 text-xs font-bold cursor-pointer disabled:opacity-50"
-                        >
-                          {submittingId === invId ? (
-                            <OmniCheckMiniLoader size={14} label="Processing & Sending Email..." />
-                          ) : (
-                            <>
-                              <FiSend className="w-3.5 h-3.5" />
-                              <span>
-                                {isAssessmentPass && chosenHiringCampaign
-                                  ? `Pass, Schedule "${chosenHiringCampaign.title}" & Email`
-                                  : `Declare "${selectedDecision}" & Email ${inv.candidateEmail}`}
-                              </span>
-                            </>
-                          )}
-                        </button>
-                      </div>
-                    )}
-                  </div>
-                </div>
+        <>
+          {/* THRESHOLD SCORE CUTOFF & LOCK RESULTS BAR */}
+          <div className="card p-5 border-2 border-emerald-200 bg-gradient-to-r from-white via-[#FAF9F6] to-emerald-50/40 space-y-4">
+            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+              <div className="space-y-1">
+                <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-emerald-800">
+                  BULK SHORTLIST CUTOFF • SCALES TO 10,000+ CANDIDATES
+                </span>
+                <h4 className="font-display text-base sm:text-lg font-extrabold text-[#141311]">
+                  Set Threshold Score &amp; Lock Results for Next Phase
+                </h4>
+                <p className="text-xs text-stone-600">
+                  Choose a minimum score cutoff, lock the results, manually add/delete anyone (even below threshold), and send all emails in one click.
+                </p>
               </div>
-            );
-          })}
-        </div>
+
+              <button
+                type="button"
+                disabled={rankedSubmitted.length === 0}
+                onClick={handleLockResults}
+                className="btn-primary btn-primary-shimmer px-6 py-3 text-xs font-bold shrink-0 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+              >
+                <FiLock className="w-4 h-4" />
+                <span>Lock Results at ≥ {thresholdScore} / 100 →</span>
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-center pt-3 border-t border-[#E7E4DC]">
+              <div className="md:col-span-6 flex items-center gap-3">
+                <label className="font-mono text-[11px] font-bold uppercase text-stone-600 shrink-0">
+                  Threshold:
+                </label>
+                <input
+                  type="range"
+                  min={0}
+                  max={100}
+                  value={thresholdScore}
+                  onChange={(e) => setThresholdScore(Number(e.target.value))}
+                  className="flex-1 accent-emerald-700 cursor-pointer"
+                />
+                <input
+                  type="number"
+                  min={0}
+                  max={100}
+                  value={thresholdScore}
+                  onChange={(e) => {
+                    const val = Math.min(100, Math.max(0, Number(e.target.value) || 0));
+                    setThresholdScore(val);
+                  }}
+                  className="field py-1.5 px-2.5 w-20 text-center font-mono text-sm font-extrabold bg-white"
+                />
+              </div>
+
+              <div className="md:col-span-6 flex flex-wrap items-center md:justify-end gap-2">
+                <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-50 border border-emerald-200 font-mono text-xs font-extrabold text-emerald-900">
+                  <FiCheckCircle className="w-3.5 h-3.5 text-emerald-600" />
+                  <span>{thresholdPreview.above} Qualified (≥ {thresholdScore})</span>
+                </span>
+                <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-rose-50 border border-rose-200 font-mono text-xs font-bold text-rose-800">
+                  <span>{thresholdPreview.below} Below Cutoff (&lt; {thresholdScore})</span>
+                </span>
+              </div>
+            </div>
+          </div>
+
+          {/* CLEAN MAIN SCORE FILTER BAR: STRICTLY NAME & SCORE ONLY */}
+          <div className="card p-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
+            <div className="relative flex-1 min-w-[220px]">
+              <FiSearch className="w-3.5 h-3.5 text-stone-400 absolute left-3 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                value={nameQuery}
+                onChange={(e) => {
+                  setNameQuery(e.target.value);
+                  setCurrentPage(1);
+                }}
+                placeholder="Filter by candidate name..."
+                className="field pl-8 py-2 text-xs"
+              />
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="flex items-center gap-1.5 bg-[#FAF9F6] border border-[#E7E4DC] rounded-xl px-2.5 py-1.5">
+                <span className="font-mono text-[10px] font-bold uppercase text-stone-500">
+                  Score:
+                </span>
+                <input
+                  type="number"
+                  min={0}
+                  max={100}
+                  value={minScoreFilter}
+                  onChange={(e) => {
+                    setMinScoreFilter(e.target.value);
+                    setCurrentPage(1);
+                  }}
+                  placeholder="Min"
+                  className="w-14 bg-white border border-[#E7E4DC] rounded-lg px-2 py-1 text-xs font-mono text-center"
+                />
+                <span className="text-stone-400 text-xs">–</span>
+                <input
+                  type="number"
+                  min={0}
+                  max={100}
+                  value={maxScoreFilter}
+                  onChange={(e) => {
+                    setMaxScoreFilter(e.target.value);
+                    setCurrentPage(1);
+                  }}
+                  placeholder="Max"
+                  className="w-14 bg-white border border-[#E7E4DC] rounded-lg px-2 py-1 text-xs font-mono text-center"
+                />
+              </div>
+
+              {(nameQuery || minScoreFilter !== '' || maxScoreFilter !== '') && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setNameQuery('');
+                    setMinScoreFilter('');
+                    setMaxScoreFilter('');
+                    setCurrentPage(1);
+                  }}
+                  className="btn-secondary px-3 py-2 text-xs cursor-pointer"
+                >
+                  Clear
+                </button>
+              )}
+
+              <select
+                value={pageSize}
+                onChange={(e) => {
+                  setPageSize(Number(e.target.value));
+                  setCurrentPage(1);
+                }}
+                className="field py-2 text-xs w-auto bg-white font-mono cursor-pointer"
+                title="Rows per page"
+              >
+                <option value={25}>25 / page</option>
+                <option value={50}>50 / page</option>
+                <option value={100}>100 / page</option>
+              </select>
+            </div>
+          </div>
+
+          {/* HIGH-DENSITY PAGINATED RANKED LEADERBOARD TABLE */}
+          {rankedSubmitted.length === 0 ? (
+            <div className="card p-12 text-center border-dashed border-2 border-[#D6D1C4] space-y-2">
+              <FiAward className="w-8 h-8 text-stone-400 mx-auto" />
+              <p className="font-display text-sm font-bold text-[#141311]">
+                No Completed Submissions Yet in &ldquo;{selectedDrive.title}&rdquo;
+              </p>
+              <p className="text-xs text-stone-500 max-w-md mx-auto">
+                As candidates submit their assessment ({driveInvites.length} scheduled), they will rank automatically here from #1 top scorer to bottom.
+              </p>
+            </div>
+          ) : filteredLeaderboard.length === 0 ? (
+            <div className="card p-10 text-center border-dashed border-2 border-[#D6D1C4] text-xs text-stone-500">
+              No candidates match that name/score filter.
+            </div>
+          ) : (
+            <div className="card overflow-hidden">
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs text-stone-700">
+                  <thead className="bg-[#FAF9F6] text-stone-500 font-mono uppercase text-[10.5px] border-b border-[#E7E4DC]">
+                    <tr>
+                      <th className="px-4 py-3 w-16">Rank</th>
+                      <th className="px-4 py-3">Candidate</th>
+                      <th className="px-4 py-3">Role</th>
+                      <th className="px-4 py-3">Overall Score</th>
+                      <th className="px-4 py-3">Cutoff (≥ {thresholdScore})</th>
+                      <th className="px-4 py-3">HR Status</th>
+                      <th className="px-4 py-3 text-right">PDF &amp; Details</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#E7E4DC]">
+                    {visibleRows.map((inv) => {
+                      const invId = String(inv._id || inv.id);
+                      const score = resolveNumericScore(inv);
+                      const meetsCutoff = score !== null && score >= thresholdScore;
+                      const isExpanded = expandedInviteId === invId;
+                      const mode = inv.mode || selectedDrive.mode || 'hiring';
+                      const decisionOptions = MODE_DECISION_OPTIONS[mode] || MODE_DECISION_OPTIONS.hiring;
+                      const normalizedExistingDecision =
+                        mode === 'assessment' && inv.hrDecision?.toLowerCase().startsWith('pass')
+                          ? 'Pass'
+                          : inv.hrDecision;
+                      const selectedDecision =
+                        draftDecisions[invId] ||
+                        normalizedExistingDecision ||
+                        suggestDecisionFromAi(mode, inv);
+                      const currentRemarks =
+                        draftRemarks[invId] !== undefined ? draftRemarks[invId] : inv.hrRemarks || '';
+                      const isDeclared = inv.status === 'Result Declared' && !editingDeclared[invId];
+                      const hasPdf = Boolean(inv.downloadUrl || inv.reportFile);
+                      const isViewingPdf = pdfActionId === `${invId}:view`;
+                      const isDownloadingPdf = pdfActionId === `${invId}:download`;
+
+                      const defaultHiringId =
+                        inv.promotedToCampaignId ||
+                        (hiringCampaigns[0]
+                          ? String(hiringCampaigns[0]._id || hiringCampaigns[0].id)
+                          : '');
+                      const chosenHiringId =
+                        draftPromoteCampaign[invId] !== undefined
+                          ? draftPromoteCampaign[invId]
+                          : defaultHiringId;
+
+                      return (
+                        <React.Fragment key={invId}>
+                          <tr className="hover:bg-[#FAF9F6]/70 transition-colors">
+                            <td className="px-4 py-3">
+                              <span
+                                className={`inline-flex items-center justify-center px-2.5 py-1 rounded-lg border font-mono text-xs font-extrabold ${getRankBadgeStyle(
+                                  inv._rank
+                                )}`}
+                              >
+                                #{inv._rank}
+                              </span>
+                            </td>
+                            <td className="px-4 py-3">
+                              <div className="font-bold text-[#141311]">{inv.candidateName}</div>
+                              <div className="text-[11px] text-stone-500 font-mono">
+                                {inv.candidateEmail}
+                              </div>
+                            </td>
+                            <td className="px-4 py-3 font-semibold text-[#141311]">{inv.role}</td>
+                            <td className="px-4 py-3">
+                              <div className="flex items-center gap-2">
+                                <span
+                                  className={`font-mono text-xs font-extrabold px-2.5 py-0.5 rounded-full border ${getScoreBadgeStyle(
+                                    score
+                                  )}`}
+                                >
+                                  {score !== null ? `${score}/100` : 'N/A'}
+                                </span>
+                                {inv.codingMcqScore && (
+                                  <span className="font-mono text-[10px] text-stone-500 hidden xl:inline">
+                                    MCQ: {inv.codingMcqScore}
+                                  </span>
+                                )}
+                              </div>
+                            </td>
+                            <td className="px-4 py-3">
+                              <span
+                                className={`inline-flex items-center gap-1 font-mono text-[10.5px] font-bold px-2.5 py-0.5 rounded-full border ${
+                                  meetsCutoff
+                                    ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                                    : 'bg-rose-50 text-rose-700 border-rose-200'
+                                }`}
+                              >
+                                {meetsCutoff ? 'Qualifies' : 'Below Cutoff'}
+                              </span>
+                            </td>
+                            <td className="px-4 py-3">
+                              {inv.status === 'Result Declared' ? (
+                                <div className="space-y-0.5">
+                                  <span className="inline-block font-mono text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200">
+                                    {inv.hrDecision}
+                                  </span>
+                                  {inv.promotedToCampaignTitle && (
+                                    <div className="text-[10px] text-teal-800 font-semibold">
+                                      → {inv.promotedToCampaignTitle}
+                                    </div>
+                                  )}
+                                </div>
+                              ) : (
+                                <span className="font-mono text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200">
+                                  Awaiting HR
+                                </span>
+                              )}
+                            </td>
+                            <td className="px-4 py-3">
+                              <div className="flex items-center justify-end gap-1.5">
+                                {hasPdf && (
+                                  <>
+                                    <button
+                                      type="button"
+                                      disabled={isViewingPdf || isDownloadingPdf}
+                                      onClick={() => handlePdfAction(inv, 'view')}
+                                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#FAF9F6] hover:bg-emerald-50 border border-[#E7E4DC] text-emerald-800 text-[11px] font-bold cursor-pointer disabled:opacity-50"
+                                      title="View PDF Report"
+                                    >
+                                      <FiEye className="w-3.5 h-3.5" />
+                                      <span className="hidden sm:inline">PDF</span>
+                                    </button>
+                                    <button
+                                      type="button"
+                                      disabled={isViewingPdf || isDownloadingPdf}
+                                      onClick={() => handlePdfAction(inv, 'download')}
+                                      className="p-1.5 rounded-lg bg-[#FAF9F6] hover:bg-emerald-50 border border-[#E7E4DC] text-stone-700 cursor-pointer disabled:opacity-50"
+                                      title="Download PDF"
+                                    >
+                                      <FiDownload className="w-3.5 h-3.5" />
+                                    </button>
+                                  </>
+                                )}
+                                <button
+                                  type="button"
+                                  onClick={() => setExpandedInviteId(isExpanded ? '' : invId)}
+                                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white hover:bg-[#FAF9F6] border border-[#E7E4DC] text-[#141311] text-[11px] font-bold cursor-pointer"
+                                >
+                                  <span>Details</span>
+                                  {isExpanded ? (
+                                    <FiChevronUp className="w-3.5 h-3.5" />
+                                  ) : (
+                                    <FiChevronDown className="w-3.5 h-3.5" />
+                                  )}
+                                </button>
+                              </div>
+                            </td>
+                          </tr>
+
+                          {/* Expandable Detailed AI Breakdown + Single-Candidate Override Drawer */}
+                          {isExpanded && (
+                            <tr className="bg-[#FAF9F6]/90">
+                              <td colSpan={7} className="p-4 sm:p-5">
+                                <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+                                  {/* Left: AI Summary, Metrics & Profile Details */}
+                                  <div className="lg:col-span-6 p-4 rounded-2xl bg-white border border-[#E7E4DC] space-y-3">
+                                    <div className="flex flex-wrap items-center justify-between gap-2">
+                                      <span className="font-mono text-[10px] font-bold uppercase text-stone-500">
+                                        AI VERDICT &amp; BREAKDOWN
+                                      </span>
+                                      <span className="text-xs font-bold text-[#141311]">
+                                        {inv.aiDecision || 'Evaluated'}
+                                      </span>
+                                    </div>
+                                    {inv.scoreSummary && (
+                                      <p className="text-xs text-stone-700 leading-relaxed">
+                                        {inv.scoreSummary}
+                                      </p>
+                                    )}
+                                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                                      {typeof inv.integrityScore === 'number' && (
+                                        <div className="p-2 rounded-xl bg-[#FAF9F6] border border-[#E7E4DC]">
+                                          <div className="font-mono text-[9.5px] uppercase text-stone-500">
+                                            Integrity
+                                          </div>
+                                          <div className="font-mono text-xs font-extrabold text-[#141311]">
+                                            {inv.integrityScore}% ({inv.proctoringStatus || 'Clean'})
+                                          </div>
+                                        </div>
+                                      )}
+                                      {inv.codingMcqScore && (
+                                        <div className="p-2 rounded-xl bg-[#FAF9F6] border border-[#E7E4DC]">
+                                          <div className="font-mono text-[9.5px] uppercase text-stone-500">
+                                            Coding MCQs
+                                          </div>
+                                          <div className="font-mono text-xs font-extrabold text-[#141311]">
+                                            {inv.codingMcqScore}
+                                          </div>
+                                        </div>
+                                      )}
+                                      {inv.scoreBreakdown &&
+                                        Object.entries(inv.scoreBreakdown).map(([k, v]) => (
+                                          <div
+                                            key={k}
+                                            className="p-2 rounded-xl bg-[#FAF9F6] border border-[#E7E4DC]"
+                                          >
+                                            <div className="font-mono text-[9.5px] uppercase text-stone-500 truncate">
+                                              {k}
+                                            </div>
+                                            <div className="font-mono text-xs font-extrabold text-[#141311]">
+                                              {String(v)}
+                                            </div>
+                                          </div>
+                                        ))}
+                                    </div>
+                                    {inv.profileDetails &&
+                                      typeof inv.profileDetails === 'object' &&
+                                      Object.keys(inv.profileDetails).filter(
+                                        (k) => !['mode', 'submittedAt'].includes(k) && inv.profileDetails[k]
+                                      ).length > 0 && (
+                                        <div className="flex flex-wrap gap-1.5 pt-2 border-t border-[#E7E4DC]">
+                                          {Object.entries(inv.profileDetails)
+                                            .filter(
+                                              ([k, v]) =>
+                                                !['mode', 'submittedAt'].includes(k) &&
+                                                String(v || '').trim()
+                                            )
+                                            .map(([k, v]) => (
+                                              <span
+                                                key={k}
+                                                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-[#FAF9F6] border border-[#E7E4DC] text-[10.5px]"
+                                              >
+                                                <span className="font-mono text-stone-500">{k}:</span>
+                                                <strong className="text-[#141311]">{String(v)}</strong>
+                                              </span>
+                                            ))}
+                                        </div>
+                                      )}
+                                  </div>
+
+                                  {/* Right: Single-Candidate Individual Declaration */}
+                                  <div className="lg:col-span-6 p-4 rounded-2xl bg-white border border-[#E7E4DC] space-y-3">
+                                    <div className="flex items-center justify-between gap-2">
+                                      <span className="font-mono text-[10px] font-bold uppercase text-emerald-800">
+                                        INDIVIDUAL DECISION OVERRIDE
+                                      </span>
+                                      {isDeclared && (
+                                        <button
+                                          type="button"
+                                          onClick={() =>
+                                            setEditingDeclared((prev) => ({ ...prev, [invId]: true }))
+                                          }
+                                          className="inline-flex items-center gap-1 text-[11px] font-semibold text-stone-500 hover:text-[#141311] cursor-pointer"
+                                        >
+                                          <FiEdit3 className="w-3 h-3" /> Edit / Resend
+                                        </button>
+                                      )}
+                                    </div>
+
+                                    {isDeclared ? (
+                                      <div className="space-y-2">
+                                        <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center justify-between gap-2">
+                                          <div>
+                                            <div className="font-bold text-[#141311] text-sm">
+                                              {inv.hrDecision}
+                                            </div>
+                                            {inv.promotedToCampaignTitle && (
+                                              <div className="text-[11px] text-teal-900 font-semibold mt-0.5">
+                                                Hiring Drive: {inv.promotedToCampaignTitle}{' '}
+                                                {inv.promotedPasscode ? `(${inv.promotedPasscode})` : ''}
+                                              </div>
+                                            )}
+                                          </div>
+                                          <span className="font-mono text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-white border border-emerald-200 text-emerald-800">
+                                            {inv.resultEmailSent ? 'EMAILED' : 'SAVED'}
+                                          </span>
+                                        </div>
+                                        {inv.hrRemarks && (
+                                          <p className="text-xs text-stone-600">
+                                            <strong>Remarks:</strong> {inv.hrRemarks}
+                                          </p>
+                                        )}
+                                      </div>
+                                    ) : (
+                                      <div className="space-y-3">
+                                        <div
+                                          className={`grid grid-cols-1 ${
+                                            decisionOptions.length === 2 ? 'sm:grid-cols-2' : 'sm:grid-cols-3'
+                                          } gap-2`}
+                                        >
+                                          {decisionOptions.map((opt) => (
+                                            <button
+                                              key={opt.value}
+                                              type="button"
+                                              onClick={() =>
+                                                setDraftDecisions((prev) => ({
+                                                  ...prev,
+                                                  [invId]: opt.value,
+                                                }))
+                                              }
+                                              className={`px-3 py-2 rounded-xl text-xs font-bold border cursor-pointer ${
+                                                selectedDecision === opt.value ? opt.tone : opt.idle
+                                              }`}
+                                            >
+                                              {opt.label}
+                                            </button>
+                                          ))}
+                                        </div>
+
+                                        {mode === 'assessment' &&
+                                          selectedDecision === 'Pass' &&
+                                          hiringCampaigns.length > 0 && (
+                                            <div className="flex items-center gap-2">
+                                              <FiBriefcase className="w-3.5 h-3.5 text-emerald-700 shrink-0" />
+                                              <select
+                                                value={chosenHiringId}
+                                                onChange={(e) =>
+                                                  setDraftPromoteCampaign((prev) => ({
+                                                    ...prev,
+                                                    [invId]: e.target.value,
+                                                  }))
+                                                }
+                                                className="field py-1.5 text-xs bg-[#FAF9F6] font-semibold cursor-pointer"
+                                              >
+                                                {hiringCampaigns.map((hc) => (
+                                                  <option
+                                                    key={String(hc._id || hc.id)}
+                                                    value={String(hc._id || hc.id)}
+                                                  >
+                                                    Advance to: {hc.title}
+                                                  </option>
+                                                ))}
+                                                <option value="">Pass Only</option>
+                                              </select>
+                                            </div>
+                                          )}
+
+                                        <textarea
+                                          rows={2}
+                                          value={currentRemarks}
+                                          onChange={(e) =>
+                                            setDraftRemarks((prev) => ({
+                                              ...prev,
+                                              [invId]: e.target.value,
+                                            }))
+                                          }
+                                          placeholder="Optional HR remarks included in candidate email..."
+                                          className="field py-1.5 text-xs"
+                                        />
+
+                                        <button
+                                          type="button"
+                                          disabled={submittingId === invId}
+                                          onClick={() => handleDeclareSingleResult(inv)}
+                                          className="btn-primary w-full py-2 text-xs font-bold cursor-pointer disabled:opacity-50"
+                                        >
+                                          {submittingId === invId ? (
+                                            <OmniCheckMiniLoader size={13} label="Sending..." />
+                                          ) : (
+                                            <>
+                                              <FiSend className="w-3.5 h-3.5" />
+                                              <span>Declare &amp; Email {inv.candidateName}</span>
+                                            </>
+                                          )}
+                                        </button>
+                                      </div>
+                                    )}
+                                  </div>
+                                </div>
+                              </td>
+                            </tr>
+                          )}
+                        </React.Fragment>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+
+              {/* Pagination Footer (Built for 10,000 Candidates) */}
+              {totalPages > 1 && (
+                <div className="px-4 py-3 bg-[#FAF9F6] border-t border-[#E7E4DC] flex flex-wrap items-center justify-between gap-3 text-xs text-stone-600">
+                  <span className="font-mono text-[11px]">
+                    Showing {(safePage - 1) * pageSize + 1}–
+                    {Math.min(safePage * pageSize, filteredLeaderboard.length)} of{' '}
+                    <strong>{filteredLeaderboard.length}</strong> ranked candidates
+                  </span>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      disabled={safePage <= 1}
+                      onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                      className="btn-secondary px-2.5 py-1.5 text-xs disabled:opacity-40 cursor-pointer"
+                    >
+                      <FiChevronLeft className="w-3.5 h-3.5" /> Prev
+                    </button>
+                    <span className="font-mono text-xs font-bold px-2">
+                      {safePage} / {totalPages}
+                    </span>
+                    <button
+                      type="button"
+                      disabled={safePage >= totalPages}
+                      onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+                      className="btn-secondary px-2.5 py-1.5 text-xs disabled:opacity-40 cursor-pointer"
+                    >
+                      Next <FiChevronRight className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+        </>
       )}
     </div>
   );

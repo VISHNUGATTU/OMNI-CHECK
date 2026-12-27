@@ -106,6 +106,10 @@ export const appendCandidatesToCampaign = (campaignId, candidates) =>
   api.post(`/hr/campaigns/${campaignId}/add-candidates`, { candidates });
 export const declareCandidateResult = (inviteId, payload) =>
   api.post(`/hr/invites/${inviteId}/declare-result`, payload);
+export const bulkDeclareCampaignResults = (campaignId, payload) =>
+  api.post(`/hr/campaigns/${encodeURIComponent(campaignId)}/bulk-declare`, payload, {
+    timeout: 180000,
+  });
 
 export const scheduleCandidateInvite = (payload) => api.post('/hr/schedule-invite', payload);
 export const getCandidateInvites = () => api.get('/hr/invites');
