@@ -146,6 +146,7 @@ const CandidateInviteSchema = new mongoose.Schema({
   notes: { type: String, default: '' },
   workHistory: { type: String, default: '' },
   managerFeedback: { type: String, default: '' },
+  profileDetails: { type: mongoose.Schema.Types.Mixed, default: null },
   emailSent: { type: Boolean, default: false },
   emailProvider: { type: String, default: '' },
   emailError: { type: String, default: '' },

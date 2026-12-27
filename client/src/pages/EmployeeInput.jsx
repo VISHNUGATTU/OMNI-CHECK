@@ -5,29 +5,24 @@ import { ROLES_DATA, getSkillsForRole } from '../data/rolesData';
 import { getClientModeTheme } from '../data/modeThemes';
 import ModeIcon from '../components/ui/ModeIcon';
 import ThoughtLine from './ThoughtLine';
-import { KineticLogoCenterpiece, OmniCheckLoader, OmniCheckMiniLoader } from '../components/brand/OmniCheckBrand';
+import { OmniCheckLoader, OmniCheckMiniLoader } from '../components/brand/OmniCheckBrand';
 import {
   FiTarget,
   FiCheckCircle,
   FiArrowRight,
   FiArrowLeft,
   FiUploadCloud,
-  FiUser,
-  FiFileText,
-  FiSliders,
-  FiCpu,
   FiCode,
-  FiShield,
   FiActivity,
   FiChevronDown,
+  FiLock,
 } from 'react-icons/fi';
 
 const STEPS_META = [
-  { id: 'hero', number: '01', label: 'Overview' },
-  { id: 'basic-info', number: '02', label: 'Basic Info & Role' },
-  { id: 'resume', number: '03', label: 'Resume Upload' },
-  { id: 'skills', number: '04', label: 'Skills Rating (1–10)' },
-  { id: 'launch', number: '05', label: 'Start Assessment' },
+  { id: 'basic-info', number: '01', label: 'Details & Role' },
+  { id: 'resume', number: '02', label: 'Resume (Required)' },
+  { id: 'skills', number: '03', label: 'Skills Rating (1–10)' },
+  { id: 'launch', number: '04', label: 'Start Assessment' },
 ];
 
 const MODE_ACCENT_MAP = {
@@ -50,17 +45,48 @@ export default function EmployeeInput({
   initialCandidate = null,
   onStartAssessment,
 }) {
-  const [currentPage, setCurrentPage] = useState('hero');
+  // Open directly on Step 01 (Details & Role) — hero overview screen removed
+  const [currentPage, setCurrentPage] = useState('basic-info');
   const [prewarmKey] = useState(
     () => `pw_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`
   );
 
-  const [employeeId, setEmployeeId] = useState(() => initialCandidate?.employeeId || '');
+  // Candidate ID assigned by HR (strictly read-only for Hiring/Assessment; Company Employee ID collected for Retention/Layoff)
+  const [fallbackCandidateId] = useState(
+    () => `CAND-${Date.now().toString().slice(-5)}`
+  );
+  const assignedCandidateId = initialCandidate?.employeeId || fallbackCandidateId;
+  const isCompanyMode = activeMode === 'retention' || activeMode === 'layoff';
+  const hasRealCompanyEmpId =
+    Boolean(initialCandidate?.employeeId) && !/^CAND-/i.test(initialCandidate.employeeId);
+
+  const [companyEmployeeId, setCompanyEmployeeId] = useState(() =>
+    hasRealCompanyEmpId ? initialCandidate.employeeId : ''
+  );
   const [name, setName] = useState(() => initialCandidate?.name || '');
   const [role, setRole] = useState(() => initialCandidate?.targetRole || '');
   const [roleSkills, setRoleSkills] = useState(() =>
     initialCandidate?.targetRole ? getSkillsForRole(initialCandidate.targetRole) : []
   );
+
+  // Mode-specific required details
+  const [modeDetails, setModeDetails] = useState({
+    // Assessment mode (students / college assessments)
+    collegeName: '',
+    collegeRollNo: '',
+    branchAndYear: '',
+    // Hiring mode (job applicants)
+    currentOrgOrCollege: '',
+    highestQualification: '',
+    experienceYears: '',
+    city: '',
+    // Retention & Layoff modes (internal company employees)
+    companyName: '',
+    department: '',
+    managerName: '',
+    tenure: '',
+    coreSystemsOwned: '',
+  });
 
   const [resumeFileName, setResumeFileName] = useState('');
   const [resumeText, setResumeText] = useState('');
@@ -86,6 +112,12 @@ export default function EmployeeInput({
   const colors = theme.colors || {};
   const loaderAccent = MODE_ACCENT_MAP[activeMode] || 'emerald';
 
+  const effectiveEmployeeId = isCompanyMode
+    ? companyEmployeeId.trim() || assignedCandidateId
+    : assignedCandidateId;
+
+  const isRoleLocked = Boolean(initialCandidate?.targetRole);
+
   useEffect(() => {
     function handleClickOutside(event) {
       if (dropdownRef.current && !dropdownRef.current.contains(event.target)) {
@@ -95,37 +127,6 @@ export default function EmployeeInput({
     document.addEventListener('mousedown', handleClickOutside);
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
-
-  // Automatically sync & prewarm MCQs when entering via a scheduled candidate passcode invite
-  useEffect(() => {
-    if (!initialCandidate || prefilledRef.current) return;
-    prefilledRef.current = true;
-    if (initialCandidate.employeeId && !employeeId) setEmployeeId(initialCandidate.employeeId);
-    if (initialCandidate.name && !name) setName(initialCandidate.name);
-    if (initialCandidate.targetRole && !role) {
-      setRole(initialCandidate.targetRole);
-      setSearchQuery(initialCandidate.targetRole);
-      const skills = getSkillsForRole(initialCandidate.targetRole);
-      setRoleSkills(skills);
-      triggerMcqPrewarm(initialCandidate.targetRole, skills);
-    } else if (role) {
-      triggerMcqPrewarm(role, roleSkills);
-    }
-  }, [initialCandidate]);
-
-  useEffect(() => {
-    if (currentPage !== 'launch') return undefined;
-    const startTimer = setTimeout(() => {
-      setIsStreaming(true);
-    }, 10);
-    const settleTimer = setTimeout(() => {
-      setIsStreaming(false);
-    }, 2200);
-    return () => {
-      clearTimeout(startTimer);
-      clearTimeout(settleTimer);
-    };
-  }, [currentPage]);
 
   const triggerMcqPrewarm = async (selectedRole, skillsList, ratingsMap = skillRatings) => {
     if (!selectedRole || selectedRole.trim().length < 2) return;
@@ -148,13 +149,61 @@ export default function EmployeeInput({
     }
   };
 
+  // Automatically prewarm MCQs in the background when entering via a scheduled candidate invite
+  useEffect(() => {
+    const invitedRole = initialCandidate?.targetRole;
+    if (!invitedRole || prefilledRef.current) return undefined;
+    prefilledRef.current = true;
+    let cancelled = false;
+    const skills = getSkillsForRole(invitedRole);
+
+    axios
+      .post(`${API_BASE_URL}/employee/prewarm-mcqs`, {
+        prewarmKey,
+        role: invitedRole,
+        roleSkills: skills,
+        skillRatings: {},
+        mode: activeMode,
+      })
+      .then((res) => {
+        if (cancelled) return;
+        if (res.data?.mcqs) {
+          setCachedMcqs(res.data.mcqs);
+        }
+        setMcqCacheStatus('cached');
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        console.warn('Background MCQ prewarm notice:', err.message);
+        setMcqCacheStatus('idle');
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [initialCandidate?.targetRole, prewarmKey, activeMode]);
+
+  useEffect(() => {
+    if (currentPage !== 'launch') return undefined;
+    const startTimer = setTimeout(() => {
+      setIsStreaming(true);
+    }, 10);
+    const settleTimer = setTimeout(() => {
+      setIsStreaming(false);
+    }, 2200);
+    return () => {
+      clearTimeout(startTimer);
+      clearTimeout(settleTimer);
+    };
+  }, [currentPage]);
+
   const triggerResumeQuestionsPrewarm = async (extractedResume, currentRole, skillsList) => {
     if (!extractedResume || extractedResume.trim().length < 10) return;
     setQuestionCacheStatus('caching');
     try {
       const res = await axios.post(`${API_BASE_URL}/employee/prewarm-questions`, {
         prewarmKey,
-        employeeId: employeeId || 'CANDIDATE',
+        employeeId: effectiveEmployeeId,
         name: name || 'Candidate',
         role: currentRole || role || 'Software Engineer',
         roleSkills: skillsList || roleSkills,
@@ -253,8 +302,87 @@ export default function EmployeeInput({
     });
   };
 
+  const buildActiveProfilePayload = () => {
+    if (activeMode === 'assessment') {
+      return {
+        'College Name': modeDetails.collegeName,
+        'College Roll No': modeDetails.collegeRollNo,
+        'Branch & Year': modeDetails.branchAndYear,
+      };
+    }
+    if (activeMode === 'retention') {
+      return {
+        'Company Employee ID': companyEmployeeId,
+        'Company Name': modeDetails.companyName,
+        'Department': modeDetails.department,
+        'Reporting Manager': modeDetails.managerName,
+        'Tenure': modeDetails.tenure,
+      };
+    }
+    if (activeMode === 'layoff') {
+      return {
+        'Company Employee ID': companyEmployeeId,
+        'Company Name': modeDetails.companyName,
+        'Department': modeDetails.department,
+        'Reporting Manager': modeDetails.managerName,
+        'Tenure & Systems Owned': modeDetails.coreSystemsOwned,
+      };
+    }
+    // Hiring mode
+    return {
+      'Organization / College': modeDetails.currentOrgOrCollege,
+      'Highest Qualification': modeDetails.highestQualification,
+      'Experience': modeDetails.experienceYears,
+      'City': modeDetails.city,
+    };
+  };
+
+  // Validate Step 01 mode-specific mandatory details
+  const isStep1Valid = (() => {
+    if (!name.trim() || !role.trim()) return false;
+    if (activeMode === 'assessment') {
+      return Boolean(
+        modeDetails.collegeName.trim() &&
+          modeDetails.collegeRollNo.trim() &&
+          modeDetails.branchAndYear.trim()
+      );
+    }
+    if (activeMode === 'retention') {
+      return Boolean(
+        companyEmployeeId.trim() &&
+          modeDetails.companyName.trim() &&
+          modeDetails.department.trim() &&
+          modeDetails.managerName.trim() &&
+          modeDetails.tenure.trim()
+      );
+    }
+    if (activeMode === 'layoff') {
+      return Boolean(
+        companyEmployeeId.trim() &&
+          modeDetails.companyName.trim() &&
+          modeDetails.department.trim() &&
+          modeDetails.managerName.trim() &&
+          modeDetails.coreSystemsOwned.trim()
+      );
+    }
+    // Hiring mode
+    return Boolean(
+      modeDetails.currentOrgOrCollege.trim() &&
+        modeDetails.highestQualification.trim() &&
+        modeDetails.experienceYears.trim()
+    );
+  })();
+
+  // Resume is strictly compulsory
+  const isResumeValid = resumeText.trim().length >= 30;
+
   const handleStartAssessment = async (e) => {
     if (e) e.preventDefault();
+    if (!isResumeValid) {
+      alert('Uploading your PDF resume is compulsory before starting the assessment.');
+      setCurrentPage('resume');
+      return;
+    }
 
     const currentSkills = roleSkills.length > 0 ? roleSkills : getSkillsForRole(role);
 
@@ -263,13 +391,14 @@ export default function EmployeeInput({
     try {
       const res = await axios.post(`${API_BASE_URL}/employee/start`, {
         prewarmKey,
-        employeeId,
+        employeeId: effectiveEmployeeId,
         name,
         role,
         roleSkills: currentSkills,
         skillRatings,
         resumeText,
         mode: activeMode,
+        candidateProfileDetails: buildActiveProfilePayload(),
         cachedMcqs,
         cachedQuestions,
       });
@@ -278,7 +407,7 @@ export default function EmployeeInput({
 
       onStartAssessment({
         assessmentId: res.data.assessmentId,
-        employeeId,
+        employeeId: effectiveEmployeeId,
         name,
         role,
         skills: res.data.skills || currentSkills,
@@ -289,7 +418,7 @@ export default function EmployeeInput({
     } catch (err) {
       console.error('Failed to initialize assessment:', err);
       setIsStreaming(false);
-      const serverError = err.response?.data?.error || err.message;
+      const serverError = err.response?.data?.message || err.response?.data?.error || err.message;
       alert(`Could not start assessment: ${serverError || 'Please check that the backend server is running.'}`);
     } finally {
       setIsStarting(false);
@@ -313,178 +442,21 @@ export default function EmployeeInput({
   const currentStepIndex = STEPS_META.findIndex((s) => s.id === currentPage);
   const ratedSkillsCount = Object.keys(skillRatings).length;
 
-  // ============================================================================
-  // PAGE 1: LUMINOUS LIGHT HERO STAGE + 4-STEP FLOW CARDS
-  // ============================================================================
-  if (currentPage === 'hero') {
-    return (
-      <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
-        <section className="relative light-hero rounded-3xl border border-[#E7E4DC] overflow-hidden shadow-soft p-6 sm:p-10">
-          <div className="pointer-events-none absolute inset-0 dot-grid-light opacity-50" />
-          <div
-            className="pointer-events-none absolute -top-20 right-12 h-72 w-72 rounded-full blur-3xl animate-floatSlow"
-            style={{
-              background:
-                'radial-gradient(circle, rgba(16, 185, 129, 0.16) 0%, rgba(245, 158, 11, 0.12) 60%, transparent 80%)',
-            }}
-          />
-
-          <div className="relative z-10">
-            <div className="flex flex-wrap items-center justify-between gap-3 mb-8 pb-5 border-b border-[#E7E4DC]">
-              <div className="flex items-center gap-3">
-                <span className="font-mono text-[11px] uppercase tracking-[0.2em] text-stone-500">
-                  Active Evaluation Protocol
-                </span>
-                <span className={`inline-flex items-center gap-2 px-3.5 py-1 rounded-full text-xs font-bold border ${colors.badgeBg} ${colors.badgeText} ${colors.badgeBorder}`}>
-                  <ModeIcon mode={activeMode} className="w-3.5 h-3.5" />
-                  <span>{theme.name}</span>
-                </span>
-              </div>
-              <div className="flex items-center gap-2 text-xs text-stone-600 font-mono">
-                <FiShield className="w-3.5 h-3.5 text-emerald-700" />
-                <span>HR CONFIGURED • ENCRYPTED SESSION</span>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
-              <div className="lg:col-span-8">
-                <div className={`inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-[11px] font-mono font-bold uppercase tracking-[0.2em] border mb-5 ${colors.pillBg} ${colors.pillText} ${colors.pillBorder}`}>
-                  <FiActivity className="w-3.5 h-3.5" />
-                  <span>{theme.badge}</span>
-                </div>
-
-                <h1 className="font-display text-3xl sm:text-5xl font-extrabold tracking-tight text-[#141311] leading-[1.08] mb-4">
-                  {theme.portalTitle.split(' ').slice(0, -1).join(' ')}{' '}
-                  <span className="gradient-text">
-                    {theme.portalTitle.split(' ').slice(-1)}
-                  </span>
-                </h1>
-
-                <p className="text-base text-stone-700 leading-relaxed mb-3 max-w-2xl">
-                  {theme.portalSubtitle}
-                </p>
-                <p className="text-sm text-stone-500 leading-relaxed mb-6 max-w-2xl">
-                  {theme.description}
-                </p>
-
-                {initialCandidate?.name && (
-                  <div className="mb-6 inline-flex flex-wrap items-center gap-2 px-3.5 py-2 rounded-xl bg-emerald-50 border border-emerald-200 text-xs font-semibold text-emerald-900">
-                    <FiCheckCircle className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-                    <span>
-                      Scheduled Session for <strong>{initialCandidate.name}</strong>
-                      {initialCandidate.targetRole ? ` • ${initialCandidate.targetRole}` : ''}
-                    </span>
-                  </div>
-                )}
-
-                <div className="flex flex-wrap items-center gap-4">
-                  <button
-                    type="button"
-                    onClick={() => setCurrentPage('basic-info')}
-                    className="btn-primary-shimmer inline-flex items-center gap-3 px-7 py-3.5 rounded-xl font-semibold text-sm cursor-pointer"
-                  >
-                    <span>Start Assessment</span>
-                    <FiArrowRight className="w-4 h-4" />
-                  </button>
-
-                  <div className="inline-flex items-center gap-2.5 px-4 py-2.5 rounded-xl bg-white border border-[#E7E4DC] text-xs font-mono text-[#141311] shadow-2xs">
-                    <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
-                    <span>PRE-WARMED CACHE ACTIVE (~38ms)</span>
-                  </div>
-                </div>
-              </div>
-
-              <div className="lg:col-span-4 flex flex-col items-center justify-center">
-                <KineticLogoCenterpiece size="lg" accent={loaderAccent} />
-                <div className="mt-4 text-center">
-                  <div className="font-mono text-[11px] uppercase tracking-[0.18em] text-emerald-800 font-bold">
-                    ADAPTIVE ASSESSMENT ENGINE
-                  </div>
-                  <div className="text-xs text-stone-500 mt-1">
-                    Conversational Probes &amp; Practical Code MCQs
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        {/* 4-Step Assessment Flow Preview Cards */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          {[
-            {
-              step: 'STEP 01',
-              title: 'Role & Basic Profile',
-              desc: 'Enter your ID, name, and target role. Role selection immediately caches Coding MCQs.',
-              icon: FiUser,
-              tone: 'bg-emerald-50 text-emerald-700 border-emerald-200',
-            },
-            {
-              step: 'STEP 02',
-              title: 'Resume Intelligence',
-              desc: 'Upload your PDF resume. Questions are generated and cached the moment your resume updates.',
-              icon: FiFileText,
-              tone: 'bg-amber-50 text-amber-700 border-amber-200',
-            },
-            {
-              step: 'STEP 03',
-              title: 'Skills Rating (1–10)',
-              desc: 'Optionally self-rate your role competencies from 1 to 10 (non-mandatory).',
-              icon: FiSliders,
-              tone: 'bg-[#F4F1EA] text-[#141311] border-[#E7E4DC]',
-            },
-            {
-              step: 'STEP 04',
-              title: 'Adaptive AI Session',
-              desc: 'Complete conversational deep-dive probes and 2 practical code output MCQs.',
-              icon: FiCpu,
-              tone: 'bg-teal-50 text-teal-800 border-teal-200',
-            },
-          ].map((item) => {
-            const IconComponent = item.icon;
-            return (
-              <div
-                key={item.step}
-                onClick={() => setCurrentPage('basic-info')}
-                className="group card p-5 hover:border-emerald-400 hover:shadow-lift transition-all duration-200 cursor-pointer flex flex-col justify-between"
-              >
-                <div>
-                  <div className="flex items-center justify-between mb-3.5">
-                    <span className="text-[10px] font-mono font-bold uppercase tracking-[0.2em] text-emerald-700">
-                      {item.step}
-                    </span>
-                    <div className={`w-9 h-9 rounded-xl flex items-center justify-center border ${item.tone}`}>
-                      <IconComponent className="w-4 h-4" />
-                    </div>
-                  </div>
-                  <h3 className="font-display text-sm font-bold text-[#141311] mb-1.5 group-hover:text-emerald-800 transition-colors">
-                    {item.title}
-                  </h3>
-                  <p className="text-xs text-stone-600 leading-relaxed">
-                    {item.desc}
-                  </p>
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      </div>
-    );
-  }
-
-  // ============================================================================
-  // MULTI-STEP WIZARD SHELL (PAGES 2, 3, 4, 5)
-  // ============================================================================
   return (
     <div className="min-h-[calc(100vh-4rem)] bg-[#FAF9F6] text-stone-800 py-8 px-4 sm:px-6 lg:px-8">
       <div className="max-w-3xl mx-auto space-y-6">
         {/* Top Mode & Live Pre-Cache Telemetry Bar */}
         <div className="card p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-2.5">
             <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold border ${colors.badgeBg} ${colors.badgeText} ${colors.badgeBorder}`}>
               <ModeIcon mode={activeMode} className="w-3.5 h-3.5" />
               <span>{theme.name}</span>
             </span>
+            {initialCandidate?.campaignTitle && (
+              <span className="text-xs font-bold text-[#141311]">
+                {initialCandidate.campaignTitle}
+              </span>
+            )}
             <span className="text-xs text-stone-500 font-mono font-semibold">
               STEP 0{currentStepIndex + 1} / 0{STEPS_META.length}
             </span>
@@ -526,8 +498,8 @@ export default function EmployeeInput({
           </div>
         </div>
 
-        {/* Stepper Pills */}
-        <div className="grid grid-cols-5 gap-2">
+        {/* 4-Step Progress Pills */}
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
           {STEPS_META.map((step, idx) => {
             const isActive = step.id === currentPage;
             const isDone = idx < currentStepIndex;
@@ -559,36 +531,73 @@ export default function EmployeeInput({
         </div>
 
         {/* ==================================================================== */}
-        {/* PAGE 2: BASIC CANDIDATE / EMPLOYEE INFO & ROLE SELECTION             */}
+        {/* STEP 01: MODE-SPECIFIC DETAILS & LOCKED CANDIDATE ID                 */}
         {/* ==================================================================== */}
         {currentPage === 'basic-info' && (
           <div className="card p-6 sm:p-8 space-y-6">
             <div className="border-b border-[#E7E4DC] pb-5">
               <span className="eyebrow block mb-1">
-                Step 02 • Identity &amp; Target Benchmark
+                Step 01 • {theme.name} Details
               </span>
               <h2 className="font-display text-2xl font-extrabold text-[#141311] tracking-tight">
-                Basic Information &amp; Role Selection
+                {activeMode === 'assessment'
+                  ? 'Student & College Details'
+                  : isCompanyMode
+                  ? 'Employee & Company Details'
+                  : 'Candidate Profile Details'}
               </h2>
               <p className="text-stone-600 text-sm mt-1">
-                Enter your identification details and select your role. Selecting a role immediately pre-generates and caches your technical Coding MCQs.
+                {activeMode === 'assessment'
+                  ? 'Confirm your college name, roll number, and academic track before uploading your resume.'
+                  : isCompanyMode
+                  ? 'Verify your official company Employee ID, department, reporting manager, and tenure.'
+                  : 'Complete your candidate background details below to proceed to compulsory resume upload.'}
               </p>
             </div>
 
+            {/* Locked HR-Assigned Identity Strip */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div>
-                <label className="block text-xs font-mono font-semibold uppercase tracking-wider text-stone-600 mb-2">
-                  {theme.idLabel}
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={employeeId}
-                  onChange={(e) => setEmployeeId(e.target.value)}
-                  placeholder={theme.idPlaceholder}
-                  className="field"
-                />
-              </div>
+              {!isCompanyMode ? (
+                <div>
+                  <label className="flex items-center justify-between text-xs font-mono font-semibold uppercase tracking-wider text-stone-600 mb-2">
+                    <span>Candidate ID (Assigned by HR)</span>
+                    <span className="inline-flex items-center gap-1 text-[10px] text-emerald-800">
+                      <FiLock className="w-3 h-3" /> Locked
+                    </span>
+                  </label>
+                  <input
+                    type="text"
+                    readOnly
+                    disabled
+                    value={assignedCandidateId}
+                    className="field font-mono bg-[#F4F1EA] text-stone-700 cursor-not-allowed opacity-90"
+                  />
+                </div>
+              ) : (
+                <div>
+                  <label className="flex items-center justify-between text-xs font-mono font-semibold uppercase tracking-wider text-stone-600 mb-2">
+                    <span>Company Employee ID *</span>
+                    {hasRealCompanyEmpId && (
+                      <span className="inline-flex items-center gap-1 text-[10px] text-emerald-800">
+                        <FiLock className="w-3 h-3" /> Assigned
+                      </span>
+                    )}
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    readOnly={hasRealCompanyEmpId}
+                    disabled={hasRealCompanyEmpId}
+                    value={companyEmployeeId}
+                    onChange={(e) => setCompanyEmployeeId(e.target.value)}
+                    placeholder="e.g. EMP-2048"
+                    className={`field font-mono ${
+                      hasRealCompanyEmpId ? 'bg-[#F4F1EA] text-stone-700 cursor-not-allowed' : ''
+                    }`}
+                  />
+                </div>
+              )}
+
               <div>
                 <label className="block text-xs font-mono font-semibold uppercase tracking-wider text-stone-600 mb-2">
                   Full Name *
@@ -598,92 +607,305 @@ export default function EmployeeInput({
                   required
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  placeholder="e.g. Alex Johnson"
+                  placeholder="Enter your full name"
                   className="field"
                 />
               </div>
             </div>
 
-            {/* Searchable Role Selection Combobox */}
+            {/* Mode-Specific Mandatory Fields */}
+            {activeMode === 'assessment' && (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 p-4 rounded-2xl bg-[#FAF9F6] border border-[#E7E4DC]">
+                <div className="md:col-span-2">
+                  <label className="block text-xs font-mono font-semibold uppercase tracking-wider text-stone-600 mb-1.5">
+                    College / University Name *
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={modeDetails.collegeName}
+                    onChange={(e) =>
+                      setModeDetails({ ...modeDetails, collegeName: e.target.value })
+                    }
+                    placeholder="e.g. VNR Vignana Jyothi Institute of Engineering & Technology"
+                    className="field bg-white"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-mono font-semibold uppercase tracking-wider text-stone-600 mb-1.5">
+                    College Roll Number *
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={modeDetails.collegeRollNo}
+                    onChange={(e) =>
+                      setModeDetails({ ...modeDetails, collegeRollNo: e.target.value })
+                    }
+                    placeholder="e.g. 22071A6701"
+                    className="field bg-white font-mono"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-mono font-semibold uppercase tracking-wider text-stone-600 mb-1.5">
+                    Branch / Department &amp; Year *
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={modeDetails.branchAndYear}
+                    onChange={(e) =>
+                      setModeDetails({ ...modeDetails, branchAndYear: e.target.value })
+                    }
+                    placeholder="e.g. CSE (Data Science) • 2026"
+                    className="field bg-white"
+                  />
+                </div>
+              </div>
+            )}
+
+            {activeMode === 'hiring' && (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 p-4 rounded-2xl bg-[#FAF9F6] border border-[#E7E4DC]">
+                <div>
+                  <label className="block text-xs font-mono font-semibold uppercase tracking-wider text-stone-600 mb-1.5">
+                    Current Company / College *
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={modeDetails.currentOrgOrCollege}
+                    onChange={(e) =>
+                      setModeDetails({ ...modeDetails, currentOrgOrCollege: e.target.value })
+                    }
+                    placeholder="e.g. Acme Corp or University Name"
+                    className="field bg-white"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-mono font-semibold uppercase tracking-wider text-stone-600 mb-1.5">
+                    Highest Qualification / Degree *
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={modeDetails.highestQualification}
+                    onChange={(e) =>
+                      setModeDetails({ ...modeDetails, highestQualification: e.target.value })
+                    }
+                    placeholder="e.g. B.Tech in Computer Science"
+                    className="field bg-white"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-mono font-semibold uppercase tracking-wider text-stone-600 mb-1.5">
+                    Total Experience *
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={modeDetails.experienceYears}
+                    onChange={(e) =>
+                      setModeDetails({ ...modeDetails, experienceYears: e.target.value })
+                    }
+                    placeholder="e.g. Fresher (0 yrs) or 2.5 Years"
+                    className="field bg-white"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-mono font-semibold uppercase tracking-wider text-stone-600 mb-1.5">
+                    Current City / Location
+                  </label>
+                  <input
+                    type="text"
+                    value={modeDetails.city}
+                    onChange={(e) =>
+                      setModeDetails({ ...modeDetails, city: e.target.value })
+                    }
+                    placeholder="e.g. Hyderabad, India"
+                    className="field bg-white"
+                  />
+                </div>
+              </div>
+            )}
+
+            {isCompanyMode && (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 p-4 rounded-2xl bg-[#FAF9F6] border border-[#E7E4DC]">
+                <div>
+                  <label className="block text-xs font-mono font-semibold uppercase tracking-wider text-stone-600 mb-1.5">
+                    Company / Organization Name *
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={modeDetails.companyName}
+                    onChange={(e) =>
+                      setModeDetails({ ...modeDetails, companyName: e.target.value })
+                    }
+                    placeholder="e.g. Acme Technologies Pvt. Ltd."
+                    className="field bg-white"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-mono font-semibold uppercase tracking-wider text-stone-600 mb-1.5">
+                    Department / Team *
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={modeDetails.department}
+                    onChange={(e) =>
+                      setModeDetails({ ...modeDetails, department: e.target.value })
+                    }
+                    placeholder="e.g. Core Platform Engineering"
+                    className="field bg-white"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-mono font-semibold uppercase tracking-wider text-stone-600 mb-1.5">
+                    Reporting Manager Name *
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={modeDetails.managerName}
+                    onChange={(e) =>
+                      setModeDetails({ ...modeDetails, managerName: e.target.value })
+                    }
+                    placeholder="e.g. Rajesh Nair"
+                    className="field bg-white"
+                  />
+                </div>
+                {activeMode === 'retention' ? (
+                  <div>
+                    <label className="block text-xs font-mono font-semibold uppercase tracking-wider text-stone-600 mb-1.5">
+                      Tenure at Company *
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={modeDetails.tenure}
+                      onChange={(e) =>
+                        setModeDetails({ ...modeDetails, tenure: e.target.value })
+                      }
+                      placeholder="e.g. 2 Years 4 Months"
+                      className="field bg-white"
+                    />
+                  </div>
+                ) : (
+                  <div>
+                    <label className="block text-xs font-mono font-semibold uppercase tracking-wider text-stone-600 mb-1.5">
+                      Tenure &amp; Core Systems Owned *
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={modeDetails.coreSystemsOwned}
+                      onChange={(e) =>
+                        setModeDetails({ ...modeDetails, coreSystemsOwned: e.target.value })
+                      }
+                      placeholder="e.g. 3 Yrs • Billing API & Auth Service"
+                      className="field bg-white"
+                    />
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* Target Role (Locked if pre-assigned by HR invite, otherwise searchable dropdown) */}
             <div className="relative" ref={dropdownRef}>
-              <label className="block text-xs font-mono font-semibold uppercase tracking-wider text-stone-600 mb-2">
-                {theme.roleLabel}{' '}
-                <span className="text-[11px] font-sans text-stone-400 font-normal normal-case">
-                  (Triggers instant Coding MCQ generation &amp; caching)
-                </span>
+              <label className="flex items-center justify-between text-xs font-mono font-semibold uppercase tracking-wider text-stone-600 mb-2">
+                <span>{theme.roleLabel}</span>
+                {isRoleLocked && (
+                  <span className="inline-flex items-center gap-1 text-[10px] text-emerald-800">
+                    <FiLock className="w-3 h-3" /> Assigned by HR
+                  </span>
+                )}
               </label>
-              <div className="relative">
+
+              {isRoleLocked ? (
                 <input
                   type="text"
-                  required
-                  value={searchQuery}
-                  onChange={(e) => {
-                    const val = e.target.value;
-                    setSearchQuery(val);
-                    setRole(val);
-                    setIsDropdownOpen(true);
-                    const skills = getSkillsForRole(val);
-                    setRoleSkills(skills);
-                    if (skills.length > 0) {
-                      triggerMcqPrewarm(val, skills);
-                    }
-                  }}
-                  onFocus={() => setIsDropdownOpen(true)}
-                  placeholder="Search role e.g. Frontend Developer, Data Scientist, DevOps & Cloud Engineer..."
-                  className="field pr-10"
+                  readOnly
+                  disabled
+                  value={role}
+                  className="field font-semibold bg-[#F4F1EA] text-[#141311] cursor-not-allowed"
                 />
-                <button
-                  type="button"
-                  onClick={() => setIsDropdownOpen(!isDropdownOpen)}
-                  aria-label="Toggle role dropdown"
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-stone-400 hover:text-[#141311] focus:outline-none cursor-pointer"
-                >
-                  <FiChevronDown className={`w-4 h-4 transition-transform ${isDropdownOpen ? 'rotate-180' : ''}`} />
-                </button>
-              </div>
+              ) : (
+                <>
+                  <div className="relative">
+                    <input
+                      type="text"
+                      required
+                      value={searchQuery}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        setSearchQuery(val);
+                        setRole(val);
+                        setIsDropdownOpen(true);
+                        const skills = getSkillsForRole(val);
+                        setRoleSkills(skills);
+                        if (skills.length > 0) {
+                          triggerMcqPrewarm(val, skills);
+                        }
+                      }}
+                      onFocus={() => setIsDropdownOpen(true)}
+                      placeholder="Search role e.g. Frontend Developer, Data Scientist, DevOps & Cloud Engineer..."
+                      className="field pr-10"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setIsDropdownOpen(!isDropdownOpen)}
+                      aria-label="Toggle role dropdown"
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-stone-400 hover:text-[#141311] focus:outline-none cursor-pointer"
+                    >
+                      <FiChevronDown className={`w-4 h-4 transition-transform ${isDropdownOpen ? 'rotate-180' : ''}`} />
+                    </button>
+                  </div>
 
-              {isDropdownOpen && (
-                <div className="absolute z-30 w-full mt-2 bg-white border border-[#E7E4DC] rounded-xl shadow-lift max-h-72 overflow-y-auto">
-                  {filteredCategories.length > 0 ? (
-                    filteredCategories.map((category) => (
-                      <div key={category.category} className="border-b border-[#E7E4DC] last:border-0">
-                        <div className="px-3.5 py-2 bg-[#FAF9F6] text-[10px] font-mono font-bold text-stone-500 uppercase tracking-widest sticky top-0">
-                          {category.category}
-                        </div>
-                        {category.roles.map((item) => (
-                          <div
-                            key={item.title}
-                            onClick={() => handleSelectRole(item.title)}
-                            className={`px-4 py-3 cursor-pointer hover:bg-emerald-50/70 transition-colors ${
-                              role === item.title ? 'bg-emerald-50' : ''
-                            }`}
-                          >
-                            <div className="font-semibold text-[#141311] text-sm">{item.title}</div>
-                            <div className="text-xs text-stone-500 truncate mt-0.5">
-                              {item.skills.slice(0, 5).join(' • ')}
+                  {isDropdownOpen && (
+                    <div className="absolute z-30 w-full mt-2 bg-white border border-[#E7E4DC] rounded-xl shadow-lift max-h-72 overflow-y-auto">
+                      {filteredCategories.length > 0 ? (
+                        filteredCategories.map((category) => (
+                          <div key={category.category} className="border-b border-[#E7E4DC] last:border-0">
+                            <div className="px-3.5 py-2 bg-[#FAF9F6] text-[10px] font-mono font-bold text-stone-500 uppercase tracking-widest sticky top-0">
+                              {category.category}
                             </div>
+                            {category.roles.map((item) => (
+                              <div
+                                key={item.title}
+                                onClick={() => handleSelectRole(item.title)}
+                                className={`px-4 py-3 cursor-pointer hover:bg-emerald-50/70 transition-colors ${
+                                  role === item.title ? 'bg-emerald-50' : ''
+                                }`}
+                              >
+                                <div className="font-semibold text-[#141311] text-sm">{item.title}</div>
+                                <div className="text-xs text-stone-500 truncate mt-0.5">
+                                  {item.skills.slice(0, 5).join(' • ')}
+                                </div>
+                              </div>
+                            ))}
                           </div>
-                        ))}
-                      </div>
-                    ))
-                  ) : (
-                    <div className="p-4 text-center text-xs text-stone-600">
-                      Custom role <span className="text-[#141311] font-semibold">&ldquo;{searchQuery}&rdquo;</span> selected. Click below to cache MCQs for this custom role.
-                      <div className="mt-2.5">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setIsDropdownOpen(false);
-                            triggerMcqPrewarm(searchQuery, []);
-                          }}
-                          className="btn-primary px-3.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer"
-                        >
-                          Use Custom Role &amp; Pre-Cache MCQs
-                        </button>
-                      </div>
+                        ))
+                      ) : (
+                        <div className="p-4 text-center text-xs text-stone-600">
+                          Custom role <span className="text-[#141311] font-semibold">&ldquo;{searchQuery}&rdquo;</span> selected.
+                          <div className="mt-2.5">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setIsDropdownOpen(false);
+                                triggerMcqPrewarm(searchQuery, []);
+                              }}
+                              className="btn-primary px-3.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer"
+                            >
+                              Use Custom Role
+                            </button>
+                          </div>
+                        </div>
+                      )}
                     </div>
                   )}
-                </div>
+                </>
               )}
             </div>
 
@@ -711,19 +933,19 @@ export default function EmployeeInput({
               </div>
             )}
 
-            <div className="flex items-center justify-between pt-4 border-t border-[#E7E4DC]">
-              <button
-                type="button"
-                onClick={() => setCurrentPage('hero')}
-                className="btn-secondary px-4 py-2.5 text-xs"
-              >
-                <FiArrowLeft className="w-4 h-4" />
-                <span>Back</span>
-              </button>
+            <div className="flex flex-wrap items-center justify-between gap-3 pt-4 border-t border-[#E7E4DC]">
+              <div className="text-xs text-stone-500 flex items-center gap-1.5">
+                {!isStep1Valid && (
+                  <>
+                    <FiLock className="w-3.5 h-3.5 text-amber-600" />
+                    <span>Complete all required (*) details above to continue.</span>
+                  </>
+                )}
+              </div>
 
               <button
                 type="button"
-                disabled={!employeeId.trim() || !name.trim() || !role.trim()}
+                disabled={!isStep1Valid}
                 onClick={() => {
                   if (mcqCacheStatus === 'idle' && role.trim()) {
                     triggerMcqPrewarm(role, activeSkillsList);
@@ -732,7 +954,7 @@ export default function EmployeeInput({
                 }}
                 className="btn-primary inline-flex items-center gap-2 px-6 py-3 rounded-xl font-bold text-sm cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
               >
-                <span>Next: Upload Resume</span>
+                <span>Next: Upload Resume (Compulsory)</span>
                 <FiArrowRight className="w-4 h-4" />
               </button>
             </div>
@@ -740,20 +962,27 @@ export default function EmployeeInput({
         )}
 
         {/* ==================================================================== */}
-        {/* PAGE 3: RESUME UPLOAD PAGE                                           */}
+        {/* STEP 02: COMPULSORY RESUME UPLOAD                                    */}
         {/* ==================================================================== */}
         {currentPage === 'resume' && (
           <div className="card p-6 sm:p-8 space-y-6">
-            <div className="border-b border-[#E7E4DC] pb-5">
-              <span className="eyebrow block mb-1">
-                Step 03 • Resume Intelligence &amp; Question Pre-Generation
-              </span>
-              <h2 className="font-display text-2xl font-extrabold text-[#141311] tracking-tight">
-                Upload Candidate / Employee Resume
-              </h2>
-              <p className="text-stone-600 text-sm mt-1">
-                Upload your PDF resume. As soon as your resume is updated, OMNI-CHECK immediately begins generating and caching personalized interview questions in the background.
-              </p>
+            <div className="border-b border-[#E7E4DC] pb-5 flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
+              <div>
+                <div className="flex items-center gap-2 mb-1">
+                  <span className="eyebrow">
+                    Step 02 • Resume Intelligence &amp; Question Pre-Generation
+                  </span>
+                  <span className="px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold uppercase tracking-wider bg-amber-50 text-amber-900 border border-amber-200">
+                    Compulsory
+                  </span>
+                </div>
+                <h2 className="font-display text-2xl font-extrabold text-[#141311] tracking-tight">
+                  Upload Your Resume (PDF Mandatory)
+                </h2>
+                <p className="text-stone-600 text-sm mt-1">
+                  Resume upload is mandatory. As soon as your PDF is extracted, OMNI-CHECK pre-generates your personalized technical questions in the background.
+                </p>
+              </div>
             </div>
 
             <label className="group relative flex flex-col items-center justify-center p-8 rounded-2xl border-2 border-dashed border-emerald-300 bg-[#FAF9F6] hover:bg-emerald-50/50 transition-all cursor-pointer text-center">
@@ -761,10 +990,10 @@ export default function EmployeeInput({
                 <FiUploadCloud className="w-6 h-6" />
               </div>
               <span className="text-sm font-bold text-[#141311] mb-1">
-                {resumeFileName ? `Uploaded: ${resumeFileName}` : theme.resumeLabel}
+                {resumeFileName ? `Uploaded: ${resumeFileName}` : `${theme.resumeLabel} *`}
               </span>
               <span className="text-xs text-stone-500">
-                Click to select a PDF file (Max 10MB) • Instant text extraction &amp; question caching
+                Click to select a PDF file (Max 10MB) • Required to unlock next step
               </span>
               <input
                 type="file"
@@ -789,7 +1018,7 @@ export default function EmployeeInput({
             <div>
               <div className="flex items-center justify-between mb-2">
                 <label className="text-xs font-mono font-semibold uppercase tracking-wider text-stone-600">
-                  Extracted Resume Content / Project Highlights
+                  Extracted Resume Content * (Compulsory)
                 </label>
                 {resumeText && (
                   <span className="text-xs text-emerald-800 font-semibold flex items-center gap-1.5">
@@ -807,36 +1036,44 @@ export default function EmployeeInput({
               <textarea
                 value={resumeText}
                 onChange={(e) => handleManualResumeUpdate(e.target.value)}
-                placeholder="Upload a PDF above, or paste your key projects, technical achievements, and responsibilities here to immediately trigger question generation..."
+                placeholder="Upload your PDF resume above (compulsory)..."
                 className="field h-44 text-xs font-mono leading-relaxed"
               />
             </div>
 
-            <div className="flex items-center justify-between pt-4 border-t border-[#E7E4DC]">
+            <div className="flex flex-wrap items-center justify-between gap-3 pt-4 border-t border-[#E7E4DC]">
               <button
                 type="button"
                 onClick={() => setCurrentPage('basic-info')}
                 className="btn-secondary px-4 py-2.5 text-xs"
               >
                 <FiArrowLeft className="w-4 h-4" />
-                <span>Back to Basic Info</span>
+                <span>Back to Details</span>
               </button>
 
-              <button
-                type="button"
-                disabled={isParsing}
-                onClick={() => setCurrentPage('skills')}
-                className="btn-primary inline-flex items-center gap-2 px-6 py-3 rounded-xl font-bold text-sm cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
-              >
-                <span>Next: Skills &amp; Competencies</span>
-                <FiArrowRight className="w-4 h-4" />
-              </button>
+              <div className="flex items-center gap-3">
+                {!isResumeValid && (
+                  <span className="text-xs text-amber-800 font-medium hidden sm:inline-flex items-center gap-1.5">
+                    <FiLock className="w-3.5 h-3.5" />
+                    <span>Upload your PDF resume to continue</span>
+                  </span>
+                )}
+                <button
+                  type="button"
+                  disabled={isParsing || !isResumeValid}
+                  onClick={() => setCurrentPage('skills')}
+                  className="btn-primary inline-flex items-center gap-2 px-6 py-3 rounded-xl font-bold text-sm cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                >
+                  <span>Next: Skills &amp; Competencies</span>
+                  <FiArrowRight className="w-4 h-4" />
+                </button>
+              </div>
             </div>
           </div>
         )}
 
         {/* ==================================================================== */}
-        {/* PAGE 4: SKILLS & COMPETENCIES SELF-RATING (1-10, NON-MANDATORY)      */}
+        {/* STEP 03: SKILLS & COMPETENCIES SELF-RATING (1-10, KEPT AS IS)        */}
         {/* ==================================================================== */}
         {currentPage === 'skills' && (
           <div className="card p-6 sm:p-8 space-y-6">
@@ -844,7 +1081,7 @@ export default function EmployeeInput({
               <div>
                 <div className="flex items-center gap-2 mb-1">
                   <span className="eyebrow">
-                    Step 04 • Competency Self-Assessment
+                    Step 03 • Competency Self-Assessment
                   </span>
                   <span className="px-2.5 py-0.5 rounded-full text-[10px] font-mono uppercase tracking-wider bg-[#FAF9F6] text-stone-600 border border-[#E7E4DC]">
                     Optional • Non-Mandatory
@@ -940,7 +1177,7 @@ export default function EmployeeInput({
         )}
 
         {/* ==================================================================== */}
-        {/* PAGE 5: PRE-ASSESSMENT THOUGHTLINE & FINAL LAUNCH SCREEN             */}
+        {/* STEP 04: PRE-ASSESSMENT THOUGHTLINE & FINAL LAUNCH SCREEN            */}
         {/* ==================================================================== */}
         {currentPage === 'launch' && (
           <div className="card p-6 sm:p-8 space-y-6">
@@ -956,7 +1193,7 @@ export default function EmployeeInput({
               <>
                 <div className="border-b border-[#E7E4DC] pb-5">
                   <span className="eyebrow block mb-1">
-                    Step 05 • AI Assessment Readiness
+                    Step 04 • AI Assessment Readiness
                   </span>
                   <h2 className="font-display text-2xl font-extrabold text-[#141311] tracking-tight">
                     Ready to Begin Your {theme.name}
@@ -990,7 +1227,9 @@ export default function EmployeeInput({
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
                   <div className="p-3.5 rounded-xl bg-[#FAF9F6] border border-[#E7E4DC]">
                     <span className="text-stone-500 block mb-0.5 font-mono uppercase text-[10px]">Participant</span>
-                    <span className="text-[#141311] font-bold text-sm">{name} ({employeeId})</span>
+                    <span className="text-[#141311] font-bold text-sm">
+                      {name} ({effectiveEmployeeId})
+                    </span>
                   </div>
                   <div className="p-3.5 rounded-xl bg-[#FAF9F6] border border-[#E7E4DC]">
                     <span className="text-stone-500 block mb-0.5 font-mono uppercase text-[10px]">Target Role</span>

@@ -1343,11 +1343,20 @@ router.post('/employee/start', async (req, res) => {
       roleSkills,
       skillRatings,
       resumeText,
-      mode
+      mode,
+      candidateProfileDetails,
     } = req.body;
 
     if (!employeeId || !name) {
       return res.status(400).json({ error: 'ID and Name are required.' });
+    }
+
+    // Resume is compulsory for candidates
+    if (req.candidateUser && (!resumeText || String(resumeText).trim().length < 20)) {
+      return res.status(400).json({
+        error: 'RESUME_REQUIRED',
+        message: 'Uploading your PDF resume is compulsory before starting the assessment.',
+      });
     }
 
     // Resolve mode: requested mode > server active mode > default
@@ -1358,6 +1367,11 @@ router.post('/employee/start', async (req, res) => {
         const inviteRecord = await CandidateInvite.findById(req.candidateUser.inviteId);
         if (Array.isArray(inviteRecord?.dispersedTopics) && inviteRecord.dispersedTopics.length > 0) {
           inviteDispersedTopics = inviteRecord.dispersedTopics;
+        }
+        if (candidateProfileDetails && typeof candidateProfileDetails === 'object') {
+          await CandidateInvite.findByIdAndUpdate(req.candidateUser.inviteId, {
+            profileDetails: candidateProfileDetails,
+          }).catch(() => {});
         }
       } catch {
         // Fallback cleanly to mode defaults
@@ -1371,8 +1385,16 @@ router.post('/employee/start', async (req, res) => {
       ? roleSkills
       : getSkillsForRole(role);
 
-    // Append optional self-rated skill competencies (1-10) to resume context if provided
+    // Append mode-specific candidate details & optional self-rated skill competencies (1-10)
     let enrichedResumeText = resumeText || '';
+    if (candidateProfileDetails && typeof candidateProfileDetails === 'object') {
+      const detailPairs = Object.entries(candidateProfileDetails)
+        .filter(([, v]) => String(v || '').trim())
+        .map(([k, v]) => `${k}: ${String(v).trim()}`);
+      if (detailPairs.length > 0) {
+        enrichedResumeText = `[Candidate Mode Profile (${selectedMode.toUpperCase()}): ${detailPairs.join(' | ')}]\n\n${enrichedResumeText}`.trim();
+      }
+    }
     if (skillRatings && typeof skillRatings === 'object' && Object.keys(skillRatings).length > 0) {
       const ratingSummary = Object.entries(skillRatings)
         .filter(([, score]) => score !== null && score !== undefined && score !== '')
