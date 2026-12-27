@@ -53,19 +53,19 @@ const HERO_SCENES = [
   },
   {
     id: 'assessment',
-    tab: '0.0s Coding',
+    tab: 'Fast Coding',
     icon: Zap,
     image: '/images/module-assessment.jpg',
-    imageAlt: 'Clean minimalist daylight software engineering desk running zero-latency coding assessments',
+    imageAlt: 'Clean minimalist daylight software engineering desk running sub-50ms adaptive coding assessments',
     badge: 'DUAL-TRACK READYQUEUE',
-    verdictPill: 'WAIT TIME: 0.0ms',
+    verdictPill: 'SERVE TIME: ~38ms',
     verdictTone: 'bg-[#141311] text-white',
     floatingTopLabel: 'PRE-WARMED SLOTS',
     floatingTopVal: '4 / 4 Cached Live',
     floatingBottomLabel: 'TOPIC ISOLATION',
     floatingBottomVal: '0% Context Bleed',
     route: '/employee',
-    cta: 'Try Zero-Wait Assessment',
+    cta: 'Try Adaptive Assessment',
   },
 ];
 
@@ -245,7 +245,7 @@ export default function HeroVisualStage({ clock }) {
                   <span className="inline-flex items-center gap-1 font-bold text-emerald-700">
                     <Code2 className="h-3 w-3" /> ASYNC MCQ • PRE-WARMED
                   </span>
-                  <span className="text-amber-700 font-bold">0.0ms</span>
+                  <span className="text-amber-700 font-bold">~38ms</span>
                 </div>
                 <div className="rounded-lg bg-[#FAF9F6] border border-[#E7E4DC] px-2.5 py-1.5 font-mono text-[10px] text-[#141311] leading-relaxed">
                   <div><span className="text-emerald-700">await</span> Promise.allSettled(jobs);</div>
@@ -312,12 +312,12 @@ export default function HeroVisualStage({ clock }) {
 
       {/* Orbiting Floating Glassmorphic KPI Pill #2 (Bottom-Left Outside Frame) */}
       <div className="hidden xl:flex items-center gap-2.5 absolute -bottom-5 -left-5 z-30 rounded-2xl bg-white/95 backdrop-blur-xl border border-[#E7E4DC] px-4 py-2.5 shadow-lift animate-floatPillAlt">
-        <span className="h-9 w-9 rounded-xl bg-amber-50 border border-amber-200 flex items-center justify-center text-amber-700 font-mono text-xs font-extrabold">
-          0.0s
+        <span className="h-9 w-9 rounded-xl bg-amber-50 border border-amber-200 flex items-center justify-center text-amber-700 font-mono text-[11px] font-extrabold">
+          38ms
         </span>
         <div>
           <div className="font-mono text-[9.5px] uppercase tracking-wider text-stone-500">
-            Candidate Wait
+            Cache Turn Latency
           </div>
           <div className="text-xs font-bold text-[#141311]">Dual-Track ReadyQueue</div>
         </div>

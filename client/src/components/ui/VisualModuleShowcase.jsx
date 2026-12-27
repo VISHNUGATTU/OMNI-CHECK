@@ -197,12 +197,12 @@ export default function VisualModuleShowcase({ activeServerMode }) {
 
             <div className="absolute top-3.5 left-3.5 inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/95 backdrop-blur-md border border-[#E7E4DC] font-mono text-[10px] font-bold text-[#141311] shadow-sm">
               <Zap className="h-3.5 w-3.5 text-emerald-700" />
-              <span>MODULE 03 • 0.0s QUEUE</span>
+              <span>MODULE 03 • &lt;45ms QUEUE</span>
             </div>
 
             <div className="absolute top-3.5 right-3.5 inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#141311] text-white font-mono text-[10px] font-bold shadow-md">
               <Code2 className="h-3 w-3 text-emerald-400" />
-              <span>0.0ms WAIT</span>
+              <span>~38ms SERVE</span>
             </div>
 
             {/* Animated ReadyQueue Conveyer Overlay */}
@@ -227,10 +227,10 @@ export default function VisualModuleShowcase({ activeServerMode }) {
           <div className="p-6 sm:p-7 flex flex-col justify-between gap-5 flex-1">
             <div>
               <h3 className="text-2xl font-bold font-display text-[#141311] mb-2">
-                Zero-Latency Adaptive Assessments
+                Sub-50ms Adaptive Assessments
               </h3>
               <p className="text-sm text-stone-600 leading-relaxed">
-                Dual-track pre-warming prepares resume-grounded follow-ups and distinct-archetype coding MCQs ahead of time so every turn loads in 0ms.
+                Dual-track pre-warming prepares resume-grounded follow-ups and distinct-archetype coding MCQs ahead of time so each turn serves in ~38ms.
               </p>
             </div>
             <Link

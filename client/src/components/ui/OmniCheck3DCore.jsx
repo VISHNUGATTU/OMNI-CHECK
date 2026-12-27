@@ -130,22 +130,53 @@ export default function OmniCheck3DCore({ className = 'w-full h-[320px]' }) {
       return node;
     });
 
-    // 5. Tilted Hairline Gyroscopic Gold & Emerald Telemetry Rings
-    const gyroRing1 = new THREE.Mesh(
-      new THREE.TorusGeometry(2.45, 0.018, 12, 100),
-      new THREE.MeshStandardMaterial({ color: 0x059669, metalness: 0.5, roughness: 0.3, transparent: true, opacity: 0.55 })
+    // 5. Three Concentric 3D Logo-Colored Gyroscopic Rings (Green, Orange, Black)
+    const gyroRingGreen = new THREE.Mesh(
+      new THREE.TorusGeometry(2.38, 0.026, 16, 108),
+      new THREE.MeshPhysicalMaterial({
+        color: 0x059669,
+        metalness: 0.4,
+        roughness: 0.22,
+        clearcoat: 0.8,
+        transparent: true,
+        opacity: 0.82,
+      })
     );
-    gyroRing1.rotation.x = Math.PI * 0.36;
-    gyroRing1.rotation.y = Math.PI * 0.16;
-    root.add(gyroRing1);
+    gyroRingGreen.rotation.x = Math.PI * 0.36;
+    gyroRingGreen.rotation.y = Math.PI * 0.16;
+    root.add(gyroRingGreen);
 
-    const gyroRing2 = new THREE.Mesh(
-      new THREE.TorusGeometry(2.68, 0.014, 12, 100),
-      new THREE.MeshStandardMaterial({ color: 0xd97706, metalness: 0.65, roughness: 0.25, transparent: true, opacity: 0.45 })
+    const gyroRingOrange = new THREE.Mesh(
+      new THREE.TorusGeometry(2.62, 0.024, 16, 108),
+      new THREE.MeshPhysicalMaterial({
+        color: 0xea7a08,
+        emissive: 0xb45309,
+        emissiveIntensity: 0.18,
+        metalness: 0.55,
+        roughness: 0.2,
+        clearcoat: 0.85,
+        transparent: true,
+        opacity: 0.82,
+      })
     );
-    gyroRing2.rotation.x = -Math.PI * 0.32;
-    gyroRing2.rotation.y = -Math.PI * 0.22;
-    root.add(gyroRing2);
+    gyroRingOrange.rotation.x = -Math.PI * 0.32;
+    gyroRingOrange.rotation.y = -Math.PI * 0.22;
+    root.add(gyroRingOrange);
+
+    const gyroRingBlack = new THREE.Mesh(
+      new THREE.TorusGeometry(2.86, 0.026, 16, 108),
+      new THREE.MeshPhysicalMaterial({
+        color: 0x141311,
+        metalness: 0.45,
+        roughness: 0.25,
+        clearcoat: 0.9,
+        transparent: true,
+        opacity: 0.78,
+      })
+    );
+    gyroRingBlack.rotation.x = Math.PI * 0.14;
+    gyroRingBlack.rotation.y = Math.PI * 0.44;
+    root.add(gyroRingBlack);
 
     // 6. Travelling Proof Packets Along Spokes
     const packetMatGold = new THREE.MeshBasicMaterial({ color: 0xfef3c7 });
@@ -190,8 +221,10 @@ export default function OmniCheck3DCore({ className = 'w-full h-[320px]' }) {
         innerCrystal.rotation.y = t * 1.1;
         innerCrystal.rotation.x = t * 0.7;
 
-        gyroRing1.rotation.z = t * 0.35;
-        gyroRing2.rotation.z = -t * 0.28;
+        gyroRingGreen.rotation.z = t * 0.38;
+        gyroRingOrange.rotation.z = -t * 0.31;
+        gyroRingBlack.rotation.z = t * 0.24;
+        gyroRingBlack.rotation.x = Math.PI * 0.14 + Math.sin(t * 0.4) * 0.08;
 
         // Animate glowing packets along input -> kernel -> gold output
         const f1 = (t * 0.65) % 1;

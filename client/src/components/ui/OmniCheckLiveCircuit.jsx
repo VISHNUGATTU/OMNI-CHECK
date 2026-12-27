@@ -35,7 +35,7 @@ const KLEENE_MODES = {
 };
 
 const QUEUE_SLOTS = [
-  { code: 'T1-Q1', title: 'Distributed Cache Architecture', kind: 'RESUME PROBE', status: 'SERVING 0.0ms' },
+  { code: 'T1-Q1', title: 'Distributed Cache Architecture', kind: 'RESUME PROBE', status: 'SERVING ~38ms' },
   { code: 'T2-Q1', title: 'Database Sharding Strategy', kind: 'RESUME PROBE', status: 'PRE-WARMED' },
   { code: 'MCQ-1', title: 'Async Event-Loop Race Bug', kind: 'CODE ARCHETYPE', status: 'CACHED' },
   { code: 'T1-FU', title: 'Deep-Dive Cache Eviction', kind: 'DUAL-TRACK FU', status: 'SYNTHESIZING' },
@@ -383,7 +383,7 @@ export default function OmniCheckLiveCircuit() {
           </div>
         </div>
 
-        {/* Widget B: Live Dual-Track 0.0ms Queue Conveyor */}
+        {/* Widget B: Live Dual-Track Sub-50ms Queue Conveyor */}
         <div className="card p-6 flex-1 flex flex-col justify-between gap-4">
           <div className="flex items-center justify-between gap-2">
             <div>
@@ -392,11 +392,11 @@ export default function OmniCheckLiveCircuit() {
                 <span>Dual-Track readyQueue</span>
               </div>
               <h3 className="font-display font-bold text-lg text-[#141311] mt-0.5">
-                Zero-Wait Question Conveyor
+                Pre-Warmed Question Conveyor
               </h3>
             </div>
             <span className="px-2.5 py-1 rounded-full bg-[#F4F1EA] border border-[#E7E4DC] font-mono text-[10px] font-bold text-[#141311]">
-              0.0s POP
+              ~38ms POP
             </span>
           </div>
 
@@ -429,7 +429,7 @@ export default function OmniCheckLiveCircuit() {
                     idx === 0 ? 'text-emerald-700' : 'text-stone-500'
                   }`}
                 >
-                  {idx === 0 ? 'SERVING 0.0ms' : slot.status}
+                  {idx === 0 ? 'SERVING ~38ms' : slot.status}
                 </span>
               </div>
             ))}

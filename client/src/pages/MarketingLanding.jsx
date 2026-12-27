@@ -51,11 +51,11 @@ const NAV_LINKS = [
 
 const MARQUEE_ITEMS = [
   '3-VALUED KLEENE SYMBOLIC ENGINE',
-  '0.0s CANDIDATE TURN LATENCY',
+  'SUB-50MS PRE-WARMED TURN DELIVERY',
   'W3C PROV-O EVIDENCE GRAPHS',
   'MILESTONE 7 HONEYPOT ANTI-BLUFF',
-  'INDIAN PATENT APP. NO. 202641016876',
-  'IEEE IC4-2027 PUBLISHED ARCHITECTURE',
+  'REAL-TIME POLICY-TO-RULE COMPILER',
+  'ISOLATED PER-TOPIC CONTEXT THREADS',
   'DUAL-TRACK READYQUEUE PRE-WARMING',
   '4 GLOBAL HR EVALUATION MODES',
 ];
@@ -152,7 +152,7 @@ const HERO_ROTATING_PHRASES = [
   'Zero Hallucinations.',
   'Instant Proof.',
   'Verified Talent.',
-  '0.0s Latency.',
+  'Sub-50ms Speed.',
 ];
 
 const ROLLOUT_STEPS = [
@@ -177,9 +177,9 @@ const ROLLOUT_STEPS = [
   {
     step: '02',
     title: 'Multi-Agent Deterministic Execution',
-    subtitle: 'Kleene 3-valued rule evaluation runs alongside proctored live interviews and 0.0s adaptive turns.',
+    subtitle: 'Kleene 3-valued rule evaluation runs alongside proctored live interviews and ~38ms adaptive turns.',
     badge: 'EXECUTION KERNEL',
-    duration: '0.0s UI Wait',
+    duration: '~38ms Serve',
     progress: 68,
     image: '/images/module-proctor.jpg',
     imageAlt: 'Live proctored AI interview and deterministic parallel verification',
@@ -214,71 +214,82 @@ const ROLLOUT_STEPS = [
 
 const PRICING_TIERS = [
   {
-    name: 'Growth',
-    tagline: 'For scaling teams automating technical hiring and policy checks.',
-    monthlyUsd: 299,
-    annualUsd: 249,
+    name: 'Starter',
+    tagline: 'Affordable entry for growing hiring teams, startups, and boutique compliance audits.',
+    monthlyUsd: 49,
+    annualUsd: 39,
     popular: false,
     ctaLabel: 'Launch Platform',
     ctaAction: 'platform',
+    paramsSummary: 'Up to 60 assessments • 150 document audits / mo',
     features: [
-      'Up to 75 adaptive AI assessments / month',
-      '250 deterministic compliance document audits',
-      'Resume PDF parsing & coding MCQ verification',
+      'Up to 60 adaptive AI assessments / month (~38ms queue)',
+      '150 deterministic compliance document audits / month',
+      'Resume PDF parsing & distinct coding MCQ verification',
       'Downloadable executive PDF scorecards',
-      'Standard email & workspace support',
+      'Up to 5 team seats & standard email support',
     ],
   },
   {
     name: 'Business Pro',
-    tagline: 'Full multi-agent compliance, proctored interviews, and HR Console.',
-    monthlyUsd: 899,
-    annualUsd: 749,
+    tagline: 'Full multi-agent compliance, proctored AI interviews, and global HR Command Console.',
+    monthlyUsd: 149,
+    annualUsd: 119,
     popular: true,
     ctaLabel: 'Start in Platform',
     ctaAction: 'platform',
+    paramsSummary: 'Up to 300 assessments • 1,000 audits / mo • Unlimited seats',
     features: [
-      'Unlimited adaptive assessments & 0.0s readyQueue',
-      'Live browser AI interviews & Honeypot Trap proctoring',
-      'Full W3C PROV-O provenance graph explorer',
+      'Up to 300 adaptive assessments / month (pre-warmed readyQueue)',
+      '1,000 compliance audits + full W3C PROV-O graph explorer',
+      'Live browser AI interviews & Milestone 7 Honeypot proctoring',
       'All 4 HR Modes (Hiring, Appraisal, Retention, Layoff)',
-      'Bulk Excel roster imports & executive analytics',
+      'Bulk Excel roster imports, analytics hub & unlimited seats',
     ],
   },
   {
     name: 'Enterprise Kernel',
-    tagline: 'Dedicated VPC / Docker on-premise deployment for regulated organizations.',
+    tagline: 'Dedicated VPC / Docker on-premise deployment for high-volume regulated organizations.',
     monthlyUsd: null,
     annualUsd: null,
     popular: false,
-    ctaLabel: 'Contact Founder for Quote',
+    ctaLabel: 'Contact for Custom Quote',
     ctaAction: 'demo',
+    paramsSummary: 'Unlimited volume • Private VPC / On-Prem Docker • SLA',
     features: [
+      'Unlimited assessments, interviews & compliance document runs',
       'Isolated Docker / Kubernetes on-prem deployment',
       'Custom regulatory rule compilers (SOC 2, HIPAA, GDPR)',
-      'Zero external data retention & SSO / SAML',
-      'Dedicated AI architecture & compliance engineering',
-      '99.99% uptime SLA & custom API integrations',
+      'Zero external data retention & SSO / SAML integration',
+      '99.99% uptime SLA & dedicated architecture engineering',
     ],
   },
 ];
 
 const FAQS = [
   {
-    q: 'How is OMNI-CHECK different from standard LLM wrapper tools?',
-    a: 'Standard LLM wrappers generate probabilistic guesses that can hallucinate compliance verdicts or stall candidates for 10 seconds. OMNI-CHECK pairs a deterministic 3-valued Kleene symbolic rule engine (with W3C PROV-O evidence graphs) for compliance with a dual-track pre-warmed readyQueue for zero-latency adaptive interviews.',
+    q: 'How does OMNI-CHECK prevent AI hallucinations in compliance audits?',
+    a: 'Instead of asking a probabilistic LLM to guess "pass" or "fail", OMNI-CHECK compiles policy clauses into formal symbolic rules and evaluates documents under 3-valued Kleene logic (TRUE, FALSE, INDETERMINATE). Missing evidence is strictly flagged as INDETERMINATE and linked via a W3C PROV-O evidence graph—never guessed.',
   },
   {
-    q: 'Can I access the live operating system right now without waiting for a sales call?',
-    a: 'Yes. Click "Launch Platform" or "Sign In" to open the full OMNI-CHECK Operating System immediately—including the Analytics Hub, Compliance Kernel, Live HR Interviews, Adaptive Assessments, and HR Command Console.',
+    q: 'How do proctored AI interviews detect cheating and technical bluffing?',
+    a: 'Live browser interviews combine continuous gaze, tab-focus, and fullscreen telemetry with structured 15-milestone technical questioning—including a Milestone 7 Honeypot probe that introduces a subtle synthetic concept to test honesty before generating a 4-axis hiring scorecard.',
   },
   {
-    q: 'How does IP-based multi-currency pricing work?',
-    a: 'OMNI-CHECK automatically detects your region via IP geolocation to display localized pricing in USD ($), INR (₹), EUR (€), GBP (£), CAD, AUD, SGD, AED, or JPY, and lets you switch currencies manually right inside the Pricing section.',
+    q: 'How do adaptive assessments keep candidate turn latency under 50ms?',
+    a: 'While a candidate completes onboarding or answers the current question, our dual-track readyQueue asynchronously pre-warms upcoming resume-grounded topics and distinct coding MCQs in the background. When the candidate clicks Next, the cached turn serves in ~35–45ms instead of stalling 5–10 seconds.',
   },
   {
-    q: 'Does OMNI-CHECK support private cloud or on-premise Docker deployment?',
-    a: 'Yes. The entire architecture is containerized into independent microservices—React Client, Node/Express API Server, and Python FastAPI AI Engine—allowing full self-hosting inside your own VPC.',
+    q: 'What parameters determine OMNI-CHECK pricing and ROI?',
+    a: 'Pricing scales transparently on two usage parameters—monthly candidate/employee assessments and monthly compliance document audits—with zero hidden per-seat surcharges on Business Pro. Prices localize automatically by IP currency (USD, INR, EUR, GBP, and more).',
+  },
+  {
+    q: 'Is organizational data secure, and can we self-host on-premise?',
+    a: 'Yes. OMNI-CHECK runs as decoupled Docker microservices (React Client, Node/Express API, and Python FastAPI AI Engine). Enterprise teams can deploy entirely inside their own private cloud or on-premise VPC with zero external data retention.',
+  },
+  {
+    q: 'What research and intellectual property backs OMNI-CHECK?',
+    a: 'OMNI-CHECK is backed by peer-reviewed architecture published at IEEE IC4-2027 (Paper ID 1131, IEEE Xplore & Scopus) and Indian Patent Application No. 202641016876.',
   },
 ];
 
@@ -309,9 +320,10 @@ export default function MarketingLanding() {
     avgTurnLatencyMs: 12,
   });
 
-  // Interactive ROI Calculator
-  const [monthlyCandidates, setMonthlyCandidates] = useState(120);
-  const [monthlyAudits, setMonthlyAudits] = useState(350);
+  // Interactive ROI Calculator (Transparent Parameter-Driven Model)
+  const [monthlyCandidates, setMonthlyCandidates] = useState(40);
+  const [monthlyAudits, setMonthlyAudits] = useState(60);
+  const [hourlyRateUsd, setHourlyRateUsd] = useState(25);
 
   // Native <dialog> Enterprise Demo Modal
   const demoDialogRef = useRef(null);
@@ -453,9 +465,26 @@ export default function MarketingLanding() {
 
   const currentRollout = ROLLOUT_STEPS[activeRollout] || ROLLOUT_STEPS[0];
 
-  const hoursSavedPerMonth = Math.round(monthlyCandidates * 2.4 + monthlyAudits * 1.15);
-  const annualSavingsUsd = Math.round(hoursSavedPerMonth * 78 * 12);
-  const annualAuditsVerified = monthlyAudits * 12;
+  // Transparent ROI & Recommended Plan Math
+  const HRS_PER_CANDIDATE = 1.2;
+  const HRS_PER_AUDIT = 0.6;
+  const hoursSavedPerMonth = Math.round(
+    monthlyCandidates * HRS_PER_CANDIDATE + monthlyAudits * HRS_PER_AUDIT
+  );
+  const manualMonthlyCostUsd = Math.round(hoursSavedPerMonth * hourlyRateUsd);
+  const fitsStarter = monthlyCandidates <= 60 && monthlyAudits <= 150;
+  const recommendedPlanName = fitsStarter ? 'Starter' : 'Business Pro';
+  const recommendedPlanUsd = fitsStarter
+    ? annualBilling
+      ? 39
+      : 49
+    : annualBilling
+    ? 119
+    : 149;
+  const netMonthlySavingsUsd = Math.max(0, manualMonthlyCostUsd - recommendedPlanUsd);
+  const annualSavingsUsd = netMonthlySavingsUsd * 12;
+  const roiMultiple =
+    recommendedPlanUsd > 0 ? Math.max(1, Math.round(manualMonthlyCostUsd / recommendedPlanUsd)) : 1;
 
   return (
     <div className="min-h-screen bg-[#FAF9F6] text-stone-800 font-sans antialiased overflow-x-clip">
@@ -590,7 +619,7 @@ export default function MarketingLanding() {
               <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/95 backdrop-blur-md border border-emerald-200 shadow-2xs">
                 <Radar className="h-3.5 w-3.5 text-emerald-700" />
                 <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-emerald-800">
-                  IEEE IC4-2027 Published • Patented Enterprise OS
+                  Deterministic Compliance &amp; Talent Intelligence OS
                 </span>
               </div>
 
@@ -606,7 +635,7 @@ export default function MarketingLanding() {
                 The visual enterprise operating system uniting{' '}
                 <strong className="text-[#141311] font-semibold">3-valued Kleene compliance auditing</strong>,{' '}
                 <strong className="text-[#141311] font-semibold">proctored AI interviews with honeypot traps</strong>, and{' '}
-                <strong className="text-[#141311] font-semibold">0.0s-latency adaptive assessments</strong>.
+                <strong className="text-[#141311] font-semibold">sub-50ms pre-warmed adaptive assessments</strong>.
               </p>
 
               {/* CTA Row */}
@@ -647,10 +676,10 @@ export default function MarketingLanding() {
                 </div>
                 <div>
                   <div className="font-display font-extrabold text-2xl sm:text-3xl text-emerald-700">
-                    0.0s
+                    ~38ms
                   </div>
                   <div className="font-mono text-[10px] uppercase tracking-wider text-stone-500 mt-0.5">
-                    Candidate Turn Wait
+                    Cached Turn Serve
                   </div>
                 </div>
                 <div>
@@ -790,7 +819,7 @@ export default function MarketingLanding() {
                 Watch Deterministic Intelligence in Motion
               </h2>
               <p className="text-stone-600 text-base leading-relaxed">
-                Click any Kleene logic state below to test live policy routing, observe our rotating honeypot radar, and watch the 0.0ms dual-track queue in action.
+                Click any Kleene logic state below to test live policy routing, observe our rotating honeypot radar, and watch the sub-50ms dual-track queue in action.
               </p>
             </div>
 
@@ -978,7 +1007,7 @@ export default function MarketingLanding() {
         </section>
 
         {/* ========================================================= */}
-        {/* REAL-TIME INTERACTIVE ROI CALCULATOR                      */}
+        {/* REAL-TIME TRANSPARENT ROI & PLAN COST ESTIMATOR           */}
         {/* ========================================================= */}
         <section id="roi" className="py-20 px-4 sm:px-6 lg:px-8 bg-[#FAF9F6] border-t border-[#E7E4DC]">
           <RevealSection className="max-w-6xl mx-auto">
@@ -986,31 +1015,34 @@ export default function MarketingLanding() {
               <div className="lg:col-span-5 space-y-4">
                 <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 eyebrow">
                   <Calculator className="h-3.5 w-3.5" />
-                  <span>Real-Time ROI Estimator</span>
+                  <span>Transparent ROI &amp; Cost Model</span>
                 </div>
                 <h2 className="text-3xl sm:text-4xl font-extrabold font-display text-[#141311] tracking-tight">
-                  Quantify Your Annual Savings
+                  See Exactly How Pricing &amp; Savings Scale
                 </h2>
                 <p className="text-stone-600 text-sm sm:text-base leading-relaxed">
-                  Adjust monthly candidate volume and policy audits to see real-time impact localized in{' '}
+                  Adjust the 3 cost parameters below to compare manual team hours against an affordable OMNI-CHECK plan in{' '}
                   <strong className="text-[#141311]">{CURRENCY_CONFIG[currency]?.label}</strong>.
                 </p>
 
-                <div className="space-y-4 pt-2">
+                <div className="space-y-3.5 pt-2">
                   <div className="p-4 rounded-2xl bg-white border border-[#E7E4DC] shadow-2xs">
-                    <div className="flex items-center justify-between mb-2">
+                    <div className="flex items-center justify-between mb-1">
                       <label htmlFor="roi-candidates" className="text-xs font-semibold text-stone-700">
-                        Candidates / Employees Assessed per Month
+                        1. Candidates Assessed / Month
                       </label>
                       <span className="text-sm font-mono font-bold text-emerald-700">
                         {monthlyCandidates} / mo
                       </span>
                     </div>
+                    <div className="text-[11px] text-stone-500 mb-2">
+                      Saves ~{HRS_PER_CANDIDATE} hrs per candidate (screening, coding Q&amp;A &amp; report)
+                    </div>
                     <input
                       id="roi-candidates"
                       type="range"
                       min="10"
-                      max="1000"
+                      max="300"
                       step="10"
                       value={monthlyCandidates}
                       onChange={(e) => setMonthlyCandidates(Number(e.target.value))}
@@ -1019,23 +1051,50 @@ export default function MarketingLanding() {
                   </div>
 
                   <div className="p-4 rounded-2xl bg-white border border-[#E7E4DC] shadow-2xs">
-                    <div className="flex items-center justify-between mb-2">
+                    <div className="flex items-center justify-between mb-1">
                       <label htmlFor="roi-audits" className="text-xs font-semibold text-stone-700">
-                        Compliance Documents Audited per Month
+                        2. Compliance Docs Audited / Month
                       </label>
                       <span className="text-sm font-mono font-bold text-amber-700">
                         {monthlyAudits} / mo
                       </span>
                     </div>
+                    <div className="text-[11px] text-stone-500 mb-2">
+                      Saves ~{HRS_PER_AUDIT} hrs per document (clause check &amp; evidence mapping)
+                    </div>
                     <input
                       id="roi-audits"
                       type="range"
-                      min="25"
-                      max="2000"
-                      step="25"
+                      min="10"
+                      max="500"
+                      step="10"
                       value={monthlyAudits}
                       onChange={(e) => setMonthlyAudits(Number(e.target.value))}
                       className="w-full accent-amber-600 cursor-pointer"
+                    />
+                  </div>
+
+                  <div className="p-4 rounded-2xl bg-white border border-[#E7E4DC] shadow-2xs">
+                    <div className="flex items-center justify-between mb-1">
+                      <label htmlFor="roi-rate" className="text-xs font-semibold text-stone-700">
+                        3. Avg. Reviewer Hourly Cost
+                      </label>
+                      <span className="text-sm font-mono font-bold text-[#141311]">
+                        {formatMoney(hourlyRateUsd, currency, false)} / hr
+                      </span>
+                    </div>
+                    <div className="text-[11px] text-stone-500 mb-2">
+                      Blended engineering, HR &amp; legal review rate in your region
+                    </div>
+                    <input
+                      id="roi-rate"
+                      type="range"
+                      min="10"
+                      max="80"
+                      step="5"
+                      value={hourlyRateUsd}
+                      onChange={(e) => setHourlyRateUsd(Number(e.target.value))}
+                      className="w-full accent-stone-800 cursor-pointer"
                     />
                   </div>
                 </div>
@@ -1045,42 +1104,66 @@ export default function MarketingLanding() {
                 <div className="flex flex-wrap items-center justify-between gap-4 pb-5 border-b border-[#E7E4DC]">
                   <div>
                     <span className="font-mono text-xs uppercase tracking-wider text-stone-500">
-                      Projected Annual Value ({currency})
+                      Net Annual Savings After Plan Cost ({currency})
                     </span>
                     <div className="text-4xl sm:text-5xl font-extrabold font-display gradient-text mt-1">
                       {formatMoney(annualSavingsUsd, currency, false)}
                     </div>
                   </div>
-                  <span className="px-3 py-1 rounded-full font-mono text-xs font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200">
-                    LIVE ESTIMATE
+                  <span className="px-3.5 py-1.5 rounded-full font-mono text-xs font-bold bg-emerald-50 text-emerald-800 border border-emerald-200">
+                    ~{roiMultiple}× ROI
                   </span>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                {/* Transparent Side-by-Side Cost Breakdown */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div className="p-4 rounded-2xl bg-[#FAF9F6] border border-[#E7E4DC]">
+                    <div className="text-xs text-stone-500 font-medium">Current Manual Review Cost</div>
+                    <div className="font-display text-2xl font-extrabold text-[#141311] mt-1">
+                      {formatMoney(manualMonthlyCostUsd, currency, false)}
+                      <span className="text-xs font-mono font-normal text-stone-500"> / mo</span>
+                    </div>
+                    <div className="text-[11px] text-stone-500 mt-0.5">
+                      {hoursSavedPerMonth.toLocaleString()} hrs × {formatMoney(hourlyRateUsd, currency, false)}/hr
+                    </div>
+                  </div>
+                  <div className="p-4 rounded-2xl bg-emerald-50/70 border border-emerald-200">
+                    <div className="text-xs text-emerald-900 font-semibold">
+                      Recommended: {recommendedPlanName} Plan
+                    </div>
+                    <div className="font-display text-2xl font-extrabold text-emerald-800 mt-1">
+                      {formatMoney(recommendedPlanUsd, currency, true)}
+                      <span className="text-xs font-mono font-normal text-emerald-700"> / mo</span>
+                    </div>
+                    <div className="text-[11px] text-emerald-800 font-medium mt-0.5">
+                      Covers {monthlyCandidates} assessments &amp; {monthlyAudits} audits
+                    </div>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="p-3.5 rounded-2xl bg-[#FAF9F6] border border-[#E7E4DC]">
                     <div className="text-xs text-stone-500 font-medium">Team Hours Saved</div>
-                    <div className="font-display text-2xl font-extrabold text-[#141311] mt-1">
-                      {hoursSavedPerMonth.toLocaleString()} hrs
+                    <div className="font-display text-xl font-extrabold text-[#141311] mt-0.5">
+                      {hoursSavedPerMonth.toLocaleString()} hrs / mo
                     </div>
-                    <div className="text-[11px] text-emerald-700 font-medium mt-0.5">Every month</div>
                   </div>
-                  <div className="p-4 rounded-2xl bg-[#FAF9F6] border border-[#E7E4DC]">
-                    <div className="text-xs text-stone-500 font-medium">Annual Audits Verified</div>
-                    <div className="font-display text-2xl font-extrabold text-[#141311] mt-1">
-                      {annualAuditsVerified.toLocaleString()}
+                  <div className="p-3.5 rounded-2xl bg-[#FAF9F6] border border-[#E7E4DC]">
+                    <div className="text-xs text-stone-500 font-medium">Cached Turn Speed</div>
+                    <div className="font-display text-xl font-extrabold text-[#141311] mt-0.5">
+                      ~38 ms
                     </div>
-                    <div className="text-[11px] text-amber-700 font-medium mt-0.5">100% deterministic</div>
                   </div>
-                  <div className="p-4 rounded-2xl bg-[#FAF9F6] border border-[#E7E4DC]">
-                    <div className="text-xs text-stone-500 font-medium">Candidate Wait Time</div>
-                    <div className="font-display text-2xl font-extrabold text-[#141311] mt-1">0.0 sec</div>
-                    <div className="text-[11px] text-emerald-700 font-medium mt-0.5">Pre-warmed queue</div>
-                  </div>
+                </div>
+
+                {/* Explicit Formula Transparency Bar */}
+                <div className="px-4 py-3 rounded-xl bg-[#FAF9F6] border border-[#E7E4DC] font-mono text-[11px] text-stone-600">
+                  <strong className="text-[#141311]">Formula:</strong> ({monthlyCandidates} × {HRS_PER_CANDIDATE}h + {monthlyAudits} × {HRS_PER_AUDIT}h) × {formatMoney(hourlyRateUsd, currency, false)}/hr − {formatMoney(recommendedPlanUsd, currency, true)}/mo plan
                 </div>
 
                 <div className="pt-1 flex flex-wrap items-center justify-between gap-4">
                   <p className="text-xs text-stone-500 max-w-sm">
-                    Validate these metrics directly inside the live workspace.
+                    No hidden seat fees. Start directly in the workspace anytime.
                   </p>
                   <Link to="/platform" className="btn-primary px-5 py-3 text-sm">
                     <span>Test Live in Platform</span>
@@ -1170,17 +1253,24 @@ export default function MarketingLanding() {
                         : 'card bg-[#FAF9F6]/60'
                     }`}
                   >
-                    {tier.popular && (
-                      <span className="absolute -top-3.5 left-1/2 -translate-x-1/2 px-3.5 py-1 rounded-full font-mono text-[10px] font-bold uppercase tracking-wider bg-gradient-to-r from-[#141311] via-[#065F46] to-[#059669] text-white shadow-sm">
-                        Most Popular
-                      </span>
-                    )}
-
                     <div>
-                      <h3 className="text-xl font-bold font-display text-[#141311] mb-1.5">
-                        {tier.name}
-                      </h3>
-                      <p className="text-xs text-stone-600 leading-relaxed mb-6">{tier.tagline}</p>
+                      <div className="flex items-center justify-between gap-3 mb-2">
+                        <h3 className="text-xl font-bold font-display text-[#141311]">
+                          {tier.name}
+                        </h3>
+                        {tier.popular && (
+                          <span className="px-3 py-1 rounded-full font-mono text-[10px] font-bold uppercase tracking-wider bg-gradient-to-r from-[#141311] via-[#065F46] to-[#059669] text-white shadow-xs shrink-0 whitespace-nowrap">
+                            Most Popular
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-xs text-stone-600 leading-relaxed mb-4">{tier.tagline}</p>
+
+                      {tier.paramsSummary && (
+                        <div className="mb-5 px-3 py-1.5 rounded-xl bg-[#FAF9F6] border border-[#E7E4DC] font-mono text-[10.5px] font-semibold text-emerald-800">
+                          {tier.paramsSummary}
+                        </div>
+                      )}
 
                       <div className="mb-7 pb-6 border-b border-[#E7E4DC]">
                         {usdPrice !== null ? (
@@ -1283,52 +1373,17 @@ export default function MarketingLanding() {
             </div>
           </RevealSection>
         </section>
-
-        {/* ========================================================= */}
-        {/* FINAL LUMINOUS LIGHT CTA BANNER                           */}
-        {/* ========================================================= */}
-        <section className="py-20 px-4 sm:px-6 lg:px-8 bg-[#FAF9F6] border-t border-[#E7E4DC]">
-          <div className="max-w-5xl mx-auto rounded-3xl light-hero p-10 sm:p-14 text-center border border-[#E7E4DC] shadow-lift relative overflow-hidden">
-            <div className="absolute inset-0 dot-grid-light opacity-50 pointer-events-none" />
-            <div className="relative z-10 max-w-2xl mx-auto">
-              <div className="mb-5 flex justify-center">
-                <KineticLogoCenterpiece size="sm" accent="emerald" />
-              </div>
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white border border-emerald-200 text-emerald-800 eyebrow mb-4 shadow-2xs">
-                <Globe className="h-3.5 w-3.5" />
-                <span>Production Ready Operating System</span>
-              </span>
-              <h2 className="text-3xl sm:text-5xl font-extrabold font-display text-[#141311] tracking-tight mb-4">
-                Launch OMNI-CHECK Live Today
-              </h2>
-              <p className="text-stone-600 text-sm sm:text-base leading-relaxed mb-8">
-                Step directly into the OMNI-CHECK workspace to compile policies, run proctored AI interviews, or review real-time analytics.
-              </p>
-              <div className="flex flex-wrap items-center justify-center gap-3.5">
-                <Link to="/platform" className="btn-primary btn-primary-shimmer px-7 py-4 text-sm sm:text-base">
-                  <span>Open Main Platform</span>
-                  <ArrowRight className="h-4 w-4" />
-                </Link>
-                <Link to="/login" className="btn-secondary px-6 py-4 text-sm sm:text-base">
-                  <KeyRound className="h-4 w-4 text-emerald-700" />
-                  <span>Sign In by Role</span>
-                </Link>
-              </div>
-            </div>
-          </div>
-        </section>
       </main>
 
       {/* ========================================================= */}
       {/* ENTERPRISE LIGHT FOOTER                                   */}
       {/* ========================================================= */}
-      <footer className="border-t border-[#E7E4DC] bg-white py-14 px-4 sm:px-6 lg:px-8">
+      <footer className="border-t border-[#E7E4DC] bg-[#FAF9F6] py-14 px-4 sm:px-6 lg:px-8">
         <div className="max-w-7xl mx-auto grid grid-cols-1 md:grid-cols-4 gap-10 pb-10 border-b border-[#E7E4DC]">
           <div className="md:col-span-2 space-y-3">
             <OmniCheckWordmark to="/" subtitle="Compliance & Talent OS" />
             <p className="text-xs sm:text-sm text-stone-600 max-w-md leading-relaxed">
-              Orchestrated Multi-agent Network for Intelligence, Compliance, HR Evaluation, and Control Kernel. Invented &amp; architected by{' '}
-              <strong className="text-[#141311]">{FOUNDER_INFO.name}</strong>.
+              Orchestrated Multi-agent Network for Intelligence, Compliance, HR Evaluation, and Control Kernel.
             </p>
             <div className="flex flex-wrap items-center gap-4 pt-1 text-xs text-stone-600">
               <a href={`mailto:${FOUNDER_INFO.email}`} className="inline-flex items-center gap-1.5 hover:text-emerald-700 font-medium">
@@ -1370,7 +1425,7 @@ export default function MarketingLanding() {
         </div>
 
         <div className="max-w-7xl mx-auto pt-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-stone-500">
-          <p>© {new Date().getFullYear()} OMNI-CHECK &amp; {FOUNDER_INFO.name}. All rights reserved.</p>
+          <p>© {new Date().getFullYear()} OMNI-CHECK. All rights reserved.</p>
           <p className="font-mono">Deterministic Enterprise OS • W3C PROV-O Verified</p>
         </div>
       </footer>

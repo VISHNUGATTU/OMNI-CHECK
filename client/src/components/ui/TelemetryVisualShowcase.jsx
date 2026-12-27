@@ -321,13 +321,13 @@ export default function TelemetryVisualShowcase({
                   DUAL-TRACK PRE-WARMING
                 </div>
                 <h3 className="font-display text-xl font-extrabold text-[#141311]">
-                  0.0s ReadyQueue Speed
+                  Sub-50ms ReadyQueue Speed
                 </h3>
               </div>
             </div>
 
             <span className="px-2.5 py-1 rounded-full bg-[#141311] text-white font-mono text-[10px] font-bold">
-              0ms WAIT
+              ~38ms SERVE
             </span>
           </div>
 
@@ -336,7 +336,7 @@ export default function TelemetryVisualShowcase({
             <div>
               <div className="flex items-center justify-between text-xs font-bold mb-1.5">
                 <span className="text-[#141311]">OMNI-CHECK ReadyQueue</span>
-                <span className="font-mono text-emerald-700">0.0 sec</span>
+                <span className="font-mono text-emerald-700">~38 ms</span>
               </div>
               <div className="h-3 w-full rounded-full bg-emerald-100 overflow-hidden relative">
                 <div className="h-full w-full rounded-full bg-gradient-to-r from-[#065F46] via-[#059669] to-[#10B981]" />
