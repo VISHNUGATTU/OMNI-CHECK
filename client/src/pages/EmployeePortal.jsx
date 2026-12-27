@@ -78,6 +78,7 @@ export default function EmployeePortal() {
 
       {!assessmentSession ? (
         <EmployeeInput
+          key={`${activeMode}_${candidateUser?.inviteId || 'open'}`}
           activeMode={activeMode}
           initialCandidate={candidateUser}
           onStartAssessment={setAssessmentSession}

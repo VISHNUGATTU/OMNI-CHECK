@@ -1361,6 +1361,29 @@ router.post('/employee/start', async (req, res) => {
 
     // Resolve mode: requested mode > server active mode > default
     const selectedMode = (mode && MODES[mode]) ? mode : getActiveMode();
+
+    // Enforce per-mode mandatory details for scheduled candidate sessions
+    if (req.candidateUser) {
+      const profile =
+        candidateProfileDetails && typeof candidateProfileDetails === 'object'
+          ? candidateProfileDetails
+          : {};
+      const requiredByMode = {
+        hiring: ['Phone', 'Current Status', 'Current Organization / College', 'Highest Qualification', 'Total Experience', 'Notice Period', 'Current City'],
+        assessment: ['College / University', 'College Roll No', 'Degree & Branch', 'Academic Year', 'Graduation Year', 'CGPA / Percentage', 'Phone'],
+        retention: ['Company Employee ID', 'Company Name', 'Department', 'Designation & Band', 'Reporting Manager', 'Tenure at Company', 'Work Mode', 'Office Location'],
+        layoff: ['Company Employee ID', 'Company Name', 'Department & Cost Center', 'Reporting Manager / Director', 'Tenure in Current Role', 'Core Systems Owned', 'Dependent Teams', 'Backup Coverage'],
+      };
+      const requiredKeys = requiredByMode[selectedMode] || [];
+      const missingKeys = requiredKeys.filter((k) => !String(profile[k] || '').trim());
+      if (missingKeys.length > 0) {
+        return res.status(400).json({
+          error: 'MODE_DETAILS_REQUIRED',
+          message: `Missing required ${selectedMode} mode details: ${missingKeys.join(', ')}.`,
+        });
+      }
+    }
+
     let inviteDispersedTopics = null;
     if (req.candidateUser?.inviteId) {
       try {
@@ -1370,7 +1393,17 @@ router.post('/employee/start', async (req, res) => {
         }
         if (candidateProfileDetails && typeof candidateProfileDetails === 'object') {
           await CandidateInvite.findByIdAndUpdate(req.candidateUser.inviteId, {
-            profileDetails: candidateProfileDetails,
+            profileDetails: {
+              mode: selectedMode,
+              submittedAt: new Date().toISOString(),
+              ...candidateProfileDetails,
+            },
+            ...(candidateProfileDetails['Company Employee ID']
+              ? { employeeId: String(candidateProfileDetails['Company Employee ID']).trim() }
+              : {}),
+            ...(candidateProfileDetails['Phone']
+              ? { phone: String(candidateProfileDetails['Phone']).trim() }
+              : {}),
           }).catch(() => {});
         }
       } catch {

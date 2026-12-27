@@ -436,6 +436,34 @@ export default function HRResultsPanel({
                         </>
                       )}
                     </div>
+
+                    {inv.profileDetails &&
+                      typeof inv.profileDetails === 'object' &&
+                      Object.keys(inv.profileDetails).filter(
+                        (k) => !['mode', 'submittedAt'].includes(k) && inv.profileDetails[k]
+                      ).length > 0 && (
+                        <div className="flex flex-wrap gap-1.5 pt-1">
+                          {Object.entries(inv.profileDetails)
+                            .filter(
+                              ([k, v]) =>
+                                !['mode', 'submittedAt'].includes(k) && String(v || '').trim()
+                            )
+                            .slice(0, 6)
+                            .map(([k, v]) => (
+                              <span
+                                key={k}
+                                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-[#FAF9F6] border border-[#E7E4DC] text-[10.5px] text-stone-600"
+                              >
+                                <span className="font-mono font-semibold text-stone-500">
+                                  {k}:
+                                </span>
+                                <span className="font-semibold text-[#141311] max-w-[200px] truncate">
+                                  {String(v)}
+                                </span>
+                              </span>
+                            ))}
+                        </div>
+                      )}
                   </div>
 
                   {inv.downloadUrl && (

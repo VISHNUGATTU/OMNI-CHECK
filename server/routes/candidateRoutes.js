@@ -128,6 +128,8 @@ router.post('/tests/:inviteId/launch', async (req, res) => {
       employeeId: invite.employeeId || `CAND-${inviteId.slice(-6).toUpperCase()}`,
       name: invite.candidateName || req.candidateUser.name || 'Candidate',
       email: candidateEmail,
+      phone: invite.phone || '',
+      department: invite.department || '',
       targetRole: invite.role || 'Software Engineer',
       allowedRoles: Array.isArray(invite.allowedRoles) ? invite.allowedRoles : [],
       instructions: invite.notes || '',
