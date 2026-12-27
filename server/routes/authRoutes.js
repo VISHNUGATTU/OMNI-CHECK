@@ -210,10 +210,13 @@ async function handlePortalUnlock(req, res) {
           message: 'This candidate passcode has been revoked by HR. Please contact your recruiter.',
         });
       }
-      if (matchedInvite.status === 'Completed') {
+      if (matchedInvite.status === 'Completed' || matchedInvite.status === 'Result Declared') {
         return res.status(401).json({
           error: 'ASSESSMENT_ALREADY_COMPLETED',
-          message: 'This scheduled assessment has already been completed and submitted to HR.',
+          message:
+            matchedInvite.status === 'Result Declared'
+              ? 'This assessment is complete and HR has already declared the final result (check your email).'
+              : 'This scheduled assessment has already been completed and submitted to HR.',
         });
       }
 
@@ -233,11 +236,15 @@ async function handlePortalUnlock(req, res) {
         scope: 'candidate',
         role: 'candidate',
         inviteId: String(inviteId),
+        campaignId: matchedInvite.campaignId || '',
+        campaignTitle: matchedInvite.campaignTitle || '',
         candidateId: matchedInvite.candidateId || '',
         employeeId: matchedInvite.employeeId || `CAND-${String(inviteId).slice(-6).toUpperCase()}`,
         name: matchedInvite.candidateName || 'Candidate',
         email: matchedInvite.candidateEmail || '',
         targetRole: matchedInvite.role || 'Software Engineer',
+        allowedRoles: Array.isArray(matchedInvite.allowedRoles) ? matchedInvite.allowedRoles : [],
+        instructions: matchedInvite.notes || '',
         portalType,
         mode: matchedInvite.mode || 'hiring',
         scheduledFor: matchedInvite.scheduledFor || '',
@@ -343,11 +350,15 @@ router.get('/session', attachAuthContext, async (req, res) => {
       candidateUser: req.candidateUser
         ? {
             inviteId: req.candidateUser.inviteId || '',
+            campaignId: req.candidateUser.campaignId || '',
+            campaignTitle: req.candidateUser.campaignTitle || '',
             candidateId: req.candidateUser.candidateId || '',
             employeeId: req.candidateUser.employeeId || '',
             name: req.candidateUser.name || 'Candidate',
             email: req.candidateUser.email || '',
             targetRole: req.candidateUser.targetRole || '',
+            allowedRoles: req.candidateUser.allowedRoles || [],
+            instructions: req.candidateUser.instructions || '',
             portalType: req.candidateUser.portalType || 'assessment',
             mode: req.candidateUser.mode || '',
             scheduledFor: req.candidateUser.scheduledFor || '',

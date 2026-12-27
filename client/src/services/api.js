@@ -85,7 +85,16 @@ export const getInvestigation = (id) => api.get(`/compliance/investigations/${id
 export const compilePolicy = (policyText) => api.post('/compliance/compile-policy', { policyText });
 export const evaluateRules = (payload) => api.post('/compliance/evaluate-rules', payload);
 
-// --- Protected HR Scheduling, Invites & Interview APIs ---
+// --- Protected HR Campaign, Scheduling, Invites & Result Declaration APIs ---
+export const getHrCampaigns = () => api.get('/hr/campaigns');
+export const parseCampaignExcel = (formData) =>
+  api.post('/hr/campaigns/parse-excel', formData, {
+    headers: { 'Content-Type': 'multipart/form-data' },
+  });
+export const dispatchHrCampaign = (payload) => api.post('/hr/campaigns/dispatch', payload);
+export const declareCandidateResult = (inviteId, payload) =>
+  api.post(`/hr/invites/${inviteId}/declare-result`, payload);
+
 export const scheduleCandidateInvite = (payload) => api.post('/hr/schedule-invite', payload);
 export const getCandidateInvites = () => api.get('/hr/invites');
 export const resendCandidateInvite = (inviteId) => api.post(`/hr/invites/${inviteId}/resend`);

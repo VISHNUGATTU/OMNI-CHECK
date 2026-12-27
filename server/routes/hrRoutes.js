@@ -1,16 +1,34 @@
 const express = require('express');
 const router = express.Router();
 const multer = require('multer');
+const xlsx = require('xlsx');
 const fs = require('fs');
 
-const { JobRequirement, CandidateAssessment, CandidateInvite } = require('../models/schemas');
+const {
+  JobRequirement,
+  AssessmentCampaign,
+  CandidateAssessment,
+  CandidateInvite,
+} = require('../models/schemas');
+const supabase = require('../config/supabase');
 const interviewEngine = require('../services/interviewEngine');
 const documentParser = require('../services/documentParser');
 const llmService = require('../services/llmService');
-const { generateCandidatePasscode, sendCandidatePasscodeEmail } = require('../services/emailService');
+const {
+  generateCandidatePasscode,
+  buildTestLink,
+  sendCandidatePasscodeEmail,
+  sendCandidateResultEmail,
+} = require('../services/emailService');
 const { UPLOADS_DIR, IS_SERVERLESS, ensureDir } = require('../utils/runtimePaths');
 const { requireHrAuth, requireCandidateOrHrAuth } = require('../middleware/authMiddleware');
-const { MODES, DEFAULT_MODE } = require('../data/modesConfig');
+const {
+  MODES,
+  DEFAULT_MODE,
+  disperseTopics,
+  getDefaultTopicsConfig,
+  saveModeTopicsConfig,
+} = require('../data/modesConfig');
 
 ensureDir(UPLOADS_DIR);
 
@@ -21,12 +39,16 @@ const storage = multer.diskStorage({
   },
   filename: (req, file, cb) => {
     cb(null, `${Date.now()}-${file.originalname.replace(/[^a-zA-Z0-9.-]/g, '_')}`);
-  }
+  },
 });
 
 const upload = multer({ storage, limits: { fileSize: 15 * 1024 * 1024 } });
+const memoryUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 15 * 1024 * 1024 },
+});
 
-async function allocateUniqueCandidatePasscode() {
+async function allocateUniqueCandidatePasscode(reservedSet = new Set()) {
   const hrPass = (process.env.HR_PORTAL_PASSCODE || '').trim().toUpperCase();
   const staticCandPass = (process.env.CANDIDATE_PORTAL_PASSCODE || '').trim().toUpperCase();
   const existingInvites = await CandidateInvite.find();
@@ -34,14 +56,47 @@ async function allocateUniqueCandidatePasscode() {
     (existingInvites || []).map((inv) => String(inv.passcode || '').trim().toUpperCase())
   );
 
-  for (let attempt = 0; attempt < 25; attempt += 1) {
+  for (let attempt = 0; attempt < 30; attempt += 1) {
     const code = generateCandidatePasscode();
     const upper = code.toUpperCase();
-    if (upper !== hrPass && upper !== staticCandPass && !existingCodes.has(upper)) {
+    if (
+      upper !== hrPass &&
+      upper !== staticCandPass &&
+      !existingCodes.has(upper) &&
+      !reservedSet.has(upper)
+    ) {
+      reservedSet.add(upper);
       return code;
     }
   }
-  return `${generateCandidatePasscode()}-${Date.now().toString().slice(-3)}`;
+  const fallback = `${generateCandidatePasscode()}-${Date.now().toString().slice(-3)}`;
+  reservedSet.add(fallback.toUpperCase());
+  return fallback;
+}
+
+function normalizeModeKey(rawMode, fallback = DEFAULT_MODE) {
+  const val = String(rawMode || '').trim().toLowerCase();
+  if (!val) return MODES[fallback] ? fallback : DEFAULT_MODE;
+  if (MODES[val]) return val;
+  if (/hire|recruit|campus|sde|interview/i.test(val)) return 'hiring';
+  if (/assess|appraisal|perf|skill/i.test(val)) return 'assessment';
+  if (/retain|retention|burnout|engage/i.test(val)) return 'retention';
+  if (/layoff|lay off|restruct|impact|separat/i.test(val)) return 'layoff';
+  return MODES[fallback] ? fallback : DEFAULT_MODE;
+}
+
+function getFuzzyColumnVal(row, aliases) {
+  if (!row || typeof row !== 'object') return '';
+  for (const alias of aliases) {
+    const cleanAlias = alias.toLowerCase().replace(/[\s_\-.\/]/g, '');
+    for (const key of Object.keys(row)) {
+      const cleanKey = String(key).toLowerCase().replace(/[\s_\-.\/]/g, '');
+      if (cleanKey === cleanAlias) {
+        return String(row[key] !== undefined && row[key] !== null ? row[key] : '').trim();
+      }
+    }
+  }
+  return '';
 }
 
 function ensureOwnCandidateAccess(req, res, next) {
@@ -59,51 +114,440 @@ function ensureOwnCandidateAccess(req, res, next) {
   return next();
 }
 
-// --- 1. JOB REQUISITIONS (HR ONLY) ---
-router.post('/jobs', requireHrAuth, upload.single('jdFile'), async (req, res) => {
+// =========================================================================
+// 1. HR ASSESSMENT CAMPAIGNS (DRIVE SETUP, EXCEL PARSE, BULK LINK DISPATCH)
+// =========================================================================
+
+// List all HR campaigns with live invite status counts
+router.get('/campaigns', requireHrAuth, async (req, res) => {
   try {
-    const { title, department, jdText } = req.body;
-    let finalJdText = jdText || '';
+    const [campaigns, invites] = await Promise.all([
+      AssessmentCampaign.find(),
+      CandidateInvite.find(),
+    ]);
 
-    if (req.file) {
-      const parsed = await documentParser.parseFile(req.file.path, req.file.originalname);
-      finalJdText = parsed.text + '\n' + finalJdText;
-      if (IS_SERVERLESS && fs.existsSync(req.file.path)) {
-        fs.unlink(req.file.path, () => {});
-      }
-    }
-
-    if (!title || !finalJdText.trim()) {
-      return res.status(400).json({ error: 'Job title and description are required.' });
-    }
-
-    const job = await JobRequirement.create({
-      title,
-      department: department || 'Engineering',
-      jdText: finalJdText.trim()
+    const enriched = (campaigns || []).map((c) => {
+      const cid = String(c._id || c.id);
+      const linked = (invites || []).filter((inv) => String(inv.campaignId || '') === cid);
+      return {
+        ...c,
+        stats: {
+          total: linked.length,
+          scheduled: linked.filter((i) => i.status === 'Scheduled').length,
+          active: linked.filter((i) => i.status === 'Active').length,
+          completed: linked.filter((i) => i.status === 'Completed').length,
+          declared: linked.filter((i) => i.status === 'Result Declared').length,
+          emailsSent: linked.filter((i) => i.emailSent).length,
+        },
+      };
     });
 
-    return res.status(201).json(job);
+    return res.json({ campaigns: enriched });
   } catch (err) {
     return res.status(500).json({ error: err.message });
   }
 });
 
-router.get('/jobs', requireHrAuth, async (req, res) => {
+// Download dynamic Excel template pre-populated with HR's Drive Title, Mode & Selected Roles
+router.get('/campaigns/template', requireHrAuth, (req, res) => {
   try {
-    const jobs = await JobRequirement.find();
-    return res.json(jobs);
+    const title = String(req.query.title || 'SDE-1 Dec 2026').trim();
+    const mode = normalizeModeKey(req.query.mode, 'hiring');
+    const rolesParam = String(req.query.roles || '').trim();
+    const roleList = rolesParam
+      ? rolesParam.split(',').map((r) => r.trim()).filter(Boolean)
+      : ['Full Stack Developer', 'Data Analyst', 'Backend Developer'];
+
+    const wb = xlsx.utils.book_new();
+    const sampleRows = [
+      {
+        'Campaign Title': title,
+        'Mode': mode,
+        'Candidate Name': 'Aarav Mehta',
+        'Email': 'aarav.mehta@example.com',
+        'Phone': '+91 98765 43210',
+        'Role': roleList[0] || 'Full Stack Developer',
+        'Candidate ID': 'CAND-1001',
+        'Scheduled Time': '2026-12-30 10:00',
+        'Work History': '3 years React, Node.js, PostgreSQL SaaS platforms',
+        'Manager Review': 'Strong architecture ownership and clean PR velocity',
+      },
+      {
+        'Campaign Title': title,
+        'Mode': mode,
+        'Candidate Name': 'Diya Nair',
+        'Email': 'diya.nair@example.com',
+        'Phone': '+91 91234 56789',
+        'Role': roleList[1] || roleList[0] || 'Data Analyst',
+        'Candidate ID': 'CAND-1002',
+        'Scheduled Time': '2026-12-30 11:30',
+        'Work History': '2.5 years Python, SQL, PowerBI analytics pipelines',
+        'Manager Review': 'Detail-oriented analytical thinker with fast execution',
+      },
+    ];
+
+    const ws = xlsx.utils.json_to_sheet(sampleRows);
+    xlsx.utils.book_append_sheet(wb, ws, 'CandidateSchedule');
+    const buffer = xlsx.write(wb, { type: 'buffer', bookType: 'xlsx' });
+
+    const safeFilename = `${title.replace(/[^a-zA-Z0-9_-]+/g, '_')}_Candidate_Template.xlsx`;
+    res.setHeader('Content-Disposition', `attachment; filename="${safeFilename}"`);
+    res.setHeader(
+      'Content-Type',
+      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+    );
+    return res.send(buffer);
   } catch (err) {
+    return res.status(500).json({ error: 'Failed to generate campaign Excel template.' });
+  }
+});
+
+// Parse uploaded Candidate Excel / CSV file and return clean preview rows
+router.post('/campaigns/parse-excel', requireHrAuth, memoryUpload.single('file'), (req, res) => {
+  try {
+    if (!req.file) {
+      return res.status(400).json({ error: 'Please upload an Excel (.xlsx, .xls) or CSV file.' });
+    }
+
+    const defaultTitle = String(req.body?.defaultTitle || '').trim();
+    const defaultMode = normalizeModeKey(req.body?.defaultMode, 'hiring');
+    const defaultRole = String(req.body?.defaultRole || 'Full Stack Developer').trim();
+
+    const workbook = xlsx.read(req.file.buffer, { type: 'buffer' });
+    const firstSheetName = workbook.SheetNames[0];
+    if (!firstSheetName) {
+      return res.status(400).json({ error: 'The uploaded file has no worksheet.' });
+    }
+
+    const rawRows = xlsx.utils.sheet_to_json(workbook.Sheets[firstSheetName], { defval: '' });
+    if (!rawRows || rawRows.length === 0) {
+      return res.status(400).json({ error: 'The uploaded worksheet contains no candidate rows.' });
+    }
+
+    const candidates = [];
+    const invalidRows = [];
+
+    rawRows.forEach((row, idx) => {
+      const candidateName = getFuzzyColumnVal(row, [
+        'candidatename',
+        'employeename',
+        'name',
+        'fullname',
+        'candidate',
+      ]);
+      const candidateEmail = getFuzzyColumnVal(row, [
+        'email',
+        'candidateemail',
+        'mail',
+        'mailid',
+        'emailid',
+        'emailaddress',
+      ]).toLowerCase();
+      const phone = getFuzzyColumnVal(row, [
+        'phone',
+        'phno',
+        'phonenumber',
+        'mobile',
+        'mobileno',
+        'contact',
+        'whatsapp',
+      ]);
+      const role =
+        getFuzzyColumnVal(row, ['role', 'jobrole', 'position', 'designation', 'appliedrole']) ||
+        defaultRole;
+      const rowModeRaw = getFuzzyColumnVal(row, ['mode', 'assessmentmode', 'testmode', 'testtype']);
+      const mode = normalizeModeKey(rowModeRaw, defaultMode);
+      const campaignTitle =
+        getFuzzyColumnVal(row, ['campaigntitle', 'title', 'drivetitle', 'testtitle', 'assessmenttitle']) ||
+        defaultTitle;
+      const employeeId = getFuzzyColumnVal(row, [
+        'candidateid',
+        'employeeid',
+        'empid',
+        'id',
+        'eid',
+      ]);
+      const scheduledFor = getFuzzyColumnVal(row, [
+        'scheduledtime',
+        'scheduledfor',
+        'slot',
+        'date',
+        'testdate',
+      ]);
+      const workHistory = getFuzzyColumnVal(row, [
+        'workhistory',
+        'employeehistory',
+        'history',
+        'experience',
+      ]);
+      const managerFeedback = getFuzzyColumnVal(row, [
+        'managerreview',
+        'personalreview',
+        'feedback',
+        'notes',
+        'review',
+      ]);
+
+      if (!candidateName || !candidateEmail || !candidateEmail.includes('@')) {
+        invalidRows.push({
+          rowNumber: idx + 2,
+          candidateName,
+          candidateEmail,
+          reason: !candidateName
+            ? 'Missing Candidate Name'
+            : 'Missing or invalid Email address',
+        });
+        return;
+      }
+
+      candidates.push({
+        candidateName,
+        candidateEmail,
+        phone,
+        role,
+        mode,
+        campaignTitle,
+        employeeId: employeeId || `CAND-${String(idx + 101)}`,
+        scheduledFor,
+        workHistory,
+        managerFeedback,
+      });
+    });
+
+    return res.json({
+      success: true,
+      filename: req.file.originalname,
+      totalRows: rawRows.length,
+      validCount: candidates.length,
+      invalidCount: invalidRows.length,
+      candidates,
+      invalidRows,
+    });
+  } catch (err) {
+    console.error('[HR/ParseExcel] Error:', err.message);
+    return res.status(500).json({ error: err.message || 'Failed to parse Excel roster.' });
+  }
+});
+
+// Create Campaign + Generate Unique Test Links & Passcodes + Bulk Email All Candidates
+router.post('/campaigns/dispatch', requireHrAuth, async (req, res) => {
+  try {
+    const {
+      title,
+      mode = 'hiring',
+      roles = [],
+      instructions = '',
+      topicsConfig = null,
+      candidates = [],
+    } = req.body || {};
+
+    const cleanTitle = String(title || '').trim();
+    if (!cleanTitle) {
+      return res.status(400).json({ error: 'Campaign / Assessment Title is required (e.g. SDE-1 Dec 2026).' });
+    }
+    if (!Array.isArray(candidates) || candidates.length === 0) {
+      return res.status(400).json({ error: 'Upload an Excel roster or add at least one candidate to dispatch.' });
+    }
+
+    const safeMode = normalizeModeKey(mode, 'hiring');
+    const cleanRoles = Array.isArray(roles)
+      ? roles.map((r) => String(r || '').trim()).filter(Boolean)
+      : [];
+
+    // AI automatically computes the zero-latency dispersed topic sequence
+    const effectiveTopicsConfig =
+      topicsConfig && typeof topicsConfig === 'object' && Object.keys(topicsConfig).length > 0
+        ? topicsConfig
+        : getDefaultTopicsConfig(safeMode);
+    const dispersedTopics = disperseTopics(effectiveTopicsConfig);
+    const mcqCount = dispersedTopics.filter((t) => t.includes('coding_mcq')).length;
+
+    // Persist active topics config for this mode too so runtime stays synchronized
+    try {
+      saveModeTopicsConfig(safeMode, effectiveTopicsConfig);
+    } catch (syncErr) {
+      console.warn('[Campaign/Dispatch] Non-fatal mode config sync notice:', syncErr.message);
+    }
+
+    const campaign = await AssessmentCampaign.create({
+      title: cleanTitle,
+      mode: safeMode,
+      roles: cleanRoles,
+      instructions: String(instructions || '').trim(),
+      topicsConfig: effectiveTopicsConfig,
+      dispersedTopics,
+      totalQuestions: dispersedTopics.length,
+      mcqCount,
+      conversationalCount: dispersedTopics.length - mcqCount,
+      candidateCount: candidates.length,
+      emailsSentCount: 0,
+      status: 'Active',
+    });
+
+    const campaignId = String(campaign._id || campaign.id);
+    const reservedPasscodes = new Set();
+    const createdInvites = [];
+    let emailsSent = 0;
+    let emailsFailed = 0;
+
+    for (let i = 0; i < candidates.length; i += 1) {
+      const row = candidates[i] || {};
+      const cName = String(row.candidateName || row.name || '').trim();
+      const cEmail = String(row.candidateEmail || row.email || '').trim().toLowerCase();
+      if (!cName || !cEmail || !cEmail.includes('@')) continue;
+
+      const rowMode = normalizeModeKey(row.mode, safeMode);
+      const rowTitle = String(row.campaignTitle || cleanTitle).trim();
+      const rowRole =
+        String(row.role || '').trim() || cleanRoles[0] || 'Full Stack Developer';
+      const rowEmpId =
+        String(row.employeeId || '').trim() || `CAND-${Date.now().toString().slice(-4)}${i + 1}`;
+      const rowTopicsConfig =
+        rowMode === safeMode ? effectiveTopicsConfig : getDefaultTopicsConfig(rowMode);
+      const rowDispersed =
+        rowMode === safeMode ? dispersedTopics : disperseTopics(rowTopicsConfig);
+
+      const passcode = await allocateUniqueCandidatePasscode(reservedPasscodes);
+      const testLink = buildTestLink(passcode);
+
+      // Sync employee work history / review into Supabase if available (non-blocking)
+      if (row.workHistory || row.managerFeedback || rowEmpId) {
+        try {
+          await supabase.from('employees').upsert(
+            {
+              id: rowEmpId,
+              name: cName,
+              role: rowRole,
+              hr_work_history: row.workHistory || null,
+              hr_feedback: row.managerFeedback || null,
+            },
+            { onConflict: 'id' }
+          );
+        } catch {
+          // Non-fatal if Supabase is offline
+        }
+      }
+
+      const emailResult = await sendCandidatePasscodeEmail({
+        toEmail: cEmail,
+        candidateName: cName,
+        passcode,
+        campaignTitle: rowTitle,
+        role: rowRole,
+        portalType: 'assessment',
+        mode: rowMode,
+        scheduledFor: row.scheduledFor || '',
+        notes: String(instructions || row.notes || '').trim(),
+      });
+
+      if (emailResult.sent) emailsSent += 1;
+      else emailsFailed += 1;
+
+      const invite = await CandidateInvite.create({
+        campaignId,
+        campaignTitle: rowTitle,
+        passcode,
+        testLink,
+        candidateName: cName,
+        candidateEmail: cEmail,
+        phone: String(row.phone || '').trim(),
+        employeeId: rowEmpId,
+        role: rowRole,
+        allowedRoles: cleanRoles,
+        portalType: 'assessment',
+        mode: rowMode,
+        topicsConfig: rowTopicsConfig,
+        dispersedTopics: rowDispersed,
+        scheduledFor: String(row.scheduledFor || '').trim(),
+        notes: String(instructions || row.notes || '').trim(),
+        workHistory: String(row.workHistory || '').trim(),
+        managerFeedback: String(row.managerFeedback || '').trim(),
+        emailSent: Boolean(emailResult.sent),
+        emailProvider: emailResult.provider || '',
+        emailError: emailResult.sent ? '' : emailResult.reason || '',
+        emailSentAt: emailResult.sent ? new Date().toISOString() : null,
+        status: 'Scheduled',
+      });
+
+      createdInvites.push({ ...invite, emailResult });
+    }
+
+    const updatedCampaign = await AssessmentCampaign.findByIdAndUpdate(campaignId, {
+      candidateCount: createdInvites.length,
+      emailsSentCount: emailsSent,
+    });
+
+    return res.status(201).json({
+      success: true,
+      campaign: updatedCampaign || campaign,
+      invites: createdInvites,
+      summary: {
+        total: createdInvites.length,
+        emailsSent,
+        emailsFailed,
+      },
+    });
+  } catch (err) {
+    console.error('[HR/CampaignDispatch] Error:', err.message);
     return res.status(500).json({ error: err.message });
   }
 });
 
-// --- 2. SCHEDULE CANDIDATE TEST & AUTO-EMAIL UNIQUE PASSCODE (HR ONLY) ---
+// Declare HR Final Result for a Candidate & Email Decision Automatically
+router.post('/invites/:id/declare-result', requireHrAuth, async (req, res) => {
+  try {
+    const invite = await CandidateInvite.findById(req.params.id);
+    if (!invite) {
+      return res.status(404).json({ error: 'Candidate invite not found.' });
+    }
+
+    const hrDecision = String(req.body?.hrDecision || '').trim();
+    const hrRemarks = String(req.body?.hrRemarks || '').trim();
+
+    if (!hrDecision) {
+      return res.status(400).json({ error: 'Please choose an official HR decision before declaring.' });
+    }
+
+    const emailResult = await sendCandidateResultEmail({
+      toEmail: invite.candidateEmail,
+      candidateName: invite.candidateName,
+      campaignTitle: invite.campaignTitle || '',
+      role: invite.role || '',
+      mode: invite.mode || 'hiring',
+      hrDecision,
+      hrRemarks,
+    });
+
+    const updated = await CandidateInvite.findByIdAndUpdate(req.params.id, {
+      hrDecision,
+      hrRemarks,
+      resultDeclaredAt: new Date().toISOString(),
+      resultEmailSent: Boolean(emailResult.sent),
+      resultEmailProvider: emailResult.provider || '',
+      resultEmailError: emailResult.sent ? '' : emailResult.reason || '',
+      status: 'Result Declared',
+    });
+
+    return res.json({
+      success: true,
+      invite: updated,
+      emailResult,
+    });
+  } catch (err) {
+    console.error('[HR/DeclareResult] Error:', err.message);
+    return res.status(500).json({ error: err.message });
+  }
+});
+
+// --- 2. SINGLE SCHEDULE CANDIDATE TEST & AUTO-EMAIL PASSCODE (HR ONLY) ---
 router.post('/schedule-invite', requireHrAuth, async (req, res) => {
   try {
     const {
+      campaignId = '',
+      campaignTitle = '',
       candidateName,
       candidateEmail,
+      phone = '',
       employeeId,
       role,
       department,
@@ -112,6 +556,7 @@ router.post('/schedule-invite', requireHrAuth, async (req, res) => {
       jobId = '',
       scheduledFor = '',
       notes = '',
+      topicsConfig = null,
     } = req.body || {};
 
     const cleanName = String(candidateName || '').trim();
@@ -124,8 +569,9 @@ router.post('/schedule-invite', requireHrAuth, async (req, res) => {
     }
 
     const safePortalType = portalType === 'interview' ? 'interview' : 'assessment';
-    const safeMode = MODES[mode] ? mode : DEFAULT_MODE;
+    const safeMode = normalizeModeKey(mode, DEFAULT_MODE);
     const passcode = await allocateUniqueCandidatePasscode();
+    const testLink = buildTestLink(passcode);
 
     let resolvedRole = String(role || '').trim() || 'Software Engineer';
     let jdText = '';
@@ -157,10 +603,17 @@ router.post('/schedule-invite', requireHrAuth, async (req, res) => {
       });
     }
 
+    const effectiveTopics =
+      topicsConfig && typeof topicsConfig === 'object'
+        ? topicsConfig
+        : getDefaultTopicsConfig(safeMode);
+    const dispersed = disperseTopics(effectiveTopics);
+
     const emailResult = await sendCandidatePasscodeEmail({
       toEmail: cleanEmail,
       candidateName: cleanName,
       passcode,
+      campaignTitle,
       role: resolvedRole,
       portalType: safePortalType,
       mode: safeMode,
@@ -172,9 +625,13 @@ router.post('/schedule-invite', requireHrAuth, async (req, res) => {
       String(employeeId || '').trim() || `CAND-${Date.now().toString().slice(-5)}`;
 
     const invite = await CandidateInvite.create({
+      campaignId: String(campaignId || ''),
+      campaignTitle: String(campaignTitle || '').trim(),
       passcode,
+      testLink,
       candidateName: cleanName,
       candidateEmail: cleanEmail,
+      phone: String(phone || '').trim(),
       employeeId: resolvedEmployeeId,
       role: resolvedRole,
       department: department || 'Engineering',
@@ -182,6 +639,8 @@ router.post('/schedule-invite', requireHrAuth, async (req, res) => {
       candidateId: createdCandidate ? String(createdCandidate._id || createdCandidate.id) : '',
       jobId: jobId || '',
       mode: safeMode,
+      topicsConfig: effectiveTopics,
+      dispersedTopics: dispersed,
       scheduledFor: String(scheduledFor || '').trim(),
       notes: String(notes || '').trim(),
       emailSent: Boolean(emailResult.sent),
@@ -233,6 +692,7 @@ router.post('/invites/:id/resend', requireHrAuth, async (req, res) => {
       toEmail: invite.candidateEmail,
       candidateName: invite.candidateName,
       passcode: invite.passcode,
+      campaignTitle: invite.campaignTitle || '',
       role: invite.role,
       portalType: invite.portalType,
       mode: invite.mode,
@@ -274,7 +734,46 @@ router.delete('/invites/:id', requireHrAuth, async (req, res) => {
   }
 });
 
-// --- 3. CANDIDATE ENROLLMENT & RESUME UPLOAD (HR ONLY — AUTO-GENERATES & EMAILS PASSCODE) ---
+// --- 3. JOB REQUISITIONS (HR ONLY) ---
+router.post('/jobs', requireHrAuth, upload.single('jdFile'), async (req, res) => {
+  try {
+    const { title, department, jdText } = req.body;
+    let finalJdText = jdText || '';
+
+    if (req.file) {
+      const parsed = await documentParser.parseFile(req.file.path, req.file.originalname);
+      finalJdText = parsed.text + '\n' + finalJdText;
+      if (IS_SERVERLESS && fs.existsSync(req.file.path)) {
+        fs.unlink(req.file.path, () => {});
+      }
+    }
+
+    if (!title || !finalJdText.trim()) {
+      return res.status(400).json({ error: 'Job title and description are required.' });
+    }
+
+    const job = await JobRequirement.create({
+      title,
+      department: department || 'Engineering',
+      jdText: finalJdText.trim(),
+    });
+
+    return res.status(201).json(job);
+  } catch (err) {
+    return res.status(500).json({ error: err.message });
+  }
+});
+
+router.get('/jobs', requireHrAuth, async (req, res) => {
+  try {
+    const jobs = await JobRequirement.find();
+    return res.json(jobs);
+  } catch (err) {
+    return res.status(500).json({ error: err.message });
+  }
+});
+
+// --- 4. CANDIDATE ENROLLMENT & RESUME UPLOAD (HR ONLY — AUTO-GENERATES & EMAILS PASSCODE) ---
 router.post('/enroll', requireHrAuth, async (req, res) => {
   try {
     const { employeeName, email, jobId, department, scheduledFor, notes } = req.body;
@@ -293,6 +792,7 @@ router.post('/enroll', requireHrAuth, async (req, res) => {
     }
 
     const passcode = await allocateUniqueCandidatePasscode();
+    const testLink = buildTestLink(passcode);
     const cleanEmail = String(email || '').trim().toLowerCase();
 
     const candidate = await CandidateAssessment.create({
@@ -307,9 +807,9 @@ router.post('/enroll', requireHrAuth, async (req, res) => {
       chatHistory: [
         {
           role: 'assistant',
-          content: `Hello ${employeeName}. I am your OMNI-CHECK AI Senior Technical Interviewer for the ${jobRoleTitle} position. Please ensure your microphone and camera are active. Whenever you are ready, say hello to begin our evaluation.`
-        }
-      ]
+          content: `Hello ${employeeName}. I am your OMNI-CHECK AI Senior Technical Interviewer for the ${jobRoleTitle} position. Please ensure your microphone and camera are active. Whenever you are ready, say hello to begin our evaluation.`,
+        },
+      ],
     });
 
     let emailResult = { sent: false, provider: null, reason: 'No candidate email provided.' };
@@ -318,6 +818,7 @@ router.post('/enroll', requireHrAuth, async (req, res) => {
         toEmail: cleanEmail,
         candidateName: employeeName,
         passcode,
+        campaignTitle: `${jobRoleTitle} Live Interview`,
         role: jobRoleTitle,
         portalType: 'interview',
         mode: 'hiring',
@@ -328,7 +829,9 @@ router.post('/enroll', requireHrAuth, async (req, res) => {
 
     const candId = String(candidate._id || candidate.id);
     const invite = await CandidateInvite.create({
+      campaignTitle: `${jobRoleTitle} Live Interview`,
       passcode,
+      testLink,
       candidateName: employeeName,
       candidateEmail: cleanEmail || 'manual-share@omnicheck.local',
       employeeId: `INT-${candId.slice(-6).toUpperCase()}`,
@@ -354,6 +857,7 @@ router.post('/enroll', requireHrAuth, async (req, res) => {
     return res.status(201).json({
       ...candidate,
       passcode,
+      testLink,
       inviteId: String(invite._id || invite.id),
       invite,
       emailResult,
@@ -380,7 +884,7 @@ router.post('/candidates/:id/resume', requireHrAuth, upload.single('resumeFile')
     const extractionPrompt = `Extract key technical skills and total years of engineering experience from this candidate resume:\n"""${finalResumeText.slice(0, 3000)}"""\nReturn valid JSON: {"skills": ["skill1", "skill2"], "experienceYears": number}`;
     const extractedData = await llmService.generateJSON({
       prompt: extractionPrompt,
-      systemPrompt: 'You extract technical skills accurately. Return JSON only.'
+      systemPrompt: 'You extract technical skills accurately. Return JSON only.',
     });
 
     const skills = extractedData?.skills || ['JavaScript', 'Node.js', 'React'];
@@ -390,7 +894,7 @@ router.post('/candidates/:id/resume', requireHrAuth, upload.single('resumeFile')
       resumeText: finalResumeText.trim(),
       skills,
       experienceYears,
-      status: 'Ready for Interview'
+      status: 'Ready for Interview',
     });
 
     return res.json(updated);
@@ -399,7 +903,7 @@ router.post('/candidates/:id/resume', requireHrAuth, upload.single('resumeFile')
   }
 });
 
-// --- 4. CANDIDATE LIST (HR ONLY) & SINGLE PROFILE (CANDIDATE OR HR) ---
+// --- 5. CANDIDATE LIST (HR ONLY) & SINGLE PROFILE (CANDIDATE OR HR) ---
 router.get('/candidates', requireHrAuth, async (req, res) => {
   try {
     const candidates = await CandidateAssessment.find();
@@ -419,7 +923,7 @@ router.get('/candidates/:id', requireCandidateOrHrAuth, ensureOwnCandidateAccess
   }
 });
 
-// --- 5. INTERACTIVE INTERVIEW TURN (CANDIDATE OR HR) ---
+// --- 6. INTERACTIVE INTERVIEW TURN (CANDIDATE OR HR) ---
 router.post('/candidates/:id/message', requireCandidateOrHrAuth, ensureOwnCandidateAccess, async (req, res) => {
   try {
     const { userMessage } = req.body;
@@ -428,18 +932,18 @@ router.post('/candidates/:id/message', requireCandidateOrHrAuth, ensureOwnCandid
 
     const cleanedText = await interviewEngine.cleanTranscript({
       rawText: userMessage,
-      candidate
+      candidate,
     });
 
     const history = candidate.chatHistory || [];
     history.push({ role: 'user', content: cleanedText, timestamp: new Date() });
 
-    const userTurnCount = history.filter(m => m.role === 'user').length;
+    const userTurnCount = history.filter((m) => m.role === 'user').length;
 
     const nextQ = await interviewEngine.getNextQuestion({
       candidate,
       chatHistory: history,
-      currentTurn: userTurnCount + 1
+      currentTurn: userTurnCount + 1,
     });
 
     history.push({ role: 'assistant', content: nextQ.question, timestamp: new Date() });
@@ -447,7 +951,7 @@ router.post('/candidates/:id/message', requireCandidateOrHrAuth, ensureOwnCandid
     const updated = await CandidateAssessment.findByIdAndUpdate(req.params.id, {
       chatHistory: history,
       status: userTurnCount >= 15 ? 'Completed' : 'In Progress',
-      honeypotTriggered: nextQ.isHoneypot || candidate.honeypotTriggered
+      honeypotTriggered: nextQ.isHoneypot || candidate.honeypotTriggered,
     });
 
     return res.json({
@@ -455,21 +959,21 @@ router.post('/candidates/:id/message', requireCandidateOrHrAuth, ensureOwnCandid
       cleanedText,
       reply: nextQ.question,
       milestone: nextQ.milestone,
-      turn: userTurnCount + 1
+      turn: userTurnCount + 1,
     });
   } catch (err) {
     return res.status(500).json({ error: err.message });
   }
 });
 
-// --- 6. PROCTORING TELEMETRY (CANDIDATE OR HR) ---
+// --- 7. PROCTORING TELEMETRY (CANDIDATE OR HR) ---
 router.post('/candidates/:id/proctor-alert', requireCandidateOrHrAuth, ensureOwnCandidateAccess, async (req, res) => {
   try {
     const { category, description, riskWeight } = req.body;
     const alert = await interviewEngine.logProctorAlert(req.params.id, {
       category,
       description,
-      riskWeight: riskWeight || 5
+      riskWeight: riskWeight || 5,
     });
     return res.json({ success: true, alert });
   } catch (err) {
@@ -477,7 +981,7 @@ router.post('/candidates/:id/proctor-alert', requireCandidateOrHrAuth, ensureOwn
   }
 });
 
-// --- 7. TRIGGER DEEP EVALUATION & QA REPORT (CANDIDATE OR HR) ---
+// --- 8. TRIGGER DEEP EVALUATION & QA REPORT (CANDIDATE OR HR) ---
 router.post('/candidates/:id/evaluate', requireCandidateOrHrAuth, ensureOwnCandidateAccess, async (req, res) => {
   try {
     const evaluated = await interviewEngine.evaluateCandidate(req.params.id);
@@ -485,6 +989,9 @@ router.post('/candidates/:id/evaluate', requireCandidateOrHrAuth, ensureOwnCandi
     if (inviteId) {
       await CandidateInvite.findByIdAndUpdate(inviteId, {
         status: 'Completed',
+        aiDecision: evaluated?.hrDecision || 'Evaluated',
+        scoreSummary: evaluated?.decisionSummary || '',
+        scoreBreakdown: evaluated?.competencyScores || null,
         completedAt: new Date().toISOString(),
       }).catch(() => {});
     }
@@ -494,7 +1001,7 @@ router.post('/candidates/:id/evaluate', requireCandidateOrHrAuth, ensureOwnCandi
   }
 });
 
-// --- 8. MILESTONES METADATA (CANDIDATE OR HR) ---
+// --- 9. MILESTONES METADATA (CANDIDATE OR HR) ---
 router.get('/milestones', requireCandidateOrHrAuth, (req, res) => {
   return res.json(interviewEngine.getMilestones());
 });

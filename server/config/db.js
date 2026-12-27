@@ -8,6 +8,7 @@ const LOCAL_DB_PATH = resolveDataFile('omni_db.json');
 const defaultLocalDb = {
   investigations: [],
   jobs: [],
+  campaigns: [],
   candidates: [],
   candidateInvites: [],
   activityLogs: [],

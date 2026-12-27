@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import {
   OmniCheckLogo,
@@ -26,6 +26,8 @@ import {
 export default function HRPortalAccess() {
   const navigate = useNavigate();
   const location = useLocation();
+  const [searchParams] = useSearchParams();
+  const urlCode = (searchParams.get('code') || '').trim();
   const {
     loading: sessionLoading,
     hrAuthenticated,
@@ -34,8 +36,8 @@ export default function HRPortalAccess() {
     unlockWithPasscode,
   } = useAuth();
 
-  const [passcode, setPasscode] = useState('');
-  const [showPasscode, setShowPasscode] = useState(false);
+  const [passcode, setPasscode] = useState(urlCode);
+  const [showPasscode, setShowPasscode] = useState(Boolean(urlCode));
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
 

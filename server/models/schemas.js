@@ -105,27 +105,70 @@ const CandidateAssessmentSchema = new mongoose.Schema({
   updatedAt: { type: Date, default: Date.now }
 });
 
-// --- Candidate Scheduled Test Invite Schema (Unique Per-Candidate Passcode) ---
+// --- Assessment Campaign / HR Drive Schema ---
+const AssessmentCampaignSchema = new mongoose.Schema({
+  title: { type: String, required: true },
+  mode: { type: String, enum: ['hiring', 'assessment', 'retention', 'layoff'], default: 'hiring' },
+  roles: [String],
+  instructions: { type: String, default: '' },
+  topicsConfig: { type: mongoose.Schema.Types.Mixed, default: {} },
+  dispersedTopics: [String],
+  totalQuestions: { type: Number, default: 8 },
+  mcqCount: { type: Number, default: 2 },
+  conversationalCount: { type: Number, default: 6 },
+  candidateCount: { type: Number, default: 0 },
+  emailsSentCount: { type: Number, default: 0 },
+  status: { type: String, enum: ['Active', 'Completed', 'Archived'], default: 'Active' },
+  createdAt: { type: Date, default: Date.now },
+  updatedAt: { type: Date, default: Date.now },
+});
+
+// --- Candidate Scheduled Test Invite Schema (Unique Per-Candidate Passcode & Result Lifecycle) ---
 const CandidateInviteSchema = new mongoose.Schema({
+  campaignId: { type: String, index: true, default: '' },
+  campaignTitle: { type: String, default: '' },
   passcode: { type: String, required: true, index: true },
+  testLink: { type: String, default: '' },
   candidateName: { type: String, required: true },
   candidateEmail: { type: String, required: true, index: true },
+  phone: { type: String, default: '' },
   employeeId: { type: String, default: '' },
   role: { type: String, default: 'Software Engineer' },
+  allowedRoles: [String],
   department: { type: String, default: 'Engineering' },
   portalType: { type: String, enum: ['assessment', 'interview'], default: 'assessment' },
   candidateId: { type: String, default: '' },
   jobId: { type: String, default: '' },
   mode: { type: String, default: 'hiring' },
+  topicsConfig: { type: mongoose.Schema.Types.Mixed, default: null },
+  dispersedTopics: [String],
   scheduledFor: { type: String, default: '' },
   notes: { type: String, default: '' },
+  workHistory: { type: String, default: '' },
+  managerFeedback: { type: String, default: '' },
   emailSent: { type: Boolean, default: false },
   emailProvider: { type: String, default: '' },
   emailError: { type: String, default: '' },
   emailSentAt: { type: Date },
+  // Post-assessment score analysis & AI decision
+  assessmentId: { type: String, default: '' },
+  aiDecision: { type: String, default: '' },
+  scoreSummary: { type: String, default: '' },
+  codingMcqScore: { type: String, default: '' },
+  scoreBreakdown: { type: mongoose.Schema.Types.Mixed, default: null },
+  metrics: { type: mongoose.Schema.Types.Mixed, default: null },
+  reportFile: { type: String, default: '' },
+  downloadUrl: { type: String, default: '' },
+  // HR Final Result Declaration & Email
+  hrDecision: { type: String, default: '' },
+  hrRemarks: { type: String, default: '' },
+  resultDeclaredAt: { type: Date },
+  resultEmailSent: { type: Boolean, default: false },
+  resultEmailProvider: { type: String, default: '' },
+  resultEmailError: { type: String, default: '' },
   status: {
     type: String,
-    enum: ['Scheduled', 'Active', 'Completed', 'Revoked'],
+    enum: ['Scheduled', 'Active', 'Completed', 'Result Declared', 'Revoked'],
     default: 'Scheduled',
   },
   usedAt: { type: Date },
@@ -160,6 +203,7 @@ const ComplianceUsageSchema = new mongoose.Schema({
 
 let MongooseInvestigation,
   MongooseJob,
+  MongooseCampaign,
   MongooseCandidate,
   MongooseCandidateInvite,
   MongooseActivityLog,
@@ -168,6 +212,7 @@ let MongooseInvestigation,
 try {
   MongooseInvestigation = mongoose.model('Investigation', InvestigationSchema);
   MongooseJob = mongoose.model('JobRequirement', JobRequirementSchema);
+  MongooseCampaign = mongoose.model('AssessmentCampaign', AssessmentCampaignSchema);
   MongooseCandidate = mongoose.model('CandidateAssessment', CandidateAssessmentSchema);
   MongooseCandidateInvite = mongoose.model('CandidateInvite', CandidateInviteSchema);
   MongooseActivityLog = mongoose.model('ActivityLog', ActivityLogSchema);
@@ -176,6 +221,7 @@ try {
   // If model already registered
   MongooseInvestigation = mongoose.model('Investigation');
   MongooseJob = mongoose.model('JobRequirement');
+  MongooseCampaign = mongoose.model('AssessmentCampaign');
   MongooseCandidate = mongoose.model('CandidateAssessment');
   MongooseCandidateInvite = mongoose.model('CandidateInvite');
   MongooseActivityLog = mongoose.model('ActivityLog');
@@ -185,6 +231,7 @@ try {
 module.exports = {
   Investigation: new ResilientCollection('investigations', MongooseInvestigation),
   JobRequirement: new ResilientCollection('jobs', MongooseJob),
+  AssessmentCampaign: new ResilientCollection('campaigns', MongooseCampaign),
   CandidateAssessment: new ResilientCollection('candidates', MongooseCandidate),
   CandidateInvite: new ResilientCollection('candidateInvites', MongooseCandidateInvite),
   ActivityLog: new ResilientCollection('activityLogs', MongooseActivityLog),

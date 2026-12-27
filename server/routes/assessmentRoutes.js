@@ -596,9 +596,12 @@ const roleMcqCache = new Map();
  * - mcqTopics: ordered list of MCQ topic ids (e.g. ['coding_mcq_1', 'coding_mcq_2'])
  * - totalTurns: total number of turns in the assessment
  */
-function buildSessionPlan(modeKey) {
+function buildSessionPlan(modeKey, customDispersedTopics = null) {
   const modeConfig = getModeConfig(modeKey);
-  const topicSequence = modeConfig.topics || [];
+  const topicSequence =
+    Array.isArray(customDispersedTopics) && customDispersedTopics.length > 0
+      ? customDispersedTopics
+      : modeConfig.topics || [];
   const distinctTopics = [];
   const topicTotalCounts = {};
   const mcqTopics = [];
@@ -626,6 +629,39 @@ function buildSessionPlan(modeKey) {
     followUpsNeeded,
     mcqTopics,
     totalTurns: topicSequence.length
+  };
+}
+
+function extractScoreBreakdown(metrics, sessionMode) {
+  if (!metrics || typeof metrics !== 'object') return {};
+  if (sessionMode === 'hiring') {
+    return {
+      'Resume Credibility': `${metrics.resumeVerification?.credibilityScore ?? '-'}/10`,
+      'Collaboration': `${metrics.collaboration?.score ?? '-'}/10`,
+      'Confidence': metrics.hiringRecommendation?.confidence || 'Standard',
+    };
+  }
+  if (sessionMode === 'assessment') {
+    return {
+      'Performance Rating': `${metrics.performanceRating?.score ?? '-'}/10`,
+      'Execution Efficiency': `${metrics.executionEfficiency?.score ?? '-'}/10`,
+      'Project Ownership': `${metrics.projectImpact?.ownershipScore ?? '-'}/10`,
+      'Collaboration': `${metrics.collaboration?.score ?? '-'}/10`,
+    };
+  }
+  if (sessionMode === 'layoff') {
+    return {
+      'Role Criticality': `${metrics.criticalityAssessment?.score ?? '-'}/10`,
+      'Business Impact': `${metrics.businessImpact?.directImpactScore ?? '-'}/10`,
+      'Versatility': `${metrics.versatility?.score ?? '-'}/10`,
+      'Redundancy Risk': metrics.redundancyRisk?.level || 'Medium',
+    };
+  }
+  return {
+    'Engagement': `${metrics.engagement?.score ?? metrics.engagementScore ?? '-'}/10`,
+    'Collaboration': `${metrics.collaboration?.score ?? '-'}/10`,
+    'Burnout Risk': `${metrics.burnout?.score ?? metrics.burnoutScore ?? '-'}/10`,
+    'Attrition Risk': metrics.attritionRisk?.level || 'Medium',
   };
 }
 
@@ -1316,7 +1352,18 @@ router.post('/employee/start', async (req, res) => {
 
     // Resolve mode: requested mode > server active mode > default
     const selectedMode = (mode && MODES[mode]) ? mode : getActiveMode();
-    const plan = buildSessionPlan(selectedMode);
+    let inviteDispersedTopics = null;
+    if (req.candidateUser?.inviteId) {
+      try {
+        const inviteRecord = await CandidateInvite.findById(req.candidateUser.inviteId);
+        if (Array.isArray(inviteRecord?.dispersedTopics) && inviteRecord.dispersedTopics.length > 0) {
+          inviteDispersedTopics = inviteRecord.dispersedTopics;
+        }
+      } catch {
+        // Fallback cleanly to mode defaults
+      }
+    }
+    const plan = buildSessionPlan(selectedMode, inviteDispersedTopics);
     const { modeConfig } = plan;
 
     // Resolve mapped skills for this role
@@ -2424,11 +2471,42 @@ Output ONLY a valid raw JSON object (strictly no markdown, no code blocks):
       console.warn('[Evaluate] Non-fatal Supabase update warning:', dbErr.message);
     }
 
-    if (req.candidateUser?.inviteId) {
-      await CandidateInvite.findByIdAndUpdate(req.candidateUser.inviteId, {
-        status: 'Completed',
-        completedAt: new Date().toISOString(),
-      }).catch(() => {});
+    const downloadUrl = `/api/reports/${encodeURIComponent(reportFilename)}`;
+    const scoreBreakdown = extractScoreBreakdown(metrics, sessionMode);
+
+    // Persist complete score analysis & AI verdict onto matching CandidateInvite for HR Review & Result Declaration
+    try {
+      let targetInviteId = req.candidateUser?.inviteId || '';
+      if (!targetInviteId && (employee?.id || assessment?.employee_id || employee?.name)) {
+        const allInvites = await CandidateInvite.find();
+        const empIdStr = String(employee?.id || assessment?.employee_id || '').trim().toLowerCase();
+        const empNameStr = String(employee?.name || '').trim().toLowerCase();
+        const matched = (allInvites || []).find(
+          (inv) =>
+            inv.status !== 'Revoked' &&
+            inv.status !== 'Result Declared' &&
+            ((empIdStr && String(inv.employeeId || '').trim().toLowerCase() === empIdStr) ||
+              (empNameStr && String(inv.candidateName || '').trim().toLowerCase() === empNameStr))
+        );
+        if (matched) targetInviteId = matched._id || matched.id;
+      }
+
+      if (targetInviteId) {
+        await CandidateInvite.findByIdAndUpdate(targetInviteId, {
+          assessmentId: String(assessmentId || ''),
+          aiDecision: metrics.executiveDecision || 'Evaluated',
+          scoreSummary: metrics.summary || '',
+          codingMcqScore: metrics.codingMcqScore || '',
+          scoreBreakdown,
+          metrics,
+          reportFile: reportFilename,
+          downloadUrl,
+          status: 'Completed',
+          completedAt: new Date().toISOString(),
+        });
+      }
+    } catch (invErr) {
+      console.warn('[Evaluate] Non-fatal invite score sync warning:', invErr.message);
     }
 
     res.json({
@@ -2437,7 +2515,7 @@ Output ONLY a valid raw JSON object (strictly no markdown, no code blocks):
       executiveDecision: metrics.executiveDecision,
       mode: sessionMode,
       reportFile: reportFilename,
-      downloadUrl: `/api/reports/${encodeURIComponent(reportFilename)}`
+      downloadUrl
     });
   } catch (error) {
     console.error('Error in /assessment/evaluate route:', error);
