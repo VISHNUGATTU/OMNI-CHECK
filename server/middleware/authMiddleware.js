@@ -6,29 +6,34 @@ function extractTokensFromRequest(req) {
     ? authHeader.slice(7).trim()
     : null;
   const hrHeaderToken = (req.headers['x-hr-token'] || '').trim() || null;
+  const candidateHeaderToken = (req.headers['x-candidate-token'] || '').trim() || null;
   const queryToken = typeof req.query?.token === 'string' ? req.query.token.trim() : null;
 
-  const candidates = [hrHeaderToken, bearerToken, queryToken].filter(Boolean);
+  const candidates = [hrHeaderToken, candidateHeaderToken, bearerToken, queryToken].filter(Boolean);
   let complianceUser = null;
   let hrAdmin = null;
+  let candidateUser = null;
 
   for (const raw of candidates) {
     const payload = verifyToken(raw);
     if (!payload) continue;
     if (payload.scope === 'hr_admin' && !hrAdmin) {
       hrAdmin = payload;
+    } else if (payload.scope === 'candidate' && !candidateUser) {
+      candidateUser = payload;
     } else if (payload.scope === 'compliance_user' && !complianceUser) {
       complianceUser = payload;
     }
   }
 
-  return { complianceUser, hrAdmin };
+  return { complianceUser, hrAdmin, candidateUser };
 }
 
 function attachAuthContext(req, res, next) {
-  const { complianceUser, hrAdmin } = extractTokensFromRequest(req);
+  const { complianceUser, hrAdmin, candidateUser } = extractTokensFromRequest(req);
   req.complianceUser = complianceUser;
   req.hrAdmin = hrAdmin;
+  req.candidateUser = candidateUser;
   next();
 }
 
@@ -37,9 +42,22 @@ function requireHrAuth(req, res, next) {
   if (!hrAdmin) {
     return res.status(401).json({
       error: 'HR_PASSCODE_REQUIRED',
-      message: 'HR Portal access requires a valid owner passcode.',
+      message: 'HR Portal access requires a valid HR passcode.',
     });
   }
+  req.hrAdmin = hrAdmin;
+  return next();
+}
+
+function requireCandidateOrHrAuth(req, res, next) {
+  const { candidateUser, hrAdmin } = extractTokensFromRequest(req);
+  if (!candidateUser && !hrAdmin) {
+    return res.status(401).json({
+      error: 'CANDIDATE_PASSCODE_REQUIRED',
+      message: 'Please enter your scheduled candidate passcode to access this assessment.',
+    });
+  }
+  req.candidateUser = candidateUser;
   req.hrAdmin = hrAdmin;
   return next();
 }
@@ -61,5 +79,6 @@ module.exports = {
   extractTokensFromRequest,
   attachAuthContext,
   requireHrAuth,
+  requireCandidateOrHrAuth,
   requireComplianceOrHrAuth,
 };

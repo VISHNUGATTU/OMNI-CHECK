@@ -9,6 +9,7 @@ const defaultLocalDb = {
   investigations: [],
   jobs: [],
   candidates: [],
+  candidateInvites: [],
   activityLogs: [],
   documents: [],
   complianceUsages: []

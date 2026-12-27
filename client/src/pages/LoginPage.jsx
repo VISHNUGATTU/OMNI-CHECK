@@ -16,7 +16,6 @@ import {
   ShieldCheck,
   GitBranch,
   CheckCircle2,
-  Lock,
   AlertCircle,
 } from 'lucide-react';
 
@@ -274,27 +273,8 @@ export default function LoginPage() {
               )}
             </div>
 
-            {/* Protected HR Portal Redirect Section */}
+            {/* Enterprise & Invited Candidate Footer */}
             <div className="pt-5 border-t border-[#E7E4DC] space-y-4">
-              <div className="flex items-center justify-between gap-3 p-3.5 rounded-2xl bg-[#FAF9F6] border border-[#E7E4DC]">
-                <div className="flex items-center gap-2.5 min-w-0">
-                  <span className="h-9 w-9 rounded-xl bg-white border border-[#E7E4DC] text-[#141311] flex items-center justify-center shrink-0">
-                    <Lock className="h-4 w-4 text-amber-600" />
-                  </span>
-                  <div className="min-w-0">
-                    <div className="text-xs font-bold text-[#141311]">Looking for HR Platform?</div>
-                    <div className="text-[11px] text-stone-500">Protected by owner passcode</div>
-                  </div>
-                </div>
-                <Link
-                  to="/hr-access"
-                  className="btn-secondary text-xs px-3.5 py-2 shrink-0 whitespace-nowrap"
-                >
-                  <span>HR Portal</span>
-                  <ArrowRight className="h-3.5 w-3.5" />
-                </Link>
-              </div>
-
               <ContactAccessBox
                 compact
                 title="Need Unlimited Compliance or Enterprise Access?"
@@ -302,6 +282,15 @@ export default function LoginPage() {
                 subject="OMNI-CHECK Plan & Compliance Access"
                 message="Hi Vishnu, I would like to purchase unlimited OMNI-CHECK Compliance / Enterprise access."
               />
+
+              <div className="text-center">
+                <Link
+                  to="/portal"
+                  className="text-xs font-semibold text-stone-500 hover:text-[#141311] transition-colors"
+                >
+                  Have an assessment passcode? Enter Portal →
+                </Link>
+              </div>
             </div>
           </div>
         </div>

@@ -14,12 +14,13 @@ import {
   ArrowLeft,
   ArrowRight,
   Lock,
+  KeyRound,
   Eye,
   EyeOff,
   AlertCircle,
   ShieldCheck,
-  Radar,
-  Zap,
+  Mail,
+  CheckCircle2,
 } from 'lucide-react';
 
 export default function HRPortalAccess() {
@@ -28,8 +29,9 @@ export default function HRPortalAccess() {
   const {
     loading: sessionLoading,
     hrAuthenticated,
-    hrPasscodeConfigured,
-    unlockHr,
+    candidateAuthenticated,
+    candidateUser,
+    unlockWithPasscode,
   } = useAuth();
 
   const [passcode, setPasscode] = useState('');
@@ -37,30 +39,49 @@ export default function HRPortalAccess() {
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
 
-  const targetRoute = location.state?.from || '/platform';
-
+  // Auto-redirect already authenticated HR or Candidate users strictly to their own isolated workspace
   useEffect(() => {
-    if (!sessionLoading && hrAuthenticated) {
-      navigate(targetRoute, { replace: true });
+    if (sessionLoading) return;
+    if (hrAuthenticated) {
+      const from = location.state?.from;
+      const hrSafeTarget =
+        from && (from.startsWith('/hr') || from.startsWith('/analytics') || from.startsWith('/report'))
+          ? from
+          : '/hr';
+      navigate(hrSafeTarget, { replace: true });
+      return;
     }
-  }, [sessionLoading, hrAuthenticated, navigate, targetRoute]);
+    if (candidateAuthenticated) {
+      const candTarget =
+        candidateUser?.portalType === 'interview' && candidateUser?.candidateId
+          ? `/interview/${candidateUser.candidateId}`
+          : candidateUser?.mode
+          ? `/employee?mode=${encodeURIComponent(candidateUser.mode)}`
+          : '/employee';
+      navigate(candTarget, { replace: true });
+    }
+  }, [sessionLoading, hrAuthenticated, candidateAuthenticated, candidateUser, navigate, location.state]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (!passcode.trim()) {
-      setErrorMsg('Please enter the HR Portal passcode.');
+      setErrorMsg('Please enter your assigned passcode.');
       return;
     }
     setErrorMsg('');
     setSubmitting(true);
     try {
-      await unlockHr(passcode.trim());
-      navigate(targetRoute, { replace: true });
+      const result = await unlockWithPasscode(passcode.trim());
+      if (result.portal === 'hr') {
+        navigate('/hr', { replace: true });
+      } else {
+        navigate(result.redirectTo || '/employee', { replace: true });
+      }
     } catch (err) {
       setErrorMsg(
         err.response?.data?.message ||
           err.message ||
-          'Incorrect HR Portal passcode. Contact the owner below to request access.'
+          'Invalid passcode. Check the invitation email sent to you or contact the administrator.'
       );
       setSubmitting(false);
     }
@@ -71,9 +92,9 @@ export default function HRPortalAccess() {
       <OmniCheckLoader
         fullScreen
         size="lg"
-        accent="amber"
-        label={submitting ? 'VERIFYING HR PORTAL PASSCODE...' : 'CHECKING HR SESSION...'}
-        sublabel="Validating encrypted access credentials against OMNI-CHECK security kernel."
+        accent="emerald"
+        label={submitting ? 'VERIFYING ACCESS PASSCODE...' : 'CHECKING SESSION...'}
+        sublabel="Routing you to your isolated OMNI-CHECK workspace."
       />
     );
   }
@@ -81,7 +102,7 @@ export default function HRPortalAccess() {
   return (
     <div className="min-h-screen grid grid-cols-1 lg:grid-cols-12 bg-[#FAF9F6]">
       {/* ========================================================= */}
-      {/* LEFT STAGE: PROTECTED HR OPERATING SYSTEM PREVIEW         */}
+      {/* LEFT STAGE: CLEAN PORTAL PREVIEW                          */}
       {/* ========================================================= */}
       <section className="lg:col-span-7 light-hero border-b lg:border-b-0 lg:border-r border-[#E7E4DC] relative overflow-hidden flex flex-col justify-between p-6 sm:p-8 lg:p-10 xl:p-12">
         <KineticHeroCanvas className="absolute inset-0 w-full h-full opacity-80" density={22} />
@@ -99,29 +120,29 @@ export default function HRPortalAccess() {
         </div>
 
         <div className="relative z-10 my-8 lg:my-auto space-y-5 max-w-2xl mx-auto w-full">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-50 border border-amber-200 font-mono text-[10.5px] font-bold uppercase tracking-wider text-amber-900 shadow-2xs">
-            <Lock className="h-3 w-3 text-amber-700" />
-            <span>PROTECTED ENTERPRISE HR PLATFORM</span>
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white border border-emerald-200 font-mono text-[10.5px] font-bold uppercase tracking-wider text-emerald-800 shadow-2xs">
+            <KeyRound className="h-3 w-3 text-emerald-700" />
+            <span>INVITATION &amp; ACCESS GATEWAY</span>
           </div>
 
           <TiltSpotlightCard
             maxTilt={3}
-            spotlightColor="rgba(217, 119, 6, 0.12)"
+            spotlightColor="rgba(5, 150, 105, 0.12)"
             className="rounded-3xl bg-white border border-[#E7E4DC] shadow-lift overflow-hidden p-3 sm:p-4"
           >
-            <OmniCheckVisualScenes scene="hr" />
+            <OmniCheckVisualScenes scene="assessment" />
           </TiltSpotlightCard>
 
           <div className="space-y-3">
             <h1 className="font-display font-extrabold text-xl sm:text-2xl text-[#141311] tracking-tight">
-              Private Enterprise HR Command &amp; Proctored Interview Suite.
+              Enter Your Passcode to Launch Your Assigned Session.
             </h1>
 
             <div className="flex flex-wrap items-center gap-2.5">
               {[
-                { label: '15-Milestone AI Proctoring', icon: Radar },
-                { label: 'Sub-50ms Adaptive Assessments', icon: Zap },
-                { label: '4 Global HR Modes & PDFs', icon: ShieldCheck },
+                { label: 'Candidate Passcode from Email', icon: Mail },
+                { label: 'Strict Role Isolation', icon: ShieldCheck },
+                { label: 'Encrypted Direct Routing', icon: CheckCircle2 },
               ].map((item) => {
                 const Icon = item.icon;
                 return (
@@ -139,41 +160,39 @@ export default function HRPortalAccess() {
         </div>
 
         <div className="relative z-10 pt-5 border-t border-[#E7E4DC] flex flex-wrap items-center justify-between gap-3 font-mono text-[10.5px] text-stone-500">
-          <span className="inline-flex items-center gap-2 text-amber-800 font-semibold">
+          <span className="inline-flex items-center gap-2 text-emerald-800 font-semibold">
             <Lock className="h-3.5 w-3.5" />
-            SERVER-ENFORCED PASSCODE PROTECTION
+            ZERO-CLASH PASSCODE ROUTING
           </span>
-          <span>ALL HR URLS &amp; APIS LOCKED</span>
+          <span>CANDIDATE &amp; AUTHORIZED ACCESS</span>
         </div>
       </section>
 
       {/* ========================================================= */}
-      {/* RIGHT STAGE: PASSCODE ENTRY + CALL / MAIL / WHATSAPP BOX  */}
+      {/* RIGHT STAGE: SINGLE SMART PASSCODE ENTRY                  */}
       {/* ========================================================= */}
       <section className="lg:col-span-5 flex items-center justify-center p-6 sm:p-10 lg:p-12 bg-[#FAF9F6]">
         <div className="w-full max-w-md card shadow-lift overflow-hidden">
-          <div className="h-1.5 w-full bg-gradient-to-r from-[#141311] via-[#D97706] to-[#059669]" />
+          <div className="h-1.5 w-full bg-gradient-to-r from-[#141311] via-[#059669] to-[#D97706]" />
 
           <div className="p-7 sm:p-9 space-y-6">
             <div className="flex items-center gap-3.5">
-              <div className="h-12 w-12 rounded-2xl bg-amber-50 border border-amber-200 flex items-center justify-center shrink-0">
+              <div className="h-12 w-12 rounded-2xl bg-[#FAF9F6] border border-[#E7E4DC] flex items-center justify-center shrink-0">
                 <OmniCheckLogo size={32} animated />
               </div>
               <div>
-                <div className="inline-flex items-center gap-1 font-mono text-[10px] font-bold uppercase tracking-wider text-amber-800">
-                  <Lock className="h-3 w-3" /> Restricted Workspace
+                <div className="inline-flex items-center gap-1 font-mono text-[10px] font-bold uppercase tracking-wider text-emerald-800">
+                  <KeyRound className="h-3 w-3" /> Passcode Gateway
                 </div>
                 <h2 className="font-display font-extrabold text-2xl text-[#141311] leading-tight">
-                  HR Portal Access
+                  Portal Access
                 </h2>
               </div>
             </div>
 
-            {!hrPasscodeConfigured && (
-              <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900">
-                <strong>Admin Notice:</strong> Set <code className="font-mono font-bold">HR_PORTAL_PASSCODE</code> in server environment variables to enable unlocking.
-              </div>
-            )}
+            <div className="p-3.5 rounded-2xl bg-[#FAF9F6] border border-[#E7E4DC] text-xs text-stone-600 leading-relaxed">
+              Enter the personal passcode sent to your email (e.g. <code className="font-mono font-bold text-[#141311]">OC-XXXX-XXXX</code>) or your authorized workspace passcode. You will be routed automatically to your exact workspace.
+            </div>
 
             {errorMsg && (
               <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 flex items-start gap-2.5 text-xs text-rose-800 font-medium">
@@ -184,18 +203,18 @@ export default function HRPortalAccess() {
 
             <form onSubmit={handleSubmit} className="space-y-4">
               <div>
-                <label htmlFor="hr-passcode" className="field-label">
-                  HR Portal Passcode
+                <label htmlFor="portal-passcode" className="field-label">
+                  Access Passcode
                 </label>
                 <div className="relative">
                   <Lock className="h-4 w-4 text-stone-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                   <input
-                    id="hr-passcode"
+                    id="portal-passcode"
                     type={showPasscode ? 'text' : 'password'}
                     required
                     autoFocus
-                    autoComplete="current-password"
-                    placeholder="Enter secret HR passcode"
+                    autoComplete="one-time-code"
+                    placeholder="Enter your passcode"
                     value={passcode}
                     onChange={(e) => setPasscode(e.target.value)}
                     className="field pl-10 pr-10 font-mono"
@@ -215,18 +234,19 @@ export default function HRPortalAccess() {
                 type="submit"
                 className="btn-primary btn-primary-shimmer w-full py-3.5 text-sm"
               >
-                <span>Unlock HR Portal</span>
+                <span>Continue to Portal</span>
                 <ArrowRight className="h-4 w-4" />
               </button>
             </form>
 
-            {/* Request HR Portal Access via Call / Mail / WhatsApp */}
+            {/* Request Access / Contact Box */}
             <div className="pt-4 border-t border-[#E7E4DC] space-y-4">
               <ContactAccessBox
-                title="Don't have the passcode? Request HR Access"
-                subtitle="Want to explore the HR Interview Suite, Adaptive Assessments & Analytics Console? Contact Vishnu directly—choose Call, Mail, or WhatsApp:"
-                subject="Request HR Portal Passcode — OMNI-CHECK"
-                message="Hi Vishnu, I would like to request access / a passcode to explore the OMNI-CHECK HR Portal."
+                compact
+                title="Need Enterprise Access or Assistance?"
+                subtitle="Reach out directly via Call, Mail, or WhatsApp:"
+                subject="OMNI-CHECK Enterprise Access Request"
+                message="Hi Vishnu, I would like to request enterprise access to OMNI-CHECK."
               />
 
               <div className="text-center">
@@ -234,7 +254,7 @@ export default function HRPortalAccess() {
                   to="/login"
                   className="text-xs font-semibold text-emerald-800 hover:text-[#141311] transition-colors"
                 >
-                  Want to test Compliance free instead? Sign in with Google →
+                  Open-source Compliance Audit? Sign in with Google →
                 </Link>
               </div>
             </div>

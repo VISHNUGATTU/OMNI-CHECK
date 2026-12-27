@@ -1,6 +1,14 @@
 import React, { useState, useEffect, useRef } from 'react';
 import axios from 'axios';
-import { API_BASE_URL, API_ORIGIN } from '../services/api';
+import {
+  API_BASE_URL,
+  API_ORIGIN,
+  scheduleCandidateInvite,
+  getCandidateInvites,
+  resendCandidateInvite,
+  revokeCandidateInvite,
+} from '../services/api';
+import { useAuth } from '../context/AuthContext';
 import { MODE_THEMES, getClientModeTheme } from '../data/modeThemes';
 import ModeIcon from '../components/ui/ModeIcon';
 import TopicIcon from '../components/ui/TopicIcon';
@@ -22,20 +30,43 @@ import {
   FiLayers,
   FiAlertCircle,
   FiSearch,
-  FiExternalLink,
   FiArrowRight,
   FiChevronDown,
   FiChevronUp,
   FiX,
+  FiSend,
+  FiMail,
+  FiCopy,
+  FiCalendar,
+  FiTrash2,
 } from 'react-icons/fi';
 
 export default function HRDashboard() {
-  const [activeSection, setActiveSection] = useState('modes');
+  const { emailConfigured } = useAuth();
+  const [activeSection, setActiveSection] = useState('schedule');
 
   const [activeMode, setActiveMode] = useState('retention');
   const [isChangingMode, setIsChangingMode] = useState(false);
   const [toastMessage, setToastMessage] = useState('');
   const [copiedLink, setCopiedLink] = useState(false);
+
+  // Scheduled Candidate Test & Passcode Dispatch state
+  const [invites, setInvites] = useState([]);
+  const [isLoadingInvites, setIsLoadingInvites] = useState(false);
+  const [isScheduling, setIsScheduling] = useState(false);
+  const [resendingId, setResendingId] = useState('');
+  const [lastScheduledResult, setLastScheduledResult] = useState(null);
+  const [copiedCode, setCopiedCode] = useState('');
+  const [scheduleForm, setScheduleForm] = useState({
+    candidateName: '',
+    candidateEmail: '',
+    employeeId: '',
+    role: '',
+    portalType: 'assessment',
+    mode: 'hiring',
+    scheduledFor: '',
+    notes: '',
+  });
 
   const [directoryModal, setDirectoryModal] = useState(null);
 
@@ -391,12 +422,113 @@ export default function HRDashboard() {
     }
   };
 
-  const handleCopyLink = (modeKey = activeMode) => {
-    const url = `${window.location.origin}/employee?mode=${modeKey}`;
+  const handleCopyLink = () => {
+    const url = `${window.location.origin}/portal`;
     navigator.clipboard.writeText(url);
-    setCopiedLink(modeKey);
-    showToast(`Copied ${MODE_THEMES[modeKey]?.shortTitle || modeKey} assessment link to clipboard.`);
+    setCopiedLink('portal');
+    showToast('Copied Candidate Portal link (/portal) to clipboard.');
     setTimeout(() => setCopiedLink(false), 2500);
+  };
+
+  const handleCopyPasscode = (code, withInviteText = false, candidateName = '') => {
+    const portalUrl = `${window.location.origin}/portal`;
+    const text = withInviteText
+      ? `Hello ${candidateName || 'Candidate'},\nYour OMNI-CHECK assessment is scheduled.\nPortal: ${portalUrl}\nPasscode: ${code}`
+      : code;
+    navigator.clipboard.writeText(text);
+    setCopiedCode(code);
+    showToast(withInviteText ? 'Copied full invite message to clipboard.' : `Copied passcode ${code}.`);
+    setTimeout(() => setCopiedCode(''), 2200);
+  };
+
+  const fetchInvites = async () => {
+    setIsLoadingInvites(true);
+    try {
+      const res = await getCandidateInvites();
+      setInvites(res.data?.invites || []);
+    } catch (err) {
+      console.error('Failed to fetch scheduled invites:', err);
+    } finally {
+      setIsLoadingInvites(false);
+    }
+  };
+
+  const handleScheduleTest = async (e) => {
+    e.preventDefault();
+    if (!scheduleForm.candidateName.trim() || !scheduleForm.candidateEmail.trim()) {
+      showToast('Candidate name and email are required.');
+      return;
+    }
+    setIsScheduling(true);
+    try {
+      const res = await scheduleCandidateInvite({
+        ...scheduleForm,
+        mode: scheduleForm.mode || activeMode,
+      });
+      const { invite, emailResult } = res.data || {};
+      setLastScheduledResult({ invite, emailResult });
+      setScheduleForm({
+        candidateName: '',
+        candidateEmail: '',
+        employeeId: '',
+        role: '',
+        portalType: scheduleForm.portalType,
+        mode: scheduleForm.mode,
+        scheduledFor: '',
+        notes: '',
+      });
+      fetchInvites();
+      showToast(
+        emailResult?.sent
+          ? `Test scheduled! Passcode ${invite?.passcode} emailed to ${invite?.candidateEmail}.`
+          : `Test scheduled! Passcode ${invite?.passcode} generated cleanly.`
+      );
+    } catch (err) {
+      alert(err.response?.data?.error || 'Failed to schedule candidate test.');
+    } finally {
+      setIsScheduling(false);
+    }
+  };
+
+  const handleResendInvite = async (invite) => {
+    const id = invite._id || invite.id;
+    setResendingId(id);
+    try {
+      const res = await resendCandidateInvite(id);
+      const { emailResult } = res.data || {};
+      fetchInvites();
+      showToast(
+        emailResult?.sent
+          ? `Passcode re-emailed to ${invite.candidateEmail}.`
+          : emailResult?.reason || 'Email delivery not configured on server yet.'
+      );
+    } catch (err) {
+      alert(err.response?.data?.error || 'Failed to resend invite email.');
+    } finally {
+      setResendingId('');
+    }
+  };
+
+  const handleRevokeInvite = async (invite) => {
+    if (!window.confirm(`Revoke passcode ${invite.passcode} for ${invite.candidateName}?`)) return;
+    try {
+      await revokeCandidateInvite(invite._id || invite.id);
+      fetchInvites();
+      showToast(`Passcode ${invite.passcode} revoked.`);
+    } catch (err) {
+      alert(err.response?.data?.error || 'Failed to revoke invite.');
+    }
+  };
+
+  const openScheduleForEmployee = (emp) => {
+    setScheduleForm((prev) => ({
+      ...prev,
+      candidateName: emp.name || '',
+      employeeId: emp.id || '',
+      role: emp.role || '',
+      mode: activeMode,
+    }));
+    setActiveSection('schedule');
   };
 
   const fetchEmployees = async () => {
@@ -425,12 +557,15 @@ export default function HRDashboard() {
 
   useEffect(() => {
     fetchModeConfig();
+    fetchInvites();
     fetchReports();
     fetchEmployees();
   }, []);
 
   useEffect(() => {
-    if (activeSection === 'directory') {
+    if (activeSection === 'schedule') {
+      fetchInvites();
+    } else if (activeSection === 'directory') {
       fetchEmployees();
       fetchReports();
     } else if (activeSection === 'reports') {
@@ -544,22 +679,30 @@ export default function HRDashboard() {
 
   const sections = [
     {
-      id: 'modes',
+      id: 'schedule',
       step: '01',
+      label: 'Schedule & Passcodes',
+      desc: 'Assign tests & email codes',
+      icon: FiCalendar,
+      badge: invites.filter((i) => i.status !== 'Revoked').length,
+    },
+    {
+      id: 'modes',
+      step: '02',
       label: 'Assessment Mode',
-      desc: 'Select active mode & share link',
+      desc: 'Select active HR mode',
       icon: FiSliders,
     },
     {
       id: 'flow',
-      step: '02',
+      step: '03',
       label: 'Question Flow',
       desc: 'Topics, counts & sequence',
       icon: FiLayers,
     },
     {
       id: 'directory',
-      step: '03',
+      step: '04',
       label: 'Talent Directory',
       desc: 'Roster & Excel import',
       icon: FiUsers,
@@ -567,7 +710,7 @@ export default function HRDashboard() {
     },
     {
       id: 'reports',
-      step: '04',
+      step: '05',
       label: 'Evaluation Reports',
       desc: 'AI scorecards & PDFs',
       icon: FiFileText,
@@ -629,39 +772,38 @@ export default function HRDashboard() {
             <div className="flex flex-wrap items-center gap-2.5">
               <button
                 type="button"
-                onClick={() => handleCopyLink(activeMode)}
+                onClick={handleCopyLink}
                 className="btn-secondary px-4 py-2.5 text-xs"
               >
-                {copiedLink === activeMode ? (
+                {copiedLink === 'portal' ? (
                   <>
                     <FiCheck className="w-3.5 h-3.5 text-emerald-600" />
-                    <span className="text-emerald-700">Link Copied</span>
+                    <span className="text-emerald-700">Portal Link Copied</span>
                   </>
                 ) : (
                   <>
                     <FiLink className="w-3.5 h-3.5 text-emerald-700" />
-                    <span>Copy Portal Link</span>
+                    <span>Copy Candidate Portal Link</span>
                   </>
                 )}
               </button>
 
-              <a
-                href={`/employee?mode=${activeMode}`}
-                target="_blank"
-                rel="noreferrer"
-                className="btn-primary-shimmer inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold"
+              <button
+                type="button"
+                onClick={() => setActiveSection('schedule')}
+                className="btn-primary-shimmer inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold cursor-pointer"
               >
-                <span>Open Portal</span>
-                <FiExternalLink className="w-3.5 h-3.5" />
-              </a>
+                <FiSend className="w-3.5 h-3.5" />
+                <span>Schedule Candidate Test</span>
+              </button>
             </div>
           </div>
         </div>
 
         {/* ========================================================= */}
-        {/* 4-STEP SEGREGATED WORKSPACE NAVIGATION (PURE LIGHT)       */}
+        {/* 5-STEP SEGREGATED HR WORKSPACE NAVIGATION                 */}
         {/* ========================================================= */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3">
           {sections.map((sec) => {
             const Icon = sec.icon;
             const isActive = activeSection === sec.id;
@@ -716,6 +858,376 @@ export default function HRDashboard() {
             );
           })}
         </div>
+
+        {/* ========================================================= */}
+        {/* WORKSPACE 0: SCHEDULE CANDIDATE TEST & EMAIL PASSCODES    */}
+        {/* ========================================================= */}
+        {activeSection === 'schedule' && (
+          <div className="space-y-5">
+            {lastScheduledResult?.invite && (
+              <div className="card p-5 border-emerald-300 bg-emerald-50/50 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                <div className="space-y-1.5">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-100 border border-emerald-300 font-mono text-[10px] font-bold uppercase text-emerald-900">
+                      <FiCheckCircle className="w-3 h-3" /> TEST SCHEDULED
+                    </span>
+                    {lastScheduledResult.emailResult?.sent ? (
+                      <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-white border border-emerald-200 font-mono text-[10px] font-bold text-emerald-800">
+                        <FiMail className="w-3 h-3" /> EMAILED TO {lastScheduledResult.invite.candidateEmail}
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-amber-50 border border-amber-200 font-mono text-[10px] font-bold text-amber-900">
+                        <FiAlertCircle className="w-3 h-3" /> {lastScheduledResult.emailResult?.reason || 'Email provider not configured — share passcode manually'}
+                      </span>
+                    )}
+                  </div>
+                  <p className="text-sm font-bold text-[#141311]">
+                    Passcode for {lastScheduledResult.invite.candidateName}:{' '}
+                    <span className="font-mono px-2.5 py-1 rounded-lg bg-white border border-emerald-300 text-emerald-900 tracking-wider">
+                      {lastScheduledResult.invite.passcode}
+                    </span>
+                  </p>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => handleCopyPasscode(lastScheduledResult.invite.passcode, false)}
+                    className="btn-secondary px-3.5 py-2 text-xs"
+                  >
+                    <FiCopy className="w-3.5 h-3.5" />
+                    <span>{copiedCode === lastScheduledResult.invite.passcode ? 'Copied!' : 'Copy Passcode'}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      handleCopyPasscode(
+                        lastScheduledResult.invite.passcode,
+                        true,
+                        lastScheduledResult.invite.candidateName
+                      )
+                    }
+                    className="btn-primary px-3.5 py-2 text-xs"
+                  >
+                    <FiMail className="w-3.5 h-3.5" />
+                    <span>Copy Invite Details</span>
+                  </button>
+                </div>
+              </div>
+            )}
+
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+              {/* Left: Schedule & Auto-Email Form */}
+              <div className="lg:col-span-5 card p-6 space-y-5">
+                <div className="flex items-start justify-between gap-3 pb-4 border-b border-[#E7E4DC]">
+                  <div>
+                    <span className="eyebrow text-emerald-700">Automated Passcode Dispatch</span>
+                    <h2 className="font-display text-lg font-extrabold text-[#141311] mt-0.5">
+                      Schedule Candidate Test
+                    </h2>
+                    <p className="text-xs text-stone-500 mt-1">
+                      Generates a unique candidate-only passcode and emails it directly to the candidate.
+                    </p>
+                  </div>
+                  <span
+                    className={`px-2.5 py-1 rounded-full font-mono text-[10px] font-bold border shrink-0 ${
+                      emailConfigured
+                        ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                        : 'bg-amber-50 text-amber-800 border-amber-200'
+                    }`}
+                  >
+                    {emailConfigured ? 'EMAIL LIVE' : 'SMTP SETUP'}
+                  </span>
+                </div>
+
+                <form onSubmit={handleScheduleTest} className="space-y-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                    <div>
+                      <label className="field-label">Candidate Name *</label>
+                      <input
+                        type="text"
+                        required
+                        value={scheduleForm.candidateName}
+                        onChange={(e) =>
+                          setScheduleForm({ ...scheduleForm, candidateName: e.target.value })
+                        }
+                        placeholder="e.g. Priya Sharma"
+                        className="field py-2.5 text-xs"
+                      />
+                    </div>
+                    <div>
+                      <label className="field-label">Candidate Email *</label>
+                      <input
+                        type="email"
+                        required
+                        value={scheduleForm.candidateEmail}
+                        onChange={(e) =>
+                          setScheduleForm({ ...scheduleForm, candidateEmail: e.target.value })
+                        }
+                        placeholder="candidate@gmail.com"
+                        className="field py-2.5 text-xs"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                    <div>
+                      <label className="field-label">Test Type</label>
+                      <select
+                        value={scheduleForm.portalType}
+                        onChange={(e) =>
+                          setScheduleForm({ ...scheduleForm, portalType: e.target.value })
+                        }
+                        className="field py-2.5 text-xs"
+                      >
+                        <option value="assessment">Adaptive Technical Assessment</option>
+                        <option value="interview">Live Proctored AI Interview</option>
+                      </select>
+                    </div>
+
+                    {scheduleForm.portalType === 'assessment' ? (
+                      <div>
+                        <label className="field-label">Evaluation Mode</label>
+                        <select
+                          value={scheduleForm.mode}
+                          onChange={(e) =>
+                            setScheduleForm({ ...scheduleForm, mode: e.target.value })
+                          }
+                          className="field py-2.5 text-xs"
+                        >
+                          {Object.values(MODE_THEMES).map((m) => (
+                            <option key={m.id} value={m.id}>
+                              {m.name}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    ) : (
+                      <div>
+                        <label className="field-label">Candidate ID (Optional)</label>
+                        <input
+                          type="text"
+                          value={scheduleForm.employeeId}
+                          onChange={(e) =>
+                            setScheduleForm({ ...scheduleForm, employeeId: e.target.value })
+                          }
+                          placeholder="Auto-generated"
+                          className="field py-2.5 text-xs font-mono"
+                        />
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                    <div>
+                      <label className="field-label">Target Role *</label>
+                      <input
+                        type="text"
+                        required
+                        value={scheduleForm.role}
+                        onChange={(e) =>
+                          setScheduleForm({ ...scheduleForm, role: e.target.value })
+                        }
+                        placeholder="e.g. Full Stack Engineer"
+                        className="field py-2.5 text-xs"
+                      />
+                    </div>
+                    <div>
+                      <label className="field-label">Scheduled Slot (Optional)</label>
+                      <input
+                        type="datetime-local"
+                        value={scheduleForm.scheduledFor}
+                        onChange={(e) =>
+                          setScheduleForm({ ...scheduleForm, scheduledFor: e.target.value })
+                        }
+                        className="field py-2.5 text-xs"
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="field-label">Instructions for Candidate (Optional)</label>
+                    <textarea
+                      rows={2}
+                      value={scheduleForm.notes}
+                      onChange={(e) =>
+                        setScheduleForm({ ...scheduleForm, notes: e.target.value })
+                      }
+                      placeholder="e.g. Complete within 48 hours from a quiet environment with webcam enabled."
+                      className="field py-2 text-xs"
+                    />
+                  </div>
+
+                  <button
+                    type="submit"
+                    disabled={isScheduling}
+                    className="btn-primary btn-primary-shimmer w-full py-3 text-xs font-bold cursor-pointer disabled:opacity-50"
+                  >
+                    {isScheduling ? (
+                      <OmniCheckMiniLoader size={15} label="Generating & Emailing Passcode..." />
+                    ) : (
+                      <>
+                        <FiSend className="w-3.5 h-3.5" />
+                        <span>Schedule Test &amp; Email Passcode</span>
+                      </>
+                    )}
+                  </button>
+                </form>
+              </div>
+
+              {/* Right: Scheduled Invites & Passcode Dispatch Ledger */}
+              <div className="lg:col-span-7 card p-6 space-y-4">
+                <div className="flex items-center justify-between gap-3 pb-3 border-b border-[#E7E4DC]">
+                  <div>
+                    <h3 className="font-display text-base font-extrabold text-[#141311]">
+                      Scheduled Candidate Passcodes ({invites.length})
+                    </h3>
+                    <p className="text-xs text-stone-500 mt-0.5">
+                      Each passcode unlocks ONLY that candidate&apos;s scheduled test UI—never HR screens.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={fetchInvites}
+                    className="p-2.5 rounded-xl bg-[#FAF9F6] hover:bg-emerald-50 text-stone-600 border border-[#E7E4DC] cursor-pointer"
+                    title="Refresh Invites"
+                  >
+                    <FiRefreshCw className="w-4 h-4" />
+                  </button>
+                </div>
+
+                {isLoadingInvites ? (
+                  <OmniCheckLoader
+                    size="sm"
+                    accent="emerald"
+                    label="LOADING SCHEDULED PASSCODES..."
+                    className="py-8"
+                  />
+                ) : invites.length === 0 ? (
+                  <div className="py-12 px-4 text-center rounded-2xl border border-dashed border-[#D6D1C4] bg-[#FAF9F6]">
+                    <FiMail className="w-8 h-8 text-stone-400 mx-auto mb-2.5" />
+                    <p className="font-display text-sm font-bold text-[#141311]">
+                      No Tests Scheduled Yet
+                    </p>
+                    <p className="text-xs text-stone-500 mt-1 max-w-sm mx-auto">
+                      Fill out the form on the left to schedule an assessment or live AI interview and automatically email the candidate their passcode.
+                    </p>
+                  </div>
+                ) : (
+                  <div className="space-y-3 max-h-[560px] overflow-y-auto pr-1">
+                    {invites.map((inv) => {
+                      const invId = inv._id || inv.id;
+                      const isRevoked = inv.status === 'Revoked';
+                      const isCompleted = inv.status === 'Completed';
+
+                      return (
+                        <div
+                          key={invId}
+                          className={`p-4 rounded-2xl border transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
+                            isRevoked
+                              ? 'bg-[#FAF9F6]/70 border-[#E7E4DC] opacity-65'
+                              : 'bg-white border-[#E7E4DC] hover:border-emerald-300'
+                          }`}
+                        >
+                          <div className="space-y-1 min-w-0">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="font-display text-sm font-bold text-[#141311] truncate">
+                                {inv.candidateName}
+                              </span>
+                              <span
+                                className={`font-mono text-[10px] font-bold px-2 py-0.5 rounded-full border uppercase ${
+                                  isCompleted
+                                    ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                                    : isRevoked
+                                    ? 'bg-rose-50 text-rose-700 border-rose-200'
+                                    : inv.status === 'Active'
+                                    ? 'bg-amber-50 text-amber-800 border-amber-200'
+                                    : 'bg-[#FAF9F6] text-stone-700 border-[#E7E4DC]'
+                                }`}
+                              >
+                                {inv.status}
+                              </span>
+                              <span className="font-mono text-[10px] px-2 py-0.5 rounded-md bg-[#FAF9F6] border border-[#E7E4DC] text-stone-600">
+                                {inv.portalType === 'interview'
+                                  ? 'AI Interview'
+                                  : `Assessment • ${(inv.mode || 'hiring').toUpperCase()}`}
+                              </span>
+                            </div>
+
+                            <div className="text-xs text-stone-500 flex flex-wrap items-center gap-x-3 gap-y-1">
+                              <span className="truncate">{inv.candidateEmail}</span>
+                              <span>•</span>
+                              <span className="font-medium text-stone-700">{inv.role}</span>
+                              {inv.scheduledFor && (
+                                <>
+                                  <span>•</span>
+                                  <span className="font-mono text-[11px]">{inv.scheduledFor}</span>
+                                </>
+                              )}
+                            </div>
+
+                            <div className="flex flex-wrap items-center gap-2 pt-1">
+                              <span className="font-mono text-xs font-extrabold px-2.5 py-1 rounded-lg bg-[#FAF9F6] border border-[#E7E4DC] text-[#141311] tracking-wider">
+                                {inv.passcode}
+                              </span>
+                              {inv.emailSent ? (
+                                <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700">
+                                  <FiCheck className="w-3 h-3" /> Email Sent
+                                </span>
+                              ) : (
+                                <span className="text-[11px] font-medium text-amber-700">
+                                  Share Manually
+                                </span>
+                              )}
+                            </div>
+                          </div>
+
+                          <div className="flex items-center gap-1.5 shrink-0">
+                            <button
+                              type="button"
+                              onClick={() => handleCopyPasscode(inv.passcode, false)}
+                              className="p-2 rounded-lg bg-[#FAF9F6] hover:bg-emerald-50 border border-[#E7E4DC] text-stone-700 hover:text-emerald-800 cursor-pointer"
+                              title="Copy Passcode"
+                            >
+                              {copiedCode === inv.passcode ? (
+                                <FiCheck className="w-3.5 h-3.5 text-emerald-600" />
+                              ) : (
+                                <FiCopy className="w-3.5 h-3.5" />
+                              )}
+                            </button>
+
+                            {!isRevoked && !isCompleted && (
+                              <>
+                                <button
+                                  type="button"
+                                  disabled={resendingId === invId}
+                                  onClick={() => handleResendInvite(inv)}
+                                  className="px-2.5 py-2 rounded-lg bg-[#FAF9F6] hover:bg-emerald-50 border border-[#E7E4DC] text-xs font-semibold text-stone-700 hover:text-emerald-800 inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                                  title="Resend Passcode Email"
+                                >
+                                  <FiMail className="w-3.5 h-3.5" />
+                                  <span>{resendingId === invId ? 'Sending...' : 'Email'}</span>
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => handleRevokeInvite(inv)}
+                                  className="p-2 rounded-lg bg-[#FAF9F6] hover:bg-rose-50 border border-[#E7E4DC] text-stone-500 hover:text-rose-700 cursor-pointer"
+                                  title="Revoke Passcode"
+                                >
+                                  <FiTrash2 className="w-3.5 h-3.5" />
+                                </button>
+                              </>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        )}
 
         {/* ========================================================= */}
         {/* WORKSPACE 1: ASSESSMENT MODE SELECTION                    */}
@@ -802,16 +1314,17 @@ export default function HRDashboard() {
                           type="button"
                           onClick={(e) => {
                             e.stopPropagation();
-                            handleCopyLink(m.id);
+                            setScheduleForm((prev) => ({
+                              ...prev,
+                              portalType: 'assessment',
+                              mode: m.id,
+                            }));
+                            setActiveSection('schedule');
                           }}
-                          className="text-xs px-3 py-1.5 rounded-lg bg-[#FAF9F6] hover:bg-emerald-50 text-stone-700 border border-[#E7E4DC] font-semibold transition-colors flex items-center gap-1 cursor-pointer"
+                          className="text-xs px-3 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 font-semibold transition-colors flex items-center gap-1 cursor-pointer"
                         >
-                          {copiedLink === m.id ? (
-                            <FiCheck className="w-3.5 h-3.5 text-emerald-600" />
-                          ) : (
-                            <FiLink className="w-3.5 h-3.5 text-emerald-700" />
-                          )}
-                          <span>{copiedLink === m.id ? 'Copied' : 'Link'}</span>
+                          <FiSend className="w-3.5 h-3.5" />
+                          <span>Schedule</span>
                         </button>
                       </div>
                     </div>
@@ -1186,7 +1699,7 @@ export default function HRDashboard() {
                         <th className="px-4 py-3">Role</th>
                         <th className="px-4 py-3">Work History</th>
                         <th className="px-4 py-3">Manager Notes</th>
-                        <th className="px-4 py-3 text-right">Report</th>
+                        <th className="px-4 py-3 text-right">Actions</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-[#E7E4DC]">
@@ -1217,18 +1730,27 @@ export default function HRDashboard() {
                               {emp.hr_feedback || '-'}
                             </td>
                             <td className="px-4 py-3.5 text-right">
-                              {empReport ? (
-                                <a
-                                  href={`${API_ORIGIN}${empReport.downloadUrl}`}
-                                  target="_blank"
-                                  rel="noreferrer"
-                                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 transition-colors"
+                              <div className="inline-flex items-center justify-end gap-2">
+                                <button
+                                  type="button"
+                                  onClick={() => openScheduleForEmployee(emp)}
+                                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold bg-[#FAF9F6] hover:bg-emerald-50 text-[#141311] hover:text-emerald-800 border border-[#E7E4DC] hover:border-emerald-300 transition-colors cursor-pointer"
                                 >
-                                  <FiFileText className="w-3.5 h-3.5" /> View PDF
-                                </a>
-                              ) : (
-                                <span className="text-stone-400 font-mono text-xs">Pending</span>
-                              )}
+                                  <FiSend className="w-3 h-3" /> Schedule
+                                </button>
+                                {empReport ? (
+                                  <a
+                                    href={`${API_ORIGIN}${empReport.downloadUrl}`}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 transition-colors"
+                                  >
+                                    <FiFileText className="w-3.5 h-3.5" /> PDF
+                                  </a>
+                                ) : (
+                                  <span className="text-stone-400 font-mono text-xs">Pending</span>
+                                )}
+                              </div>
                             </td>
                           </tr>
                         );

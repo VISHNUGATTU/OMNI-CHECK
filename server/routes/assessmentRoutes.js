@@ -12,13 +12,31 @@ const { getSkillsForRole, ALL_ROLES } = require('../data/rolesData');
 const { MODES, DEFAULT_MODE, getModeConfig, ALL_TOPIC_DEFINITIONS, getModeTopicsConfig, saveModeTopicsConfig, resetModeTopicsConfig } = require('../data/modesConfig');
 const { generateAssessmentPDF, formatReportFilename, getReportsList, REPORTS_DIR } = require('../utils/reportGenerator');
 const { resolveDataFile } = require('../utils/runtimePaths');
-const { requireHrAuth } = require('../middleware/authMiddleware');
+const { requireHrAuth, requireCandidateOrHrAuth } = require('../middleware/authMiddleware');
+const { CandidateInvite } = require('../models/schemas');
 
-// Protect all HR / assessment / report endpoints behind the secret HR Portal passcode,
-// keeping only read-only public health and active-mode metadata accessible.
+// Strict route isolation between Public, Candidate Assessment, and HR Management endpoints:
+// - Public read-only: GET /settings/mode, GET /health
+// - Candidate OR HR: Candidate assessment workflow endpoints
+// - HR ONLY: Settings updates, HR directory, Excel upload, AI models, Reports
+const CANDIDATE_ALLOWED_POST_PATHS = new Set([
+  '/employee/parse-resume',
+  '/employee/prewarm-mcqs',
+  '/employee/prewarm-questions',
+  '/employee/start',
+  '/assessment/next-question',
+  '/assessment/evaluate',
+]);
+
 router.use((req, res, next) => {
   if (req.method === 'GET' && (req.path === '/settings/mode' || req.path === '/health')) {
     return next();
+  }
+  if (
+    (req.method === 'GET' && req.path === '/roles') ||
+    (req.method === 'POST' && CANDIDATE_ALLOWED_POST_PATHS.has(req.path))
+  ) {
+    return requireCandidateOrHrAuth(req, res, next);
   }
   return requireHrAuth(req, res, next);
 });
@@ -2404,6 +2422,13 @@ Output ONLY a valid raw JSON object (strictly no markdown, no code blocks):
       }).eq('id', assessmentId);
     } catch (dbErr) {
       console.warn('[Evaluate] Non-fatal Supabase update warning:', dbErr.message);
+    }
+
+    if (req.candidateUser?.inviteId) {
+      await CandidateInvite.findByIdAndUpdate(req.candidateUser.inviteId, {
+        status: 'Completed',
+        completedAt: new Date().toISOString(),
+      }).catch(() => {});
     }
 
     res.json({

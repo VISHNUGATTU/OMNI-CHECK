@@ -37,7 +37,6 @@ import {
   MapPin,
   Radar,
   FileCheck2,
-  Lock,
 } from 'lucide-react';
 
 const OmniCheck3DCore = lazy(() => import('../components/ui/OmniCheck3DCore'));
@@ -172,7 +171,7 @@ const ROLLOUT_STEPS = [
       { key: 'Resume Parse', val: 'Project spans extracted & pre-warmed into readyQueue', tone: 'text-amber-800' },
       { key: 'Schema Output', val: 'Validated rules r = (t, e, c, τ, q, x, a, γ, s)', tone: 'text-[#141311]' },
     ],
-    route: '/compliance',
+    route: '/login',
     cta: 'Try Document Ingestion',
   },
   {
@@ -190,8 +189,8 @@ const ROLLOUT_STEPS = [
       { key: 'Live Proctor', val: 'WebSocket 15-milestone session & Milestone 7 Honeypot', tone: 'text-amber-800' },
       { key: 'Dual-Track AI', val: 'Background follow-ups pre-buffered two turns ahead', tone: 'text-[#141311]' },
     ],
-    route: '/hr-suite',
-    cta: 'Explore Execution Suite',
+    route: '/portal',
+    cta: 'Enter Assessment Portal',
   },
   {
     step: '03',
@@ -208,8 +207,8 @@ const ROLLOUT_STEPS = [
       { key: 'HR Scorecards', val: '4-competency verdict & Coding MCQ accuracy PDF', tone: 'text-amber-800' },
       { key: 'Analytics OS', val: 'Live compliance rate, hire ratio & telemetry KPIs', tone: 'text-[#141311]' },
     ],
-    route: '/analytics',
-    cta: 'Open Analytics Dashboard',
+    route: '/login',
+    cta: 'Run Free Compliance Audit',
   },
 ];
 
@@ -524,15 +523,15 @@ export default function MarketingLanding() {
               ))}
             </nav>
 
-            {/* Right: Uniform-Height Single-Line Action Controls */}
+            {/* Right: Clean Single-Line Action Controls (HR Portal intentionally hidden from general visitors) */}
             <div className="hidden md:flex items-center gap-2.5 shrink-0">
-              <Link
-                to="/hr-access"
-                className="h-10 inline-flex items-center justify-center gap-1.5 px-4 rounded-xl text-sm font-semibold border border-[#E7E4DC] bg-white text-[#141311] hover:bg-amber-50 hover:border-amber-300 transition-colors whitespace-nowrap"
+              <button
+                type="button"
+                onClick={openDemoModal}
+                className="h-10 inline-flex items-center justify-center gap-1.5 px-4 rounded-xl text-sm font-semibold border border-[#E7E4DC] bg-white text-[#141311] hover:bg-[#FAF9F6] transition-colors whitespace-nowrap cursor-pointer"
               >
-                <Lock className="h-3.5 w-3.5 text-amber-700 shrink-0" />
-                <span>HR Portal</span>
-              </Link>
+                <span>Book Demo</span>
+              </button>
 
               <Link
                 to="/login"
@@ -572,14 +571,16 @@ export default function MarketingLanding() {
               ))}
             </nav>
             <div className="pt-3 border-t border-[#E7E4DC] flex flex-col gap-2.5">
-              <Link
-                to="/hr-access"
-                onClick={() => setMobileMenuOpen(false)}
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  openDemoModal();
+                }}
                 className="btn-secondary w-full"
               >
-                <Lock className="h-4 w-4 text-amber-700" />
-                <span>HR Portal (Passcode)</span>
-              </Link>
+                <span>Book Enterprise Demo</span>
+              </button>
               <Link
                 to="/login"
                 onClick={() => setMobileMenuOpen(false)}
@@ -641,7 +642,7 @@ export default function MarketingLanding() {
                 <strong className="text-[#141311] font-semibold">sub-50ms pre-warmed adaptive assessments</strong>.
               </p>
 
-              {/* Clean Two-Track CTA Row */}
+              {/* Clean CTA Row */}
               <div className="flex flex-wrap items-center gap-3.5 pt-1">
                 <Link
                   to="/login"
@@ -650,13 +651,13 @@ export default function MarketingLanding() {
                   <span>Try Free Compliance Audit</span>
                   <ArrowRight className="h-4 w-4" />
                 </Link>
-                <Link
-                  to="/hr-access"
-                  className="btn-secondary px-5 py-3.5 text-sm sm:text-base rounded-xl"
+                <button
+                  type="button"
+                  onClick={openDemoModal}
+                  className="btn-secondary px-5 py-3.5 text-sm sm:text-base rounded-xl cursor-pointer"
                 >
-                  <Lock className="h-4 w-4 text-amber-700" />
-                  <span>HR Portal</span>
-                </Link>
+                  <span>Request Enterprise Demo</span>
+                </button>
               </div>
 
               {/* Animated Count-Up Executive Metrics Strip */}
@@ -1393,27 +1394,26 @@ export default function MarketingLanding() {
           </div>
 
           <div>
-            <h3 className="eyebrow text-[#141311] mb-3.5">Operating System</h3>
+            <h3 className="eyebrow text-[#141311] mb-3.5">Platform</h3>
             <ul className="space-y-2.5 text-sm text-stone-600">
-              <li><Link to="/platform" className="hover:text-emerald-700 font-medium">Command Overview</Link></li>
-              <li><Link to="/analytics" className="hover:text-emerald-700">Analytics Dashboard</Link></li>
-              <li><Link to="/compliance" className="hover:text-emerald-700">Compliance Kernel</Link></li>
-              <li><Link to="/hr-suite" className="hover:text-emerald-700">HR Interview Suite</Link></li>
-              <li><Link to="/employee" className="hover:text-emerald-700">Adaptive Assessment</Link></li>
-              <li><Link to="/hr" className="hover:text-emerald-700">HR Command Console</Link></li>
+              <li><a href="#live-circuit" className="hover:text-emerald-700 font-medium">3-Valued Kleene Engine</a></li>
+              <li><a href="#platform" className="hover:text-emerald-700">Live Telemetry</a></li>
+              <li><a href="#capabilities" className="hover:text-emerald-700">Core Capabilities</a></li>
+              <li><a href="#pricing" className="hover:text-emerald-700">Pricing &amp; ROI</a></li>
+              <li><a href="#faq" className="hover:text-emerald-700">FAQ</a></li>
             </ul>
           </div>
 
           <div>
             <h3 className="eyebrow text-[#141311] mb-3.5">Access</h3>
             <ul className="space-y-2.5 text-sm text-stone-600">
-              <li><Link to="/login" className="hover:text-emerald-700 font-medium">Sign In (Compliance Trial)</Link></li>
-              <li><Link to="/hr-access" className="hover:text-emerald-700 font-medium">HR Portal (Passcode)</Link></li>
+              <li><Link to="/login" className="hover:text-emerald-700 font-medium">Sign In (Compliance)</Link></li>
+              <li><Link to="/portal" className="hover:text-emerald-700 font-medium">Assessment Passcode Portal</Link></li>
               <li><a href={FOUNDER_INFO.linkedinUrl} target="_blank" rel="noopener noreferrer" className="hover:text-emerald-700">LinkedIn ({FOUNDER_INFO.linkedinHandle})</a></li>
               <li><a href={FOUNDER_INFO.githubUrl} target="_blank" rel="noopener noreferrer" className="hover:text-emerald-700">GitHub ({FOUNDER_INFO.githubHandle})</a></li>
               <li>
                 <button type="button" onClick={openDemoModal} className="hover:text-emerald-700">
-                  Request Access / Buy Plan
+                  Request Enterprise Plan
                 </button>
               </li>
             </ul>

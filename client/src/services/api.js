@@ -7,8 +7,6 @@ const isProductionHost =
   typeof window !== 'undefined' &&
   !/^(localhost|127\.0\.0\.1)$/i.test(window.location.hostname);
 
-// Normalize so VITE_API_URL works whether passed as "https://api.example.com" or "https://api.example.com/api"
-// Automatically falls back to the live Vercel backend if a retired Render URL or missing prod env is detected
 export const API_ORIGIN =
   rawEnvUrl && !isRetiredRenderUrl
     ? rawEnvUrl.replace(/\/api$/i, '')
@@ -24,31 +22,40 @@ export const WS_BASE_URL = `${API_ORIGIN.replace(/^http/i, (m) =>
 
 export const COMPLIANCE_TOKEN_KEY = 'omnicheck_compliance_token';
 export const HR_TOKEN_KEY = 'omnicheck_hr_token';
+export const CANDIDATE_TOKEN_KEY = 'omnicheck_candidate_token';
 
 export function getStoredTokens() {
-  if (typeof window === 'undefined') return { complianceToken: null, hrToken: null };
+  if (typeof window === 'undefined') {
+    return { complianceToken: null, hrToken: null, candidateToken: null };
+  }
   return {
     complianceToken: localStorage.getItem(COMPLIANCE_TOKEN_KEY),
     hrToken: localStorage.getItem(HR_TOKEN_KEY),
+    candidateToken: localStorage.getItem(CANDIDATE_TOKEN_KEY),
   };
 }
 
 function attachAuthHeaders(config) {
-  const { complianceToken, hrToken } = getStoredTokens();
+  const { complianceToken, hrToken, candidateToken } = getStoredTokens();
   config.headers = config.headers || {};
+
   if (hrToken) {
     config.headers['X-HR-Token'] = hrToken;
-    if (!config.headers.Authorization) {
-      config.headers.Authorization = `Bearer ${hrToken}`;
-    }
   }
+  if (candidateToken) {
+    config.headers['X-Candidate-Token'] = candidateToken;
+  }
+
   if (complianceToken) {
     config.headers.Authorization = `Bearer ${complianceToken}`;
+  } else if (hrToken) {
+    config.headers.Authorization = `Bearer ${hrToken}`;
+  } else if (candidateToken) {
+    config.headers.Authorization = `Bearer ${candidateToken}`;
   }
   return config;
 }
 
-// Attach tokens to both our scoped API client AND default axios used by HR/Assessment pages
 axios.interceptors.request.use(attachAuthHeaders);
 
 const api = axios.create({
@@ -56,15 +63,16 @@ const api = axios.create({
 });
 api.interceptors.request.use(attachAuthHeaders);
 
-// --- Auth & Access Control APIs ---
+// --- Auth & Dual-Passcode Access APIs ---
 export const loginWithGoogle = (payload) => api.post('/auth/google', payload);
-export const unlockHrPortal = (passcode) => api.post('/auth/hr-unlock', { passcode });
+export const unlockPortal = (passcode) => api.post('/auth/portal-unlock', { passcode });
+export const unlockHrPortal = (passcode) => api.post('/auth/portal-unlock', { passcode });
 export const getAuthSession = () => api.get('/auth/session');
 
 // Health check
 export const checkHealth = () => axios.get(`${API_ORIGIN}/health`);
 
-// --- Module 1: Open-Source Compliance & Investigation APIs ---
+// --- Document Compliance & Audit APIs ---
 export const getComplianceQuota = () => api.get('/compliance/quota');
 
 export const startInvestigation = (formData) =>
@@ -77,7 +85,12 @@ export const getInvestigation = (id) => api.get(`/compliance/investigations/${id
 export const compilePolicy = (policyText) => api.post('/compliance/compile-policy', { policyText });
 export const evaluateRules = (payload) => api.post('/compliance/evaluate-rules', payload);
 
-// --- Module 2: Protected HR Intelligence & Interview APIs ---
+// --- Protected HR Scheduling, Invites & Interview APIs ---
+export const scheduleCandidateInvite = (payload) => api.post('/hr/schedule-invite', payload);
+export const getCandidateInvites = () => api.get('/hr/invites');
+export const resendCandidateInvite = (inviteId) => api.post(`/hr/invites/${inviteId}/resend`);
+export const revokeCandidateInvite = (inviteId) => api.delete(`/hr/invites/${inviteId}`);
+
 export const getJobs = () => api.get('/hr/jobs');
 export const createJob = (formData) =>
   api.post('/hr/jobs', formData, {
@@ -103,9 +116,9 @@ export const evaluateInterview = (candidateId) =>
 
 export const getMilestones = () => api.get('/hr/milestones');
 
-// --- Module 3: Protected OMNI-CHECK Adaptive Assessment APIs ---
+// --- Adaptive Assessment & HR Governance APIs ---
 export const getActiveMode = () => api.get('/settings/mode');
-export const setActiveMode = (activeMode) => api.post('/settings/mode', { activeMode });
+export const setActiveMode = (mode) => api.post('/settings/mode', { mode });
 export const getRoles = () => api.get('/roles');
 export const startAssessment = (payload) => api.post('/employee/start', payload);
 export const getNextQuestion = (payload) => api.post('/assessment/next-question', payload);

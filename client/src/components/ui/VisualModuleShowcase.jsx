@@ -98,10 +98,10 @@ export default function VisualModuleShowcase({ activeServerMode }) {
               </p>
             </div>
             <Link
-              to="/compliance"
+              to="/login"
               className="inline-flex items-center gap-2 text-sm font-bold text-emerald-800 hover:text-[#141311] transition-colors"
             >
-              <span>Launch Compliance Kernel</span>
+              <span>Try Compliance Audit Free</span>
               <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
             </Link>
           </div>
@@ -167,13 +167,13 @@ export default function VisualModuleShowcase({ activeServerMode }) {
                 Structured voice/video interviews with real-time browser gaze proctoring, Milestone 7 anti-bluff Honeypot Traps, and automated hiring dossiers.
               </p>
             </div>
-            <Link
-              to="/hr-suite"
+            <a
+              href="#contact"
               className="inline-flex items-center gap-2 text-sm font-bold text-amber-800 hover:text-[#141311] transition-colors"
             >
-              <span>Open HR Interview Suite</span>
+              <span>Request Enterprise Suite</span>
               <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
-            </Link>
+            </a>
           </div>
         </TiltSpotlightCard>
       </RevealSection>
@@ -234,10 +234,10 @@ export default function VisualModuleShowcase({ activeServerMode }) {
               </p>
             </div>
             <Link
-              to="/employee"
+              to="/portal"
               className="inline-flex items-center gap-2 text-sm font-bold text-[#141311] hover:text-emerald-700 transition-colors"
             >
-              <span>Start Adaptive Assessment</span>
+              <span>Enter Candidate Passcode Portal</span>
               <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
             </Link>
           </div>
@@ -307,13 +307,13 @@ export default function VisualModuleShowcase({ activeServerMode }) {
                 Click any mode above to preview live rubric recalibration—switch globally between Hiring, Appraisal, Retention, and Restructuring with PDF scorecards.
               </p>
             </div>
-            <Link
-              to="/hr"
+            <a
+              href="#contact"
               className="inline-flex items-center gap-2 text-sm font-bold text-emerald-800 hover:text-[#141311] transition-colors"
             >
-              <span>Open HR Command Console</span>
+              <span>Contact Sales for Enterprise</span>
               <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
-            </Link>
+            </a>
           </div>
         </TiltSpotlightCard>
       </RevealSection>

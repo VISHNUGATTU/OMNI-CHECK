@@ -8,7 +8,10 @@ import {
   Radar,
   ArrowLeft,
   User,
+  CheckCircle2,
+  LogOut,
 } from 'lucide-react';
+import { useAuth } from '../context/AuthContext';
 import {
   getCandidate,
   sendInterviewMessage,
@@ -22,6 +25,7 @@ import { OmniCheckLoader, OmniCheckMiniLoader } from '../components/brand/OmniCh
 export default function LiveInterviewRoom() {
   const { id: candidateId } = useParams();
   const navigate = useNavigate();
+  const { hrAuthenticated, exitCandidateSession } = useAuth();
 
   const [candidate, setCandidate] = useState(null);
   const [loadingRoom, setLoadingRoom] = useState(true);
@@ -30,6 +34,7 @@ export default function LiveInterviewRoom() {
   const [isRecording, setIsRecording] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
   const [evaluating, setEvaluating] = useState(false);
+  const [completedSubmission, setCompletedSubmission] = useState(false);
   const [currentTurn, setCurrentTurn] = useState(1);
   const [milestones, setMilestones] = useState([]);
   const [proctorFlags, setProctorFlags] = useState([]);
@@ -105,7 +110,11 @@ export default function LiveInterviewRoom() {
         } else if (data.type === 'interview_completed') {
           setMessages((prev) => [...prev, { role: 'assistant', content: data.content }]);
         } else if (data.type === 'evaluation_ready') {
-          navigate(`/report/${candidateId}`);
+          if (hrAuthenticated) {
+            navigate(`/report/${candidateId}`);
+          } else {
+            setCompletedSubmission(true);
+          }
         }
       } catch (e) {
         console.error('WS Parse Error', e);
@@ -214,12 +223,16 @@ export default function LiveInterviewRoom() {
   };
 
   const handleConcludeInterview = async () => {
-    if (window.confirm('Conclude the interview session and generate the comprehensive evaluation report?')) {
+    if (window.confirm('Conclude the interview session and submit your responses for evaluation?')) {
       setEvaluating(true);
       setIsProcessing(true);
       try {
         await evaluateInterview(candidateId);
-        navigate(`/report/${candidateId}`);
+        if (hrAuthenticated) {
+          navigate(`/report/${candidateId}`);
+        } else {
+          setCompletedSubmission(true);
+        }
       } catch (err) {
         alert('Evaluation failed: ' + err.message);
       } finally {
@@ -228,6 +241,40 @@ export default function LiveInterviewRoom() {
       }
     }
   };
+
+  if (completedSubmission && !hrAuthenticated) {
+    return (
+      <div className="max-w-xl mx-auto px-4 py-16">
+        <div className="card p-8 sm:p-10 text-center space-y-5 shadow-lift">
+          <div className="h-14 w-14 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-700 flex items-center justify-center mx-auto">
+            <CheckCircle2 className="w-7 h-7" />
+          </div>
+          <div className="space-y-2">
+            <span className="font-mono text-[10px] font-bold uppercase tracking-widest text-emerald-800">
+              INTERVIEW SUBMITTED
+            </span>
+            <h2 className="font-display text-2xl font-extrabold text-[#141311]">
+              Thank You, {candidate?.employeeName || 'Candidate'}!
+            </h2>
+            <p className="text-sm text-stone-600 leading-relaxed">
+              Your interview transcript, technical responses, and proctoring integrity telemetry have been securely scored and delivered to the hiring team.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              exitCandidateSession();
+              navigate('/portal', { replace: true });
+            }}
+            className="btn-primary px-6 py-3 text-sm inline-flex items-center gap-2 cursor-pointer"
+          >
+            <LogOut className="w-4 h-4" />
+            <span>Exit Candidate Session</span>
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   if (loadingRoom) {
     return (
@@ -261,14 +308,16 @@ export default function LiveInterviewRoom() {
       {/* Top Banner */}
       <div className="card p-4 sm:p-5 flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-3">
-          <button
-            type="button"
-            onClick={() => navigate('/hr-suite')}
-            className="p-2 rounded-xl bg-[#FAF9F6] hover:bg-[#F4F1EA] border border-[#E7E4DC] text-stone-700 transition cursor-pointer"
-            aria-label="Back to HR Suite"
-          >
-            <ArrowLeft className="w-4 h-4" />
-          </button>
+          {hrAuthenticated && (
+            <button
+              type="button"
+              onClick={() => navigate('/hr-suite')}
+              className="p-2 rounded-xl bg-[#FAF9F6] hover:bg-[#F4F1EA] border border-[#E7E4DC] text-stone-700 transition cursor-pointer"
+              aria-label="Back to HR Suite"
+            >
+              <ArrowLeft className="w-4 h-4" />
+            </button>
+          )}
           <div>
             <h2 className="font-display text-lg font-bold text-[#141311] flex items-center gap-2">
               <Radar className="w-4 h-4 text-emerald-700" />

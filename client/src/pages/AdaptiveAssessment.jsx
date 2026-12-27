@@ -1,6 +1,8 @@
 import React, { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import { API_BASE_URL } from '../services/api';
+import { useAuth } from '../context/AuthContext';
 import { getClientModeTheme } from '../data/modeThemes';
 import ModeIcon from '../components/ui/ModeIcon';
 import ThoughtLine from './ThoughtLine';
@@ -47,6 +49,8 @@ export default function AdaptiveAssessment({
   mode = 'retention',
   onReset,
 }) {
+  const navigate = useNavigate();
+  const { hrAuthenticated, exitCandidateSession } = useAuth();
   const [currentQuestion, setCurrentQuestion] = useState(initialQuestion?.question || '');
   const [questionType, setQuestionType] = useState(initialQuestion?.type || 'open_ended');
   const [codeSnippet, setCodeSnippet] = useState(initialQuestion?.codeSnippet || '');
@@ -363,7 +367,7 @@ export default function AdaptiveAssessment({
               <span className="text-stone-500 font-medium">Target Role</span>
               <span className="font-bold text-[#141311]">{role || 'General Competency'}</span>
             </div>
-            {executiveDecision && (
+            {hrAuthenticated && executiveDecision && (
               <div className="flex justify-between items-center text-xs border-b border-[#E7E4DC] pb-2.5">
                 <span className="text-stone-500 font-medium">Executive Verdict</span>
                 <span
@@ -391,12 +395,12 @@ export default function AdaptiveAssessment({
               <span className="text-stone-500 font-medium">Report Status</span>
               <span className="bg-emerald-50 text-emerald-800 border border-emerald-200 font-semibold px-2.5 py-0.5 rounded-full text-[11px] flex items-center gap-1.5">
                 <FiCheckCircle className="w-3.5 h-3.5 text-emerald-600" />
-                <span>Generated &amp; {theme.completedDestination}</span>
+                <span>{hrAuthenticated ? `Generated & ${theme.completedDestination}` : 'Securely Delivered to HR'}</span>
               </span>
             </div>
           </div>
 
-          {reportFile && (
+          {hrAuthenticated && reportFile && (
             <div className="mb-6 p-3.5 bg-[#FAF9F6] rounded-xl border border-[#E7E4DC] flex items-center justify-between text-xs">
               <span className="text-stone-700 truncate max-w-xs font-mono flex items-center gap-2">
                 <FiFileText className="w-4 h-4 text-emerald-700 flex-shrink-0" />
@@ -414,13 +418,19 @@ export default function AdaptiveAssessment({
           )}
 
           <button
+            type="button"
             onClick={() => {
+              if (!hrAuthenticated) {
+                exitCandidateSession();
+                navigate('/portal', { replace: true });
+                return;
+              }
               if (onReset) onReset();
               else window.location.reload();
             }}
             className="btn-primary w-full py-3.5 rounded-xl font-bold text-sm cursor-pointer"
           >
-            Return to Portal
+            {hrAuthenticated ? 'Return to Portal' : 'Exit Candidate Session'}
           </button>
         </div>
       </div>

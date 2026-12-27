@@ -5,14 +5,11 @@ import { OmniCheckWordmark } from '../brand/OmniCheckBrand';
 import { getClientModeTheme } from '../../data/modeThemes';
 import ModeIcon from '../ui/ModeIcon';
 import {
-  LayoutDashboard,
   BarChart3,
   ShieldCheck,
   Users,
-  Terminal,
   SlidersHorizontal,
   Lock,
-  Info,
   Menu,
   X,
   ChevronRight,
@@ -22,14 +19,12 @@ import {
 } from 'lucide-react';
 
 const ROUTE_META = [
-  { match: (p) => p === '/platform', section: 'HR Portal', title: 'Overview Hub' },
-  { match: (p) => p === '/analytics', section: 'HR Portal', title: 'Analytics & Telemetry' },
-  { match: (p) => p === '/compliance', section: 'Compliance', title: 'Document Compliance Audit' },
+  { match: (p) => p === '/hr', section: 'HR Portal', title: 'HR Command & Scheduling' },
   { match: (p) => p === '/hr-suite', section: 'HR Portal', title: 'HR Interview Suite' },
+  { match: (p) => p === '/analytics', section: 'HR Portal', title: 'Analytics & Telemetry' },
   { match: (p) => p.startsWith('/interview'), section: 'HR Portal', title: 'Live Proctored Interview Room' },
   { match: (p) => p.startsWith('/report'), section: 'HR Portal', title: 'Candidate Audit Dossier' },
-  { match: (p) => p === '/employee', section: 'HR Portal', title: 'Adaptive Assessment Portal' },
-  { match: (p) => p === '/hr', section: 'HR Portal', title: 'HR Management Console' },
+  { match: (p) => p === '/compliance', section: 'Compliance', title: 'Document Compliance Audit' },
 ];
 
 export default function PortalShell({ activeMode = 'retention', children }) {
@@ -49,7 +44,7 @@ export default function PortalShell({ activeMode = 'retention', children }) {
   const user = activeUser || {
     name: 'OMNI-CHECK User',
     email: '',
-    roleLabel: hrAuthenticated ? 'HR Portal Admin' : 'Compliance User',
+    roleLabel: hrAuthenticated ? 'HR Admin' : 'Compliance User',
   };
 
   const modeTheme = getClientModeTheme(activeMode);
@@ -74,66 +69,64 @@ export default function PortalShell({ activeMode = 'retention', children }) {
     setProfileOpen(false);
   };
 
-  const navGroups = [
-    {
-      heading: 'Compliance',
-      items: [
+  // Strict role-based navigation:
+  // - Non-HR Google Compliance users ONLY see Compliance Audit (HR Portal is completely hidden!)
+  // - HR Admins see HR Command Console (Scheduling, Modes, Flow, Directory, Reports), HR Interview Suite, Analytics Hub, and Compliance Audit (Overview Hub & Candidate Adaptive Assessment removed)
+  const navGroups = hrAuthenticated
+    ? [
         {
-          to: '/compliance',
-          label: 'Compliance Audit',
-          icon: ShieldCheck,
-          locked: false,
-          active: location.pathname === '/compliance',
-        },
-      ],
-    },
-    {
-      heading: 'HR PORTAL',
-      notice: !hrAuthenticated ? 'Passcode required for access' : null,
-      items: [
-        {
-          to: hrAuthenticated ? '/platform' : '/hr-access',
-          label: 'Overview Hub',
-          icon: LayoutDashboard,
-          locked: !hrAuthenticated,
-          active: location.pathname === '/platform',
-        },
-        {
-          to: hrAuthenticated ? '/analytics' : '/hr-access',
-          label: 'Analytics Hub',
-          icon: BarChart3,
-          badge: hrAuthenticated ? 'LIVE' : null,
-          locked: !hrAuthenticated,
-          active: location.pathname === '/analytics',
-        },
-        {
-          to: hrAuthenticated ? '/hr-suite' : '/hr-access',
-          label: 'HR Interview Suite',
-          icon: Users,
-          locked: !hrAuthenticated,
-          active:
-            location.pathname.startsWith('/hr-suite') ||
-            location.pathname.startsWith('/interview') ||
-            location.pathname.startsWith('/report'),
+          heading: 'HR OPERATIONS',
+          items: [
+            {
+              to: '/hr',
+              label: 'HR Command & Schedule',
+              icon: SlidersHorizontal,
+              badge: (modeTheme.shortTitle || 'HR').toUpperCase(),
+              active: location.pathname === '/hr',
+            },
+            {
+              to: '/hr-suite',
+              label: 'HR Interview Suite',
+              icon: Users,
+              active:
+                location.pathname.startsWith('/hr-suite') ||
+                location.pathname.startsWith('/interview') ||
+                location.pathname.startsWith('/report'),
+            },
+            {
+              to: '/analytics',
+              label: 'Analytics Hub',
+              icon: BarChart3,
+              badge: 'LIVE',
+              active: location.pathname === '/analytics',
+            },
+          ],
         },
         {
-          to: hrAuthenticated ? '/employee' : '/hr-access',
-          label: 'Adaptive Assessment',
-          icon: Terminal,
-          locked: !hrAuthenticated,
-          active: location.pathname === '/employee',
+          heading: 'COMPLIANCE',
+          items: [
+            {
+              to: '/compliance',
+              label: 'Compliance Audit',
+              icon: ShieldCheck,
+              active: location.pathname === '/compliance',
+            },
+          ],
         },
+      ]
+    : [
         {
-          to: hrAuthenticated ? '/hr' : '/hr-access',
-          label: 'HR Command Console',
-          icon: SlidersHorizontal,
-          badge: hrAuthenticated ? (modeTheme.shortTitle || 'HR').toUpperCase() : null,
-          locked: !hrAuthenticated,
-          active: location.pathname === '/hr',
+          heading: 'COMPLIANCE',
+          items: [
+            {
+              to: '/compliance',
+              label: 'Compliance Audit',
+              icon: ShieldCheck,
+              active: location.pathname === '/compliance',
+            },
+          ],
         },
-      ],
-    },
-  ];
+      ];
 
   const handleSignOut = () => {
     closeMenus();
@@ -144,7 +137,7 @@ export default function PortalShell({ activeMode = 'retention', children }) {
   const handleLockHr = () => {
     closeMenus();
     lockHrPortal();
-    navigate('/hr-access', { replace: true });
+    navigate('/portal', { replace: true });
   };
 
   const initials = (user.name || 'OC')
@@ -166,7 +159,7 @@ export default function PortalShell({ activeMode = 'retention', children }) {
 
       {/* Brand Header */}
       <div className="relative z-10 h-16 px-5 flex items-center justify-between border-b border-[#E7E4DC]">
-        <OmniCheckWordmark size="sm" to={hrAuthenticated ? '/platform' : '/compliance'} />
+        <OmniCheckWordmark size="sm" to={hrAuthenticated ? '/hr' : '/compliance'} />
         <button
           type="button"
           onClick={() => setSidebarOpen(false)}
@@ -188,13 +181,6 @@ export default function PortalShell({ activeMode = 'retention', children }) {
               {group.heading}
             </div>
 
-            {group.notice && (
-              <div className="mx-2 mb-2.5 px-2.5 py-2 rounded-xl bg-amber-50 border border-amber-200/90 flex items-center gap-2 text-[11px] font-medium text-amber-900">
-                <Info className="h-3.5 w-3.5 text-amber-700 shrink-0" />
-                <span>{group.notice}</span>
-              </div>
-            )}
-
             <div className="space-y-1">
               {group.items.map((item) => {
                 const Icon = item.icon;
@@ -206,8 +192,6 @@ export default function PortalShell({ activeMode = 'retention', children }) {
                     className={`group flex items-center justify-between gap-2.5 px-3 py-2.5 rounded-xl text-xs font-semibold transition-all ${
                       item.active
                         ? 'bg-gradient-to-r from-[#141311] via-[#065F46] to-[#059669] text-white shadow-emerald'
-                        : item.locked
-                        ? 'text-stone-400 hover:text-[#141311] hover:bg-[#FAF9F6]'
                         : 'text-stone-600 hover:text-[#141311] hover:bg-[#F4F1EA]'
                     }`}
                   >
@@ -216,16 +200,12 @@ export default function PortalShell({ activeMode = 'retention', children }) {
                         className={`h-4 w-4 shrink-0 ${
                           item.active
                             ? 'text-emerald-200'
-                            : item.locked
-                            ? 'text-stone-400'
                             : 'text-stone-400 group-hover:text-emerald-700'
                         }`}
                       />
                       <span className="truncate">{item.label}</span>
                     </span>
-                    {item.locked ? (
-                      <Lock className="h-3.5 w-3.5 text-amber-600/80 shrink-0" />
-                    ) : item.badge ? (
+                    {item.badge ? (
                       <span
                         className={`px-2 py-0.5 rounded-full font-mono text-[9.5px] font-bold tracking-wider shrink-0 ${
                           item.active
@@ -246,14 +226,14 @@ export default function PortalShell({ activeMode = 'retention', children }) {
         ))}
       </nav>
 
-      {/* Bottom Active Mode Strip (HR Admin Only — No Google Trial Quota Box) */}
+      {/* Bottom Active Mode Strip (HR Admin Only) */}
       {hrAuthenticated && (
         <div className="relative z-10 p-3.5 border-t border-[#E7E4DC]">
           <div className="p-3.5 rounded-2xl bg-[#FAF9F6] border border-[#E7E4DC] space-y-2">
             <div className="flex items-center justify-between font-mono text-[10px]">
               <span className="inline-flex items-center gap-1.5 text-emerald-700 font-bold">
                 <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                HR PORTAL ACTIVE
+                HR ADMIN SESSION
               </span>
               <Activity className="h-3.5 w-3.5 text-amber-600" />
             </div>
@@ -314,9 +294,9 @@ export default function PortalShell({ activeMode = 'retention', children }) {
             </div>
           </div>
 
-          {/* Right Controls: Single-Line Uniform-Height Pills */}
+          {/* Right Controls: HR mode badge only when HR authenticated — zero HR exposure to Compliance users */}
           <div className="flex items-center gap-2.5 shrink-0">
-            {hrAuthenticated ? (
+            {hrAuthenticated && (
               <Link
                 to="/hr"
                 className="hidden sm:inline-flex items-center gap-2 h-9 px-3.5 rounded-full text-xs font-semibold bg-[#FAF9F6] hover:bg-emerald-50 text-stone-700 hover:text-emerald-800 border border-[#E7E4DC] hover:border-emerald-300 transition-colors whitespace-nowrap"
@@ -326,14 +306,6 @@ export default function PortalShell({ activeMode = 'retention', children }) {
                 <span className="font-mono font-bold text-[#141311]">
                   {modeTheme.shortTitle || modeTheme.name}
                 </span>
-              </Link>
-            ) : (
-              <Link
-                to="/hr-access"
-                className="hidden sm:inline-flex items-center gap-1.5 h-9 px-3.5 rounded-full text-xs font-semibold bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 transition-colors whitespace-nowrap"
-              >
-                <Lock className="w-3.5 h-3.5 text-amber-700 shrink-0" />
-                <span>HR Portal</span>
               </Link>
             )}
 
@@ -374,24 +346,15 @@ export default function PortalShell({ activeMode = 'retention', children }) {
                     )}
                   </div>
                   <div className="p-1.5 space-y-0.5 text-xs">
-                    {hrAuthenticated ? (
+                    {hrAuthenticated && (
                       <button
                         type="button"
                         onClick={handleLockHr}
                         className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-amber-800 hover:bg-amber-50 font-semibold cursor-pointer"
                       >
                         <Lock className="h-3.5 w-3.5" />
-                        <span>Lock HR Portal</span>
+                        <span>Lock HR Session</span>
                       </button>
-                    ) : (
-                      <Link
-                        to="/hr-access"
-                        onClick={closeMenus}
-                        className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-stone-700 hover:bg-[#FAF9F6] font-medium"
-                      >
-                        <Lock className="h-3.5 w-3.5 text-amber-600" />
-                        <span>Unlock HR Portal</span>
-                      </Link>
                     )}
                     <button
                       type="button"

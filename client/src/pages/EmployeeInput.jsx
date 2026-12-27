@@ -45,16 +45,22 @@ function getSkillTierLabel(score) {
   return 'Expert Mastery';
 }
 
-export default function EmployeeInput({ activeMode = 'retention', onStartAssessment }) {
+export default function EmployeeInput({
+  activeMode = 'retention',
+  initialCandidate = null,
+  onStartAssessment,
+}) {
   const [currentPage, setCurrentPage] = useState('hero');
   const [prewarmKey] = useState(
     () => `pw_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`
   );
 
-  const [employeeId, setEmployeeId] = useState('');
-  const [name, setName] = useState('');
-  const [role, setRole] = useState('');
-  const [roleSkills, setRoleSkills] = useState([]);
+  const [employeeId, setEmployeeId] = useState(() => initialCandidate?.employeeId || '');
+  const [name, setName] = useState(() => initialCandidate?.name || '');
+  const [role, setRole] = useState(() => initialCandidate?.targetRole || '');
+  const [roleSkills, setRoleSkills] = useState(() =>
+    initialCandidate?.targetRole ? getSkillsForRole(initialCandidate.targetRole) : []
+  );
 
   const [resumeFileName, setResumeFileName] = useState('');
   const [resumeText, setResumeText] = useState('');
@@ -70,10 +76,11 @@ export default function EmployeeInput({ activeMode = 'retention', onStartAssessm
   const [isStreaming, setIsStreaming] = useState(true);
   const [isStarting, setIsStarting] = useState(false);
 
-  const [searchQuery, setSearchQuery] = useState('');
+  const [searchQuery, setSearchQuery] = useState(() => initialCandidate?.targetRole || '');
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
   const dropdownRef = useRef(null);
   const resumeDebounceRef = useRef(null);
+  const prefilledRef = useRef(false);
 
   const theme = getClientModeTheme(activeMode);
   const colors = theme.colors || {};
@@ -88,6 +95,23 @@ export default function EmployeeInput({ activeMode = 'retention', onStartAssessm
     document.addEventListener('mousedown', handleClickOutside);
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
+
+  // Automatically sync & prewarm MCQs when entering via a scheduled candidate passcode invite
+  useEffect(() => {
+    if (!initialCandidate || prefilledRef.current) return;
+    prefilledRef.current = true;
+    if (initialCandidate.employeeId && !employeeId) setEmployeeId(initialCandidate.employeeId);
+    if (initialCandidate.name && !name) setName(initialCandidate.name);
+    if (initialCandidate.targetRole && !role) {
+      setRole(initialCandidate.targetRole);
+      setSearchQuery(initialCandidate.targetRole);
+      const skills = getSkillsForRole(initialCandidate.targetRole);
+      setRoleSkills(skills);
+      triggerMcqPrewarm(initialCandidate.targetRole, skills);
+    } else if (role) {
+      triggerMcqPrewarm(role, roleSkills);
+    }
+  }, [initialCandidate]);
 
   useEffect(() => {
     if (currentPage !== 'launch') return undefined;
@@ -339,9 +363,19 @@ export default function EmployeeInput({ activeMode = 'retention', onStartAssessm
                 <p className="text-base text-stone-700 leading-relaxed mb-3 max-w-2xl">
                   {theme.portalSubtitle}
                 </p>
-                <p className="text-sm text-stone-500 leading-relaxed mb-8 max-w-2xl">
+                <p className="text-sm text-stone-500 leading-relaxed mb-6 max-w-2xl">
                   {theme.description}
                 </p>
+
+                {initialCandidate?.name && (
+                  <div className="mb-6 inline-flex flex-wrap items-center gap-2 px-3.5 py-2 rounded-xl bg-emerald-50 border border-emerald-200 text-xs font-semibold text-emerald-900">
+                    <FiCheckCircle className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                    <span>
+                      Scheduled Session for <strong>{initialCandidate.name}</strong>
+                      {initialCandidate.targetRole ? ` • ${initialCandidate.targetRole}` : ''}
+                    </span>
+                  </div>
+                )}
 
                 <div className="flex flex-wrap items-center gap-4">
                   <button

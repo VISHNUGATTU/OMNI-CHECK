@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import axios from 'axios';
 import { API_BASE_URL } from '../services/api';
+import { useAuth } from '../context/AuthContext';
 import EmployeeInput from './EmployeeInput';
 import AdaptiveAssessment from './AdaptiveAssessment';
 import { OmniCheckLoader } from '../components/brand/OmniCheckBrand';
@@ -16,15 +17,19 @@ const MODE_ACCENT_MAP = {
 
 export default function EmployeePortal() {
   const [searchParams] = useSearchParams();
+  const { candidateUser } = useAuth();
   const urlModeParam = searchParams.get('mode')?.toLowerCase();
-  const validUrlMode = urlModeParam && MODE_THEMES[urlModeParam] ? urlModeParam : null;
+  const inviteModeParam = candidateUser?.mode?.toLowerCase();
+  const validExplicitMode =
+    (urlModeParam && MODE_THEMES[urlModeParam] ? urlModeParam : null) ||
+    (inviteModeParam && MODE_THEMES[inviteModeParam] ? inviteModeParam : null);
 
   const [serverMode, setServerMode] = useState(DEFAULT_CLIENT_MODE);
   const [assessmentSession, setAssessmentSession] = useState(null);
-  const [isLoadingMode, setIsLoadingMode] = useState(!validUrlMode);
+  const [isLoadingMode, setIsLoadingMode] = useState(!validExplicitMode);
 
   useEffect(() => {
-    if (validUrlMode) return undefined;
+    if (validExplicitMode) return undefined;
     let mounted = true;
     axios
       .get(`${API_BASE_URL}/settings/mode`)
@@ -42,9 +47,9 @@ export default function EmployeePortal() {
     return () => {
       mounted = false;
     };
-  }, [validUrlMode]);
+  }, [validExplicitMode]);
 
-  const activeMode = validUrlMode || serverMode;
+  const activeMode = validExplicitMode || serverMode;
   const loaderAccent = MODE_ACCENT_MAP[activeMode] || 'emerald';
 
   if (isLoadingMode) {
@@ -63,6 +68,7 @@ export default function EmployeePortal() {
       {!assessmentSession ? (
         <EmployeeInput
           activeMode={activeMode}
+          initialCandidate={candidateUser}
           onStartAssessment={setAssessmentSession}
         />
       ) : (

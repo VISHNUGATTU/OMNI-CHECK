@@ -2,10 +2,11 @@ import React, { createContext, useCallback, useContext, useEffect, useState } fr
 import {
   COMPLIANCE_TOKEN_KEY,
   HR_TOKEN_KEY,
+  CANDIDATE_TOKEN_KEY,
   getAuthSession,
   getStoredTokens,
   loginWithGoogle,
-  unlockHrPortal,
+  unlockPortal,
 } from '../services/api';
 
 const AuthContext = createContext(null);
@@ -16,8 +17,11 @@ export function AuthProvider({ children }) {
   const [complianceQuota, setComplianceQuota] = useState(null);
   const [hrAuthenticated, setHrAuthenticated] = useState(false);
   const [hrUser, setHrUser] = useState(null);
+  const [candidateAuthenticated, setCandidateAuthenticated] = useState(false);
+  const [candidateUser, setCandidateUser] = useState(null);
   const [serverGoogleClientId, setServerGoogleClientId] = useState(null);
   const [hrPasscodeConfigured, setHrPasscodeConfigured] = useState(true);
+  const [emailConfigured, setEmailConfigured] = useState(false);
 
   const refreshSession = useCallback(async () => {
     try {
@@ -27,16 +31,22 @@ export function AuthProvider({ children }) {
       setComplianceQuota(data.complianceQuota || null);
       setHrAuthenticated(Boolean(data.hrAuthenticated));
       setHrUser(data.hrAuthenticated ? data.hrUser : null);
+      setCandidateAuthenticated(Boolean(data.candidateAuthenticated));
+      setCandidateUser(data.candidateAuthenticated ? data.candidateUser : null);
       setServerGoogleClientId(data.config?.googleClientId || null);
       setHrPasscodeConfigured(data.config?.hrPasscodeConfigured !== false);
+      setEmailConfigured(Boolean(data.config?.emailConfigured));
 
       // Clear any expired/invalid local tokens cleanly
-      const { complianceToken, hrToken } = getStoredTokens();
+      const { complianceToken, hrToken, candidateToken } = getStoredTokens();
       if (complianceToken && !data.complianceAuthenticated) {
         localStorage.removeItem(COMPLIANCE_TOKEN_KEY);
       }
       if (hrToken && !data.hrAuthenticated) {
         localStorage.removeItem(HR_TOKEN_KEY);
+      }
+      if (candidateToken && !data.candidateAuthenticated) {
+        localStorage.removeItem(CANDIDATE_TOKEN_KEY);
       }
     } catch {
       // Preserve offline gracefully without crashing the UI
@@ -58,20 +68,35 @@ export function AuthProvider({ children }) {
     return res.data;
   }, []);
 
-  const unlockHr = useCallback(async (passcode) => {
-    const res = await unlockHrPortal(passcode);
-    const { token, user } = res.data;
-    localStorage.setItem(HR_TOKEN_KEY, token);
-    setHrAuthenticated(true);
-    setHrUser(user);
-    setComplianceQuota({
-      used: 0,
-      limit: null,
-      remaining: null,
-      canRun: true,
-      unlimited: true,
-      isPaid: true,
-    });
+  // Unified dual-passcode unlock: strictly separates HR and Candidate sessions to eliminate clashes
+  const unlockWithPasscode = useCallback(async (passcode) => {
+    const res = await unlockPortal(passcode);
+    const { portal, token, user } = res.data;
+
+    if (portal === 'hr') {
+      localStorage.setItem(HR_TOKEN_KEY, token);
+      localStorage.removeItem(CANDIDATE_TOKEN_KEY);
+      setHrAuthenticated(true);
+      setHrUser(user);
+      setCandidateAuthenticated(false);
+      setCandidateUser(null);
+      setComplianceQuota({
+        used: 0,
+        limit: null,
+        remaining: null,
+        canRun: true,
+        unlimited: true,
+        isPaid: true,
+      });
+    } else if (portal === 'candidate') {
+      localStorage.setItem(CANDIDATE_TOKEN_KEY, token);
+      localStorage.removeItem(HR_TOKEN_KEY);
+      setCandidateAuthenticated(true);
+      setCandidateUser(user);
+      setHrAuthenticated(false);
+      setHrUser(null);
+    }
+
     return res.data;
   }, []);
 
@@ -90,15 +115,24 @@ export function AuthProvider({ children }) {
     refreshSession();
   }, [refreshSession]);
 
+  const exitCandidateSession = useCallback(() => {
+    localStorage.removeItem(CANDIDATE_TOKEN_KEY);
+    setCandidateAuthenticated(false);
+    setCandidateUser(null);
+  }, []);
+
   const signOutAll = useCallback(() => {
     localStorage.removeItem(COMPLIANCE_TOKEN_KEY);
     localStorage.removeItem(HR_TOKEN_KEY);
+    localStorage.removeItem(CANDIDATE_TOKEN_KEY);
     localStorage.removeItem('omnicheck_session');
     sessionStorage.removeItem('omnicheck_session');
     setComplianceUser(null);
     setComplianceQuota(null);
     setHrAuthenticated(false);
     setHrUser(null);
+    setCandidateAuthenticated(false);
+    setCandidateUser(null);
   }, []);
 
   const updateQuota = useCallback((nextQuota) => {
@@ -106,7 +140,9 @@ export function AuthProvider({ children }) {
   }, []);
 
   const activeUser = hrAuthenticated
-    ? hrUser || { name: 'HR Portal Admin', email: 'hr-admin@omnicheck.ai', roleLabel: 'HR Portal Admin' }
+    ? hrUser || { name: 'HR Admin', email: 'hr-admin@omnicheck.ai', roleLabel: 'HR Admin' }
+    : candidateAuthenticated
+    ? candidateUser || { name: 'Candidate', email: '', roleLabel: 'Candidate' }
     : complianceUser;
 
   const googleClientId =
@@ -121,14 +157,20 @@ export function AuthProvider({ children }) {
         complianceQuota,
         hrAuthenticated,
         hrUser,
+        candidateAuthenticated,
+        candidateUser,
         activeUser,
         canAccessCompliance: Boolean(complianceUser || hrAuthenticated),
+        canAccessCandidatePortal: Boolean(candidateAuthenticated || hrAuthenticated),
         googleClientId,
         hrPasscodeConfigured,
+        emailConfigured,
         signInGoogle,
-        unlockHr,
+        unlockWithPasscode,
+        unlockHr: unlockWithPasscode,
         signOutCompliance,
         lockHrPortal,
+        exitCandidateSession,
         signOutAll,
         refreshSession,
         updateQuota,

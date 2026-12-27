@@ -8,8 +8,21 @@ import {
   Video,
   ShieldAlert,
   Radar,
+  Mail,
+  Copy,
+  Check,
+  KeyRound,
+  CheckCircle2,
+  AlertCircle,
 } from 'lucide-react';
-import { getJobs, createJob, enrollCandidate, uploadResume, getCandidates } from '../services/api';
+import {
+  getJobs,
+  createJob,
+  enrollCandidate,
+  uploadResume,
+  getCandidates,
+  resendCandidateInvite,
+} from '../services/api';
 import { OmniCheckLoader, OmniCheckMiniLoader } from '../components/brand/OmniCheckBrand';
 
 export default function HRSuite() {
@@ -19,25 +32,21 @@ export default function HRSuite() {
   const [candidates, setCandidates] = useState([]);
   const [loading, setLoading] = useState(true);
 
-  const [jobTitle, setJobTitle] = useState('Senior Backend & Distributed Systems Engineer');
+  const [jobTitle, setJobTitle] = useState('');
   const [department, setDepartment] = useState('Engineering');
-  const [jdText, setJdText] = useState(`We are seeking an experienced Backend Engineer to design scalable distributed architectures.
-Key Responsibilities:
-- Design microservices with Node.js, Python, or Go.
-- Manage PostgreSQL databases and Redis caching.
-- Solve concurrency and latency challenges.
-- Adhere to strict security and CI/CD best practices.`);
+  const [jdText, setJdText] = useState('');
 
-  const [candidateName, setCandidateName] = useState('Afsheen Khan');
-  const [candidateEmail, setCandidateEmail] = useState('afsheen.khan@example.com');
+  const [candidateName, setCandidateName] = useState('');
+  const [candidateEmail, setCandidateEmail] = useState('');
+  const [scheduledFor, setScheduledFor] = useState('');
   const [selectedJobId, setSelectedJobId] = useState('');
-  const [resumeText, setResumeText] = useState(`Afsheen Khan - Senior Software Engineer
-Summary: 5+ years of experience designing high-throughput backend services and cloud architectures.
-Skills: Node.js, Express, MongoDB, PostgreSQL, Redis, Docker, Microservices, React.
-Flagship Project: Distributed Event Processing Pipeline handling 100K msg/sec using Kafka and Redis caching.
-Education: B.Tech in Computer Science.`);
+  const [resumeText, setResumeText] = useState('');
   const [resumeFile, setResumeFile] = useState(null);
   const [submitting, setSubmitting] = useState(false);
+
+  const [issuedBanner, setIssuedBanner] = useState(null);
+  const [copiedCode, setCopiedCode] = useState('');
+  const [resendingId, setResendingId] = useState('');
 
   useEffect(() => {
     fetchData();
@@ -63,6 +72,30 @@ Education: B.Tech in Computer Science.`);
     }
   };
 
+  const handleCopyCode = (code) => {
+    navigator.clipboard.writeText(code);
+    setCopiedCode(code);
+    setTimeout(() => setCopiedCode(''), 2000);
+  };
+
+  const handleResendEmail = async (cand) => {
+    if (!cand.inviteId) return;
+    setResendingId(cand.inviteId);
+    try {
+      const res = await resendCandidateInvite(cand.inviteId);
+      setIssuedBanner({
+        candidateName: cand.employeeName,
+        email: cand.email,
+        passcode: cand.passcode,
+        emailResult: res.data?.emailResult,
+      });
+    } catch (err) {
+      alert(err.response?.data?.error || 'Could not resend passcode email.');
+    } finally {
+      setResendingId('');
+    }
+  };
+
   const handleCreateJob = async (e) => {
     e.preventDefault();
     setSubmitting(true);
@@ -73,7 +106,8 @@ Education: B.Tech in Computer Science.`);
       formData.append('jdText', jdText);
 
       await createJob(formData);
-      alert('Job Requisition created successfully!');
+      setJobTitle('');
+      setJdText('');
       fetchData();
       setActiveTab('candidates');
     } catch (err) {
@@ -92,18 +126,31 @@ Education: B.Tech in Computer Science.`);
         email: candidateEmail,
         jobId: selectedJobId,
         department,
+        scheduledFor,
       });
 
       const newCandId = enrollRes.data?._id || enrollRes.data?.id;
 
-      if (newCandId) {
+      if (newCandId && (resumeText.trim() || resumeFile)) {
         const formData = new FormData();
         formData.append('resumeText', resumeText);
         if (resumeFile) formData.append('resumeFile', resumeFile);
         await uploadResume(newCandId, formData);
       }
 
-      alert('Candidate enrolled and resume analyzed successfully!');
+      setIssuedBanner({
+        candidateName,
+        email: candidateEmail,
+        passcode: enrollRes.data?.passcode || enrollRes.data?.invite?.passcode || '',
+        emailResult: enrollRes.data?.emailResult,
+      });
+
+      setCandidateName('');
+      setCandidateEmail('');
+      setScheduledFor('');
+      setResumeText('');
+      setResumeFile(null);
+
       fetchData();
       setActiveTab('candidates');
     } catch (err) {
@@ -138,7 +185,7 @@ Education: B.Tech in Computer Science.`);
               HR Intelligence &amp; Adaptive Interview Suite
             </h2>
             <p className="text-xs text-stone-500 mt-0.5">
-              Job Requisitions • Resume Entity Extraction • Live Proctoring • 15-Milestone Honeypot Roadmap
+              Job Requisitions • Candidate Scheduling • Auto-Emailed Passcodes • 15-Milestone Honeypot Proctoring
             </p>
           </div>
         </div>
@@ -165,7 +212,7 @@ Education: B.Tech in Computer Science.`);
                 : 'bg-[#FAF9F6] text-stone-700 hover:bg-[#F4F1EA] border border-[#E7E4DC]'
             }`}
           >
-            <UserPlus className="w-3.5 h-3.5" /> Enroll Candidate
+            <UserPlus className="w-3.5 h-3.5" /> Schedule &amp; Enroll
           </button>
           <button
             type="button"
@@ -180,6 +227,50 @@ Education: B.Tech in Computer Science.`);
           </button>
         </div>
       </div>
+
+      {/* Passcode Dispatch Banner */}
+      {issuedBanner?.passcode && (
+        <div className="card p-4 sm:p-5 border-emerald-300 bg-emerald-50/50 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="space-y-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="inline-flex items-center gap-1 font-mono text-[10px] font-bold uppercase px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-900 border border-emerald-300">
+                <CheckCircle2 className="w-3 h-3" /> INTERVIEW SCHEDULED
+              </span>
+              {issuedBanner.emailResult?.sent ? (
+                <span className="inline-flex items-center gap-1 font-mono text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-white text-emerald-800 border border-emerald-200">
+                  <Mail className="w-3 h-3" /> EMAILED TO {issuedBanner.email}
+                </span>
+              ) : (
+                <span className="inline-flex items-center gap-1 font-mono text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-900 border border-amber-200">
+                  <AlertCircle className="w-3 h-3" /> {issuedBanner.emailResult?.reason || 'Share passcode manually'}
+                </span>
+              )}
+            </div>
+            <p className="text-xs sm:text-sm font-bold text-[#141311]">
+              Candidate Passcode ({issuedBanner.candidateName}):{' '}
+              <span className="font-mono px-2.5 py-0.5 rounded-lg bg-white border border-emerald-300 text-emerald-900 tracking-wider">
+                {issuedBanner.passcode}
+              </span>
+            </p>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => handleCopyCode(issuedBanner.passcode)}
+            className="btn-secondary text-xs px-3.5 py-2 shrink-0"
+          >
+            {copiedCode === issuedBanner.passcode ? (
+              <>
+                <Check className="w-3.5 h-3.5 text-emerald-600" /> Copied
+              </>
+            ) : (
+              <>
+                <Copy className="w-3.5 h-3.5" /> Copy Passcode
+              </>
+            )}
+          </button>
+        </div>
+      )}
 
       {/* TAB 1: CANDIDATE PIPELINE */}
       {activeTab === 'candidates' && (
@@ -197,6 +288,11 @@ Education: B.Tech in Computer Science.`);
                         {cand.employeeName}
                       </h3>
                       <p className="text-xs text-stone-500 truncate">{cand.jobRoleTitle}</p>
+                      {cand.email && (
+                        <p className="text-[11px] font-mono text-stone-400 truncate mt-0.5">
+                          {cand.email}
+                        </p>
+                      )}
                     </div>
                     <span
                       className={`font-mono text-[10px] px-2.5 py-0.5 rounded-full font-bold uppercase border shrink-0 ${
@@ -210,6 +306,42 @@ Education: B.Tech in Computer Science.`);
                       {cand.status}
                     </span>
                   </div>
+
+                  {cand.passcode && (
+                    <div className="p-2.5 rounded-xl bg-[#FAF9F6] border border-[#E7E4DC] flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-1.5 min-w-0">
+                        <KeyRound className="w-3.5 h-3.5 text-emerald-700 shrink-0" />
+                        <span className="font-mono text-xs font-extrabold text-[#141311] tracking-wider truncate">
+                          {cand.passcode}
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-1 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => handleCopyCode(cand.passcode)}
+                          className="p-1.5 rounded-lg bg-white hover:bg-emerald-50 border border-[#E7E4DC] text-stone-600 hover:text-emerald-800 cursor-pointer"
+                          title="Copy candidate passcode"
+                        >
+                          {copiedCode === cand.passcode ? (
+                            <Check className="w-3 h-3 text-emerald-600" />
+                          ) : (
+                            <Copy className="w-3 h-3" />
+                          )}
+                        </button>
+                        {cand.inviteId && cand.email && (
+                          <button
+                            type="button"
+                            disabled={resendingId === cand.inviteId}
+                            onClick={() => handleResendEmail(cand)}
+                            className="p-1.5 rounded-lg bg-white hover:bg-emerald-50 border border-[#E7E4DC] text-stone-600 hover:text-emerald-800 cursor-pointer disabled:opacity-50"
+                            title="Resend passcode email"
+                          >
+                            <Mail className="w-3 h-3" />
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  )}
 
                   {cand.skills && cand.skills.length > 0 && (
                     <div className="flex flex-wrap gap-1.5">
@@ -246,17 +378,17 @@ Education: B.Tech in Computer Science.`);
                   <button
                     type="button"
                     onClick={() => navigate(`/interview/${candId}`)}
-                    className="btn-primary py-2 px-3 text-xs"
+                    className="btn-secondary py-2 px-3 text-xs"
                   >
-                    <Video className="w-3.5 h-3.5" /> Launch
+                    <Video className="w-3.5 h-3.5 text-emerald-700" /> Preview
                   </button>
                   {hasReport ? (
                     <button
                       type="button"
                       onClick={() => navigate(`/report/${candId}`)}
-                      className="btn-secondary py-2 px-3 text-xs"
+                      className="btn-primary py-2 px-3 text-xs"
                     >
-                      <FileText className="w-3.5 h-3.5 text-emerald-700" /> Dossier
+                      <FileText className="w-3.5 h-3.5" /> Dossier
                     </button>
                   ) : (
                     <button
@@ -275,28 +407,28 @@ Education: B.Tech in Computer Science.`);
           {candidates.length === 0 && (
             <div className="col-span-full card p-12 text-center text-stone-500 border-dashed border-2 border-[#D6D1C4] space-y-3">
               <p className="text-sm font-medium text-stone-600">
-                No candidates enrolled yet. Click &ldquo;Enroll Candidate&rdquo; to ingest a resume and launch a live interview.
+                No candidates scheduled yet. Enroll a candidate to automatically generate and email their private interview passcode.
               </p>
               <button
                 type="button"
                 onClick={() => setActiveTab('enroll')}
                 className="btn-primary text-xs px-5 py-2.5"
               >
-                <UserPlus className="w-3.5 h-3.5" /> Enroll First Candidate
+                <UserPlus className="w-3.5 h-3.5" /> Schedule First Candidate
               </button>
             </div>
           )}
         </div>
       )}
 
-      {/* TAB 2: ENROLL CANDIDATE */}
+      {/* TAB 2: SCHEDULE & ENROLL CANDIDATE */}
       {activeTab === 'enroll' && (
         <div className="max-w-2xl mx-auto card p-6 sm:p-8 space-y-5">
           {submitting ? (
             <OmniCheckLoader
               accent="amber"
-              label="ENROLLING & ANALYZING RESUME..."
-              sublabel="Extracting verified technical skills and preparing 15-milestone interview context."
+              label="SCHEDULING & EMAILING CANDIDATE PASSCODE..."
+              sublabel="Extracting verified skills, creating candidate passcode, and dispatching email."
             />
           ) : (
             <>
@@ -304,10 +436,10 @@ Education: B.Tech in Computer Science.`);
                 <Radar className="w-5 h-5 text-emerald-700" />
                 <div>
                   <h3 className="font-display text-lg font-bold text-[#141311]">
-                    Enroll Candidate &amp; Resume Ingestion
+                    Schedule Interview &amp; Email Candidate Passcode
                   </h3>
                   <p className="text-xs text-stone-500">
-                    Automatically extracts skills and primes the live proctored interview engine.
+                    Automatically creates a unique candidate passcode and sends it to the candidate&apos;s email.
                   </p>
                 </div>
               </div>
@@ -315,19 +447,22 @@ Education: B.Tech in Computer Science.`);
               <form onSubmit={handleEnrollCandidate} className="space-y-4">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
-                    <label className="field-label">Full Name</label>
+                    <label className="field-label">Full Name *</label>
                     <input
                       type="text"
                       required
+                      placeholder="e.g. Rohan Verma"
                       value={candidateName}
                       onChange={(e) => setCandidateName(e.target.value)}
                       className="field"
                     />
                   </div>
                   <div>
-                    <label className="field-label">Email Address</label>
+                    <label className="field-label">Candidate Email * (Passcode Sent Here)</label>
                     <input
                       type="email"
+                      required
+                      placeholder="candidate@gmail.com"
                       value={candidateEmail}
                       onChange={(e) => setCandidateEmail(e.target.value)}
                       className="field"
@@ -335,19 +470,31 @@ Education: B.Tech in Computer Science.`);
                   </div>
                 </div>
 
-                <div>
-                  <label className="field-label">Target Job Requisition</label>
-                  <select
-                    value={selectedJobId}
-                    onChange={(e) => setSelectedJobId(e.target.value)}
-                    className="field"
-                  >
-                    {jobs.map((j) => (
-                      <option key={j._id || j.id} value={j._id || j.id}>
-                        {j.title} ({j.department})
-                      </option>
-                    ))}
-                  </select>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <label className="field-label">Target Job Requisition</label>
+                    <select
+                      value={selectedJobId}
+                      onChange={(e) => setSelectedJobId(e.target.value)}
+                      className="field"
+                    >
+                      <option value="">General Software Engineer</option>
+                      {jobs.map((j) => (
+                        <option key={j._id || j.id} value={j._id || j.id}>
+                          {j.title} ({j.department})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="field-label">Scheduled Date &amp; Time (Optional)</label>
+                    <input
+                      type="datetime-local"
+                      value={scheduledFor}
+                      onChange={(e) => setScheduledFor(e.target.value)}
+                      className="field"
+                    />
+                  </div>
                 </div>
 
                 <div>
@@ -364,13 +511,13 @@ Education: B.Tech in Computer Science.`);
                     rows={5}
                     value={resumeText}
                     onChange={(e) => setResumeText(e.target.value)}
-                    placeholder="Or paste candidate resume text here..."
+                    placeholder="Upload a PDF above or paste candidate resume highlights..."
                     className="field font-mono text-xs"
                   />
                 </div>
 
                 <button type="submit" className="btn-primary btn-primary-shimmer w-full py-3.5">
-                  Enroll Candidate &amp; Extract Skills
+                  Schedule Interview &amp; Email Candidate Passcode
                 </button>
               </form>
             </>
@@ -392,6 +539,7 @@ Education: B.Tech in Computer Science.`);
                 <input
                   type="text"
                   required
+                  placeholder="e.g. Senior Backend & Distributed Systems Engineer"
                   value={jobTitle}
                   onChange={(e) => setJobTitle(e.target.value)}
                   className="field"
@@ -413,6 +561,7 @@ Education: B.Tech in Computer Science.`);
                 <textarea
                   rows={6}
                   required
+                  placeholder="Paste key responsibilities, required stack, and experience criteria..."
                   value={jdText}
                   onChange={(e) => setJdText(e.target.value)}
                   className="field font-mono text-xs"

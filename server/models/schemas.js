@@ -98,9 +98,40 @@ const CandidateAssessmentSchema = new mongoose.Schema({
     scoreOutOf10: Number,
     critique: String
   }],
+  passcode: { type: String, default: '' },
+  inviteId: { type: String, default: '' },
   pdfReportPath: String,
   createdAt: { type: Date, default: Date.now },
   updatedAt: { type: Date, default: Date.now }
+});
+
+// --- Candidate Scheduled Test Invite Schema (Unique Per-Candidate Passcode) ---
+const CandidateInviteSchema = new mongoose.Schema({
+  passcode: { type: String, required: true, index: true },
+  candidateName: { type: String, required: true },
+  candidateEmail: { type: String, required: true, index: true },
+  employeeId: { type: String, default: '' },
+  role: { type: String, default: 'Software Engineer' },
+  department: { type: String, default: 'Engineering' },
+  portalType: { type: String, enum: ['assessment', 'interview'], default: 'assessment' },
+  candidateId: { type: String, default: '' },
+  jobId: { type: String, default: '' },
+  mode: { type: String, default: 'hiring' },
+  scheduledFor: { type: String, default: '' },
+  notes: { type: String, default: '' },
+  emailSent: { type: Boolean, default: false },
+  emailProvider: { type: String, default: '' },
+  emailError: { type: String, default: '' },
+  emailSentAt: { type: Date },
+  status: {
+    type: String,
+    enum: ['Scheduled', 'Active', 'Completed', 'Revoked'],
+    default: 'Scheduled',
+  },
+  usedAt: { type: Date },
+  completedAt: { type: Date },
+  createdAt: { type: Date, default: Date.now },
+  updatedAt: { type: Date, default: Date.now },
 });
 
 // --- Activity Log Schema ---
@@ -127,12 +158,18 @@ const ComplianceUsageSchema = new mongoose.Schema({
   updatedAt: { type: Date, default: Date.now }
 });
 
-let MongooseInvestigation, MongooseJob, MongooseCandidate, MongooseActivityLog, MongooseComplianceUsage;
+let MongooseInvestigation,
+  MongooseJob,
+  MongooseCandidate,
+  MongooseCandidateInvite,
+  MongooseActivityLog,
+  MongooseComplianceUsage;
 
 try {
   MongooseInvestigation = mongoose.model('Investigation', InvestigationSchema);
   MongooseJob = mongoose.model('JobRequirement', JobRequirementSchema);
   MongooseCandidate = mongoose.model('CandidateAssessment', CandidateAssessmentSchema);
+  MongooseCandidateInvite = mongoose.model('CandidateInvite', CandidateInviteSchema);
   MongooseActivityLog = mongoose.model('ActivityLog', ActivityLogSchema);
   MongooseComplianceUsage = mongoose.model('ComplianceUsage', ComplianceUsageSchema);
 } catch (e) {
@@ -140,6 +177,7 @@ try {
   MongooseInvestigation = mongoose.model('Investigation');
   MongooseJob = mongoose.model('JobRequirement');
   MongooseCandidate = mongoose.model('CandidateAssessment');
+  MongooseCandidateInvite = mongoose.model('CandidateInvite');
   MongooseActivityLog = mongoose.model('ActivityLog');
   MongooseComplianceUsage = mongoose.model('ComplianceUsage');
 }
@@ -148,6 +186,7 @@ module.exports = {
   Investigation: new ResilientCollection('investigations', MongooseInvestigation),
   JobRequirement: new ResilientCollection('jobs', MongooseJob),
   CandidateAssessment: new ResilientCollection('candidates', MongooseCandidate),
+  CandidateInvite: new ResilientCollection('candidateInvites', MongooseCandidateInvite),
   ActivityLog: new ResilientCollection('activityLogs', MongooseActivityLog),
   ComplianceUsage: new ResilientCollection('complianceUsages', MongooseComplianceUsage)
 };
