@@ -10,7 +10,8 @@ const defaultLocalDb = {
   jobs: [],
   candidates: [],
   activityLogs: [],
-  documents: []
+  documents: [],
+  complianceUsages: []
 };
 
 function readLocalDb() {

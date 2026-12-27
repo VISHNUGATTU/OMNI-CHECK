@@ -1,5 +1,6 @@
-import React, { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import React, { useEffect, useRef, useState } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { useAuth } from '../context/AuthContext';
 import {
   OmniCheckLogo,
   OmniCheckWordmark,
@@ -7,138 +8,123 @@ import {
 } from '../components/brand/OmniCheckBrand';
 import OmniCheckVisualScenes from '../components/brand/OmniCheckVisualScenes';
 import KineticHeroCanvas from '../components/ui/KineticHeroCanvas';
-import { AnimatedPanel, TiltSpotlightCard } from '../components/ui/MotionPrimitives';
+import { TiltSpotlightCard } from '../components/ui/MotionPrimitives';
+import ContactAccessBox from '../components/auth/ContactAccessBox';
 import {
-  ArrowRight,
   ArrowLeft,
-  Mail,
-  Lock,
-  Eye,
-  EyeOff,
+  ArrowRight,
   ShieldCheck,
-  Users,
-  Terminal,
-  CheckCircle2,
   GitBranch,
-  Radar,
-  Zap,
+  CheckCircle2,
+  Lock,
+  AlertCircle,
 } from 'lucide-react';
-
-const AUTH_ROLES = [
-  {
-    id: 'hr',
-    label: 'Enterprise HR',
-    shortLabel: 'HR Admin',
-    visualTab: 'Unified OS',
-    accent: 'emerald',
-    targetRoute: '/platform',
-    image: '/images/hero-enterprise.jpg',
-    imageAlt: 'Enterprise teams collaborating across OMNI-CHECK HR and Compliance',
-    photoTag: 'UNIFIED ENTERPRISE WORKSPACE',
-    title: 'One Control Kernel for Compliance & Talent.',
-    highlights: [
-      { label: 'Kleene Policy Audits', icon: ShieldCheck },
-      { label: '15-Milestone Proctoring', icon: Radar },
-      { label: '0.0s ReadyQueue Tests', icon: Zap },
-    ],
-    emailPlaceholder: 'hr.director@enterprise.com',
-    defaultName: 'Enterprise HR Admin',
-  },
-  {
-    id: 'auditor',
-    label: 'Compliance Auditor',
-    shortLabel: 'Auditor',
-    visualTab: 'Compliance Graph',
-    accent: 'amber',
-    targetRoute: '/compliance',
-    image: '/images/module-compliance.jpg',
-    imageAlt: 'Policy contract compliance review and deterministic rule audit',
-    photoTag: '3-VALUED KLEENE AUDIT LAB',
-    title: 'Policies Compiled Into Provable Evidence Graphs.',
-    highlights: [
-      { label: '3-Valued Logic {T, F, U}', icon: ShieldCheck },
-      { label: 'W3C PROV-O Lineage', icon: GitBranch },
-      { label: '0% Hallucinated Verdicts', icon: CheckCircle2 },
-    ],
-    emailPlaceholder: 'compliance.lead@enterprise.com',
-    defaultName: 'Chief Compliance Auditor',
-  },
-  {
-    id: 'candidate',
-    label: 'Candidate / Employee',
-    shortLabel: 'Candidate',
-    visualTab: 'Zero-Wait Talent',
-    accent: 'forest',
-    targetRoute: '/employee',
-    image: '/images/module-assessment.jpg',
-    imageAlt: 'Minimalist bright engineering desk running zero-wait coding assessments',
-    photoTag: '0.0s READYQUEUE CODING STUDIO',
-    title: 'Resume-Grounded Assessments at Zero Latency.',
-    highlights: [
-      { label: '4 Questions Pre-Warmed', icon: Terminal },
-      { label: 'Isolated Topic Threads', icon: ShieldCheck },
-      { label: 'Interactive Coding MCQs', icon: Users },
-    ],
-    emailPlaceholder: 'candidate@domain.com',
-    defaultName: 'Verified Candidate',
-  },
-];
 
 export default function LoginPage() {
   const navigate = useNavigate();
-  const [roleIdx, setRoleIdx] = useState(0);
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [showPassword, setShowPassword] = useState(false);
-  const [remember, setRemember] = useState(true);
-  const [authenticating, setAuthenticating] = useState(false);
+  const location = useLocation();
+  const {
+    loading: sessionLoading,
+    canAccessCompliance,
+    complianceUser,
+    complianceQuota,
+    hrAuthenticated,
+    googleClientId,
+    signInGoogle,
+  } = useAuth();
 
-  const activeRole = AUTH_ROLES[roleIdx] || AUTH_ROLES[0];
+  const googleBtnRef = useRef(null);
+  const [signingIn, setSigningIn] = useState(false);
+  const [errorMsg, setErrorMsg] = useState('');
+  const [gsiReady, setGsiReady] = useState(false);
 
-  const completeSignIn = (customEmail) => {
-    setAuthenticating(true);
-    const chosenEmail = (customEmail || email || activeRole.emailPlaceholder).trim();
-    const displayName = chosenEmail.includes('@')
-      ? chosenEmail
-          .split('@')[0]
-          .replace(/[._-]+/g, ' ')
-          .replace(/\b\w/g, (c) => c.toUpperCase())
-      : activeRole.defaultName;
+  const redirectTarget = location.state?.from || '/compliance';
 
-    try {
-      const storage = remember ? localStorage : sessionStorage;
-      storage.setItem(
-        'omnicheck_session',
-        JSON.stringify({
-          name: displayName,
-          email: chosenEmail,
-          role: activeRole.id,
-          roleLabel: activeRole.label,
-          authenticatedAt: new Date().toISOString(),
-        })
-      );
-    } catch {
-      // ignore storage quota errors
+  // If user is already authenticated for Compliance, take them directly to /compliance
+  useEffect(() => {
+    if (!sessionLoading && canAccessCompliance) {
+      navigate(redirectTarget, { replace: true });
+    }
+  }, [sessionLoading, canAccessCompliance, navigate, redirectTarget]);
+
+  // Mount official Google Identity Services (Sign In With Google) button
+  useEffect(() => {
+    if (!googleClientId || canAccessCompliance) return undefined;
+
+    let cancelled = false;
+    let pollCount = 0;
+
+    const handleCredentialResponse = async (response) => {
+      if (!response?.credential) {
+        setErrorMsg('Google sign-in did not return a valid credential. Please try again.');
+        return;
+      }
+      setErrorMsg('');
+      setSigningIn(true);
+      try {
+        await signInGoogle({ credential: response.credential });
+        navigate('/compliance', { replace: true });
+      } catch (err) {
+        setErrorMsg(
+          err.response?.data?.message ||
+            err.message ||
+            'Google verification failed. Please try again.'
+        );
+        setSigningIn(false);
+      }
+    };
+
+    const tryInitGoogle = () => {
+      if (cancelled) return true;
+      const gsi = window.google?.accounts?.id;
+      if (!gsi || !googleBtnRef.current) return false;
+
+      gsi.initialize({
+        client_id: googleClientId,
+        callback: handleCredentialResponse,
+        auto_select: false,
+        cancel_on_tap_outside: true,
+      });
+
+      googleBtnRef.current.innerHTML = '';
+      gsi.renderButton(googleBtnRef.current, {
+        type: 'standard',
+        theme: 'outline',
+        size: 'large',
+        shape: 'pill',
+        text: 'signin_with',
+        width: Math.min(360, Math.max(260, googleBtnRef.current.offsetWidth || 340)),
+      });
+      setGsiReady(true);
+      return true;
+    };
+
+    if (!tryInitGoogle()) {
+      const interval = setInterval(() => {
+        pollCount += 1;
+        if (tryInitGoogle() || pollCount > 40) {
+          clearInterval(interval);
+        }
+      }, 200);
+      return () => {
+        cancelled = true;
+        clearInterval(interval);
+      };
     }
 
-    setTimeout(() => {
-      navigate(activeRole.targetRoute);
-    }, 750);
-  };
+    return () => {
+      cancelled = true;
+    };
+  }, [googleClientId, canAccessCompliance, signInGoogle, navigate]);
 
-  const handleSubmit = (e) => {
-    e.preventDefault();
-    completeSignIn(email);
-  };
-
-  if (authenticating) {
+  if (sessionLoading || signingIn) {
     return (
       <OmniCheckLoader
         fullScreen
         size="lg"
-        accent={activeRole.accent}
-        label={`AUTHENTICATING ${activeRole.shortLabel.toUpperCase()} SESSION...`}
-        sublabel="Initializing encrypted role scope and synchronizing OMNI-CHECK telemetry."
+        accent="emerald"
+        label={signingIn ? 'VERIFYING GOOGLE ACCOUNT...' : 'CHECKING SESSION...'}
+        sublabel="Preparing your open-source OMNI-CHECK Compliance workspace."
       />
     );
   }
@@ -146,26 +132,13 @@ export default function LoginPage() {
   return (
     <div className="min-h-screen grid grid-cols-1 lg:grid-cols-12 bg-[#FAF9F6]">
       {/* ========================================================= */}
-      {/* LEFT STAGE: INTERACTIVE VISUAL ARCHITECTURE SHOWCASE      */}
+      {/* LEFT STAGE: OPEN-SOURCE COMPLIANCE VISUAL PREVIEW         */}
       {/* ========================================================= */}
-      <section className="lg:col-span-7 xl:col-span-7 light-hero border-b lg:border-b-0 lg:border-r border-[#E7E4DC] relative overflow-hidden flex flex-col justify-between p-6 sm:p-8 lg:p-10 xl:p-12">
-        <KineticHeroCanvas className="absolute inset-0 w-full h-full opacity-80" density={24} />
+      <section className="lg:col-span-7 light-hero border-b lg:border-b-0 lg:border-r border-[#E7E4DC] relative overflow-hidden flex flex-col justify-between p-6 sm:p-8 lg:p-10 xl:p-12">
+        <KineticHeroCanvas className="absolute inset-0 w-full h-full opacity-80" density={22} />
         <div className="absolute inset-0 dot-grid-light opacity-40 pointer-events-none" />
-        <div
-          className="pointer-events-none absolute -top-24 -left-24 h-80 w-80 rounded-full blur-3xl animate-floatSlow"
-          style={{
-            background: 'radial-gradient(circle, rgba(16, 185, 129, 0.14) 0%, transparent 72%)',
-          }}
-        />
-        <div
-          className="pointer-events-none absolute -bottom-24 right-0 h-80 w-80 rounded-full blur-3xl animate-floatSlow"
-          style={{
-            animationDelay: '3s',
-            background: 'radial-gradient(circle, rgba(245, 158, 11, 0.14) 0%, transparent 72%)',
-          }}
-        />
 
-        {/* Crisp Single-Line Top Bar */}
+        {/* Single-Line Top Navigation */}
         <div className="relative z-10 flex items-center justify-between gap-4">
           <OmniCheckWordmark to="/" size="md" />
           <Link
@@ -177,50 +150,23 @@ export default function LoginPage() {
           </Link>
         </div>
 
-        {/* Center Visual Illustration Stage */}
+        {/* Visual Compliance Illustration */}
         <div className="relative z-10 my-8 lg:my-auto space-y-5 max-w-2xl mx-auto w-full">
-          {/* Interactive Scene Switcher Pills synced with Auth Role */}
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="inline-flex items-center gap-1 p-1 rounded-full bg-white border border-[#E7E4DC] shadow-2xs">
-              {AUTH_ROLES.map((r, idx) => (
-                <button
-                  key={r.id}
-                  type="button"
-                  onClick={() => setRoleIdx(idx)}
-                  className={`h-8 px-3.5 rounded-full text-xs font-semibold transition-all cursor-pointer whitespace-nowrap ${
-                    roleIdx === idx
-                      ? 'bg-[#141311] text-white shadow-2xs'
-                      : 'text-stone-600 hover:text-[#141311]'
-                  }`}
-                >
-                  {r.visualTab}
-                </button>
-              ))}
-            </div>
-
-            <span className="hidden sm:inline-flex items-center gap-1.5 font-mono text-[10.5px] font-bold uppercase tracking-wider text-emerald-800">
-              <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
-              LIVE VISUAL DIAGRAM
-            </span>
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white border border-emerald-200 font-mono text-[10.5px] font-bold uppercase tracking-wider text-emerald-800 shadow-2xs">
+            <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
+            <span>OPEN-SOURCE COMPLIANCE AUDIT • 1 FREE TRIAL</span>
           </div>
 
-          {/* Elevated 3D Tilt Visual Stage: Real Editorial Studio Photo + Live Animated Architecture */}
           <TiltSpotlightCard
             maxTilt={3}
             className="rounded-3xl bg-white border border-[#E7E4DC] shadow-lift overflow-hidden"
           >
-            {/* Photographic Editorial Preview Header */}
             <div className="relative h-36 sm:h-40 w-full overflow-hidden border-b border-[#E7E4DC]">
-              {AUTH_ROLES.map((r, idx) => (
-                <img
-                  key={r.id}
-                  src={r.image}
-                  alt={r.imageAlt}
-                  className={`absolute inset-0 w-full h-full object-cover transition-all duration-700 ${
-                    idx === roleIdx ? 'opacity-100 scale-100 animate-kenBurns' : 'opacity-0 scale-105'
-                  }`}
-                />
-              ))}
+              <img
+                src="/images/module-compliance.jpg"
+                alt="Policy contract compliance audit in sunlit workspace"
+                className="w-full h-full object-cover animate-kenBurns"
+              />
               <div className="absolute inset-0 bg-gradient-to-t from-[#141311]/70 via-[#141311]/15 to-transparent" />
               <div
                 aria-hidden="true"
@@ -232,31 +178,30 @@ export default function LoginPage() {
               />
               <div className="absolute bottom-3 left-4 right-4 flex items-center justify-between gap-2">
                 <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/95 backdrop-blur-md font-mono text-[9.5px] font-bold uppercase tracking-wider text-emerald-800 shadow-sm">
-                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-600 animate-pulse" />
-                  {activeRole.photoTag}
+                  3-VALUED KLEENE AUDIT ENGINE
                 </span>
                 <span className="px-2.5 py-1 rounded-full bg-[#141311]/85 text-amber-300 font-mono text-[9.5px] font-bold">
-                  LIVE TELEMETRY
+                  W3C PROV-O
                 </span>
               </div>
             </div>
 
-            {/* Interactive Animated Vector Architecture Diagram */}
             <div className="p-3 sm:p-4 bg-white">
-              <AnimatedPanel panelKey={activeRole.id}>
-                <OmniCheckVisualScenes scene={activeRole.id} />
-              </AnimatedPanel>
+              <OmniCheckVisualScenes scene="auditor" />
             </div>
           </TiltSpotlightCard>
 
-          {/* Concise Visual Caption + 3 Crisp Feature Chips (No Wall of Text) */}
-          <AnimatedPanel panelKey={`cap-${activeRole.id}`} className="space-y-3">
+          <div className="space-y-3">
             <h1 className="font-display font-extrabold text-xl sm:text-2xl text-[#141311] tracking-tight">
-              {activeRole.title}
+              Test Deterministic Compliance Auditing Free With Google.
             </h1>
 
             <div className="flex flex-wrap items-center gap-2.5">
-              {activeRole.highlights.map((item) => {
+              {[
+                { label: '1 Free Full Audit Included', icon: CheckCircle2 },
+                { label: '3-Valued Logic {T, F, U}', icon: ShieldCheck },
+                { label: 'W3C PROV-O Lineage Graph', icon: GitBranch },
+              ].map((item) => {
                 const Icon = item.icon;
                 return (
                   <span
@@ -269,175 +214,131 @@ export default function LoginPage() {
                 );
               })}
             </div>
-          </AnimatedPanel>
+          </div>
         </div>
 
-        {/* Bottom Live Operational Strip */}
         <div className="relative z-10 pt-5 border-t border-[#E7E4DC] flex flex-wrap items-center justify-between gap-3 font-mono text-[10.5px] text-stone-500">
           <span className="inline-flex items-center gap-2 text-emerald-800 font-semibold">
             <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
-            ORCHESTRATED MULTI-AGENT CONTROL KERNEL
+            OPEN-SOURCE COMPLIANCE GATEWAY
           </span>
-          <span>TLS 1.3 • W3C PROV-O • 3-VALUED LOGIC</span>
+          <span>GOOGLE OAUTH 2.0 • 1 FREE AUDIT / ACCOUNT</span>
         </div>
       </section>
 
       {/* ========================================================= */}
-      {/* RIGHT STAGE: CRISP WHITE AUTH CARD ON #FAF9F6 CANVAS      */}
+      {/* RIGHT STAGE: GOOGLE SIGN-IN CARD                          */}
       {/* ========================================================= */}
-      <section className="lg:col-span-5 xl:col-span-5 flex items-center justify-center p-6 sm:p-10 lg:p-12 bg-[#FAF9F6] relative">
+      <section className="lg:col-span-5 flex items-center justify-center p-6 sm:p-10 lg:p-12 bg-[#FAF9F6]">
         <div className="w-full max-w-md card shadow-lift overflow-hidden">
-          {/* Top Emerald-to-Gold Aura Bar */}
           <div className="h-1.5 w-full bg-gradient-to-r from-[#141311] via-[#059669] to-[#D97706]" />
 
           <div className="p-7 sm:p-9 space-y-6">
-            {/* Compact Animated Company Mark Header */}
+            {/* Brand Header */}
             <div className="flex items-center gap-3.5">
               <div className="h-12 w-12 rounded-2xl bg-[#FAF9F6] border border-[#E7E4DC] flex items-center justify-center shrink-0">
                 <OmniCheckLogo size={34} animated />
               </div>
               <div>
                 <h2 className="font-display font-extrabold text-2xl text-[#141311] leading-tight">
-                  Sign in to OMNI-CHECK
+                  Sign in with Google
                 </h2>
                 <p className="text-xs text-stone-500 mt-0.5">
-                  Choose your role to enter your tailored workspace.
+                  Instant access to the open-source Compliance Kernel.
                 </p>
               </div>
             </div>
 
-            {/* Animated Sliding Segmented Role Switcher */}
-            <div
-              className="relative grid grid-cols-3 p-1 rounded-xl bg-[#F4F1EA] border border-[#E7E4DC]"
-              role="tablist"
-              aria-label="Select Workspace Role"
-            >
-              <div
-                className="absolute top-1 bottom-1 left-1 rounded-lg bg-white shadow-card border border-[#E7E4DC] transition-transform duration-300 ease-out"
-                style={{
-                  width: 'calc((100% - 8px) / 3)',
-                  transform: `translateX(${roleIdx * 100}%)`,
-                }}
-                aria-hidden="true"
-              />
-              {AUTH_ROLES.map((r, idx) => (
-                <button
-                  key={r.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={roleIdx === idx}
-                  onClick={() => setRoleIdx(idx)}
-                  className={`relative z-10 py-2 px-2 text-xs font-bold rounded-lg transition-colors whitespace-nowrap ${
-                    roleIdx === idx ? 'text-[#141311]' : 'text-stone-500 hover:text-stone-800'
-                  }`}
+            {/* Clear Free Trial Policy Box */}
+            <div className="p-4 rounded-2xl bg-emerald-50/70 border border-emerald-200 space-y-1.5">
+              <div className="font-mono text-[10px] font-bold uppercase tracking-wider text-emerald-800">
+                HOW ACCESS WORKS
+              </div>
+              <p className="text-xs text-stone-700 leading-relaxed">
+                Sign in with your Google account to run <strong className="text-[#141311]">1 complete Compliance Audit free</strong>—including policy compilation, Kleene verification, and W3C PROV-O graph export. Additional audits require an active OMNI-CHECK plan.
+              </p>
+            </div>
+
+            {/* Error Alert */}
+            {errorMsg && (
+              <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 flex items-start gap-2.5 text-xs text-rose-800 font-medium">
+                <AlertCircle className="h-4 w-4 text-rose-600 shrink-0 mt-0.5" />
+                <span>{errorMsg}</span>
+              </div>
+            )}
+
+            {/* Official Google Sign-In Mount */}
+            <div className="space-y-3">
+              {googleClientId ? (
+                <div className="flex flex-col items-center justify-center gap-3">
+                  <div
+                    ref={googleBtnRef}
+                    className="w-full flex items-center justify-center min-h-[44px]"
+                  />
+                  {!gsiReady && (
+                    <div className="text-[11px] font-mono text-stone-400">
+                      Loading Google Sign-In...
+                    </div>
+                  )}
+                </div>
+              ) : (
+                <div className="p-4 rounded-2xl bg-amber-50 border border-amber-200 space-y-2">
+                  <div className="font-mono text-[10px] font-bold uppercase tracking-wider text-amber-900">
+                    GOOGLE OAUTH CLIENT ID REQUIRED
+                  </div>
+                  <p className="text-xs text-amber-900/90 leading-relaxed">
+                    Google Sign-In is waiting for <code className="font-mono font-bold">VITE_GOOGLE_CLIENT_ID</code> (client) and <code className="font-mono font-bold">GOOGLE_CLIENT_ID</code> (server) to be added in environment variables.
+                  </p>
+                </div>
+              )}
+
+              {canAccessCompliance && (
+                <Link
+                  to="/compliance"
+                  className="btn-primary btn-primary-shimmer w-full py-3.5 text-sm"
                 >
-                  {r.shortLabel}
-                </button>
-              ))}
-            </div>
-
-            {/* Auth Form */}
-            <form onSubmit={handleSubmit} className="space-y-4">
-              <div>
-                <label htmlFor="auth-email" className="field-label">
-                  {activeRole.id === 'candidate' ? 'Candidate Email or ID' : 'Work Email'}
-                </label>
-                <div className="relative">
-                  <Mail className="h-4 w-4 text-stone-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                  <input
-                    id="auth-email"
-                    type="text"
-                    required
-                    autoComplete="email"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    placeholder={activeRole.emailPlaceholder}
-                    className="field pl-10"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <div className="flex items-center justify-between mb-1.5">
-                  <label htmlFor="auth-password" className="field-label mb-0">
-                    Access Key / Password
-                  </label>
-                  <span className="font-mono text-[10px] text-emerald-700 font-semibold">
-                    SSO READY
+                  <span>
+                    Continue to Compliance ({hrAuthenticated ? 'Admin' : complianceUser?.email})
                   </span>
+                  <ArrowRight className="h-4 w-4" />
+                </Link>
+              )}
+
+              {complianceQuota && !complianceQuota.canRun && (
+                <div className="text-center font-mono text-[11px] text-amber-700 font-semibold">
+                  Free audit used (1/1) — upgrade available inside Compliance.
                 </div>
-                <div className="relative">
-                  <Lock className="h-4 w-4 text-stone-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                  <input
-                    id="auth-password"
-                    type={showPassword ? 'text' : 'password'}
-                    required
-                    autoComplete="current-password"
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    placeholder="Enter workspace access key"
-                    className="field pl-10 pr-10"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowPassword((v) => !v)}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-stone-400 hover:text-stone-700"
-                    aria-label={showPassword ? 'Hide password' : 'Show password'}
-                  >
-                    {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                  </button>
-                </div>
-              </div>
-
-              <div className="flex items-center justify-between text-xs pt-0.5">
-                <label className="inline-flex items-center gap-2 text-stone-600 cursor-pointer select-none">
-                  <input
-                    type="checkbox"
-                    checked={remember}
-                    onChange={(e) => setRemember(e.target.checked)}
-                    className="rounded border-stone-300 accent-emerald-600"
-                  />
-                  <span>Keep session active</span>
-                </label>
-                <span className="font-mono text-[11px] text-stone-500">
-                  Route: <strong className="text-[#141311]">{activeRole.targetRoute}</strong>
-                </span>
-              </div>
-
-              <button
-                type="submit"
-                className="btn-primary btn-primary-shimmer w-full py-3.5 text-sm font-bold"
-              >
-                <span>Sign In as {activeRole.shortLabel}</span>
-                <ArrowRight className="h-4 w-4" />
-              </button>
-            </form>
-
-            {/* Instant Sandbox Access Divider */}
-            <div className="relative flex items-center justify-center">
-              <div className="border-t border-[#E7E4DC] w-full" />
-              <span className="bg-white px-3 font-mono text-[10px] uppercase tracking-wider text-stone-400 shrink-0">
-                Or Instant Demo
-              </span>
-              <div className="border-t border-[#E7E4DC] w-full" />
+              )}
             </div>
 
-            <button
-              type="button"
-              onClick={() => completeSignIn(activeRole.emailPlaceholder)}
-              className="btn-secondary w-full py-3 text-xs font-bold"
-            >
-              <CheckCircle2 className="h-4 w-4 text-emerald-600" />
-              <span>One-Click Demo Access ({activeRole.label})</span>
-            </button>
+            {/* Protected HR Portal Redirect Section */}
+            <div className="pt-5 border-t border-[#E7E4DC] space-y-4">
+              <div className="flex items-center justify-between gap-3 p-3.5 rounded-2xl bg-[#FAF9F6] border border-[#E7E4DC]">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <span className="h-9 w-9 rounded-xl bg-white border border-[#E7E4DC] text-[#141311] flex items-center justify-center shrink-0">
+                    <Lock className="h-4 w-4 text-amber-600" />
+                  </span>
+                  <div className="min-w-0">
+                    <div className="text-xs font-bold text-[#141311]">Looking for HR Platform?</div>
+                    <div className="text-[11px] text-stone-500">Protected by owner passcode</div>
+                  </div>
+                </div>
+                <Link
+                  to="/hr-access"
+                  className="btn-secondary text-xs px-3.5 py-2 shrink-0 whitespace-nowrap"
+                >
+                  <span>HR Portal</span>
+                  <ArrowRight className="h-3.5 w-3.5" />
+                </Link>
+              </div>
 
-            {/* Encrypted Session Trust Footer */}
-            <div className="pt-4 border-t border-[#E7E4DC] flex items-center justify-between text-[11px] text-stone-500">
-              <span className="inline-flex items-center gap-1.5 font-medium">
-                <Lock className="h-3.5 w-3.5 text-emerald-600" />
-                <span>Encrypted Role Session</span>
-              </span>
-              <span className="font-mono text-[10px]">ZERO DATA LEAKAGE</span>
+              <ContactAccessBox
+                compact
+                title="Need Unlimited Compliance or Enterprise Access?"
+                subtitle="Reach out directly via Call, Mail, or WhatsApp."
+                subject="OMNI-CHECK Plan & Compliance Access"
+                message="Hi Vishnu, I would like to purchase unlimited OMNI-CHECK Compliance / Enterprise access."
+              />
             </div>
           </div>
         </div>

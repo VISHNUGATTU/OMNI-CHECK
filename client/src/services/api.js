@@ -22,14 +22,51 @@ export const WS_BASE_URL = `${API_ORIGIN.replace(/^http/i, (m) =>
   m.toLowerCase() === 'https' ? 'wss' : 'ws'
 )}/ws`;
 
+export const COMPLIANCE_TOKEN_KEY = 'omnicheck_compliance_token';
+export const HR_TOKEN_KEY = 'omnicheck_hr_token';
+
+export function getStoredTokens() {
+  if (typeof window === 'undefined') return { complianceToken: null, hrToken: null };
+  return {
+    complianceToken: localStorage.getItem(COMPLIANCE_TOKEN_KEY),
+    hrToken: localStorage.getItem(HR_TOKEN_KEY),
+  };
+}
+
+function attachAuthHeaders(config) {
+  const { complianceToken, hrToken } = getStoredTokens();
+  config.headers = config.headers || {};
+  if (hrToken) {
+    config.headers['X-HR-Token'] = hrToken;
+    if (!config.headers.Authorization) {
+      config.headers.Authorization = `Bearer ${hrToken}`;
+    }
+  }
+  if (complianceToken) {
+    config.headers.Authorization = `Bearer ${complianceToken}`;
+  }
+  return config;
+}
+
+// Attach tokens to both our scoped API client AND default axios used by HR/Assessment pages
+axios.interceptors.request.use(attachAuthHeaders);
+
 const api = axios.create({
   baseURL: API_BASE_URL,
 });
+api.interceptors.request.use(attachAuthHeaders);
+
+// --- Auth & Access Control APIs ---
+export const loginWithGoogle = (payload) => api.post('/auth/google', payload);
+export const unlockHrPortal = (passcode) => api.post('/auth/hr-unlock', { passcode });
+export const getAuthSession = () => api.get('/auth/session');
 
 // Health check
 export const checkHealth = () => axios.get(`${API_ORIGIN}/health`);
 
-// --- Module 1: Compliance & Investigation APIs ---
+// --- Module 1: Open-Source Compliance & Investigation APIs ---
+export const getComplianceQuota = () => api.get('/compliance/quota');
+
 export const startInvestigation = (formData) =>
   api.post('/compliance/investigate', formData, {
     headers: { 'Content-Type': 'multipart/form-data' },
@@ -40,7 +77,7 @@ export const getInvestigation = (id) => api.get(`/compliance/investigations/${id
 export const compilePolicy = (policyText) => api.post('/compliance/compile-policy', { policyText });
 export const evaluateRules = (payload) => api.post('/compliance/evaluate-rules', payload);
 
-// --- Module 2: HR Intelligence & Interview APIs ---
+// --- Module 2: Protected HR Intelligence & Interview APIs ---
 export const getJobs = () => api.get('/hr/jobs');
 export const createJob = (formData) =>
   api.post('/hr/jobs', formData, {
@@ -66,7 +103,7 @@ export const evaluateInterview = (candidateId) =>
 
 export const getMilestones = () => api.get('/hr/milestones');
 
-// --- Module 3: OMNI-CHECK Adaptive Assessment APIs ---
+// --- Module 3: Protected OMNI-CHECK Adaptive Assessment APIs ---
 export const getActiveMode = () => api.get('/settings/mode');
 export const setActiveMode = (activeMode) => api.post('/settings/mode', { activeMode });
 export const getRoles = () => api.get('/roles');

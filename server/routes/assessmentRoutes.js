@@ -12,6 +12,16 @@ const { getSkillsForRole, ALL_ROLES } = require('../data/rolesData');
 const { MODES, DEFAULT_MODE, getModeConfig, ALL_TOPIC_DEFINITIONS, getModeTopicsConfig, saveModeTopicsConfig, resetModeTopicsConfig } = require('../data/modesConfig');
 const { generateAssessmentPDF, formatReportFilename, getReportsList, REPORTS_DIR } = require('../utils/reportGenerator');
 const { resolveDataFile } = require('../utils/runtimePaths');
+const { requireHrAuth } = require('../middleware/authMiddleware');
+
+// Protect all HR / assessment / report endpoints behind the secret HR Portal passcode,
+// keeping only read-only public health and active-mode metadata accessible.
+router.use((req, res, next) => {
+  if (req.method === 'GET' && (req.path === '/settings/mode' || req.path === '/health')) {
+    return next();
+  }
+  return requireHrAuth(req, res, next);
+});
 const {
   buildCodingMcqPrompt,
   getFallbackCodingMcq,

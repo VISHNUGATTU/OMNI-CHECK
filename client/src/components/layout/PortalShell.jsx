@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { useAuth } from '../../context/AuthContext';
 import { OmniCheckWordmark } from '../brand/OmniCheckBrand';
 import { getClientModeTheme } from '../../data/modeThemes';
 import ModeIcon from '../ui/ModeIcon';
@@ -11,62 +12,53 @@ import {
   Terminal,
   SlidersHorizontal,
   Globe,
-  KeyRound,
+  Lock,
   Menu,
   X,
   ChevronRight,
   ChevronDown,
   LogOut,
   Activity,
-  UserCheck,
 } from 'lucide-react';
 
 const ROUTE_META = [
-  { match: (p) => p === '/platform', section: 'Command OS', title: 'Overview Hub' },
-  { match: (p) => p === '/analytics', section: 'Command OS', title: 'Analytics & Telemetry' },
-  { match: (p) => p === '/compliance', section: 'Module 01', title: 'Compliance & Audit Kernel' },
-  { match: (p) => p === '/hr-suite', section: 'Module 02', title: 'HR Interview Suite' },
-  { match: (p) => p.startsWith('/interview'), section: 'Module 02', title: 'Live Proctored Interview Room' },
-  { match: (p) => p.startsWith('/report'), section: 'Module 02', title: 'Candidate Audit Dossier' },
-  { match: (p) => p === '/employee', section: 'Module 03', title: 'Adaptive Assessment Portal' },
-  { match: (p) => p === '/hr', section: 'Command Center', title: 'HR Management Console' },
+  { match: (p) => p === '/platform', section: 'HR Platform', title: 'Overview Hub' },
+  { match: (p) => p === '/analytics', section: 'HR Platform', title: 'Analytics & Telemetry' },
+  { match: (p) => p === '/compliance', section: 'Open-Source', title: 'Compliance & Audit Kernel' },
+  { match: (p) => p === '/hr-suite', section: 'HR Platform', title: 'HR Interview Suite' },
+  { match: (p) => p.startsWith('/interview'), section: 'HR Platform', title: 'Live Proctored Interview Room' },
+  { match: (p) => p.startsWith('/report'), section: 'HR Platform', title: 'Candidate Audit Dossier' },
+  { match: (p) => p === '/employee', section: 'HR Platform', title: 'Adaptive Assessment Portal' },
+  { match: (p) => p === '/hr', section: 'HR Platform', title: 'HR Management Console' },
 ];
-
-function readSessionUser() {
-  try {
-    const raw =
-      localStorage.getItem('omnicheck_session') ||
-      sessionStorage.getItem('omnicheck_session');
-    if (raw) return JSON.parse(raw);
-  } catch {
-    // ignore
-  }
-  return {
-    name: 'Vishnu Phani Gattu',
-    email: 'gattuvishnuphani@gmail.com',
-    roleLabel: 'Lead Architect',
-  };
-}
 
 export default function PortalShell({ activeMode = 'retention', children }) {
   const location = useLocation();
   const navigate = useNavigate();
+  const {
+    activeUser,
+    complianceQuota,
+    hrAuthenticated,
+    signOutAll,
+    lockHrPortal,
+  } = useAuth();
+
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
   const profileRef = useRef(null);
 
-  const user = readSessionUser();
+  const user = activeUser || {
+    name: 'OMNI-CHECK User',
+    email: '',
+    roleLabel: hrAuthenticated ? 'HR Portal Admin' : 'Open-Source Compliance',
+  };
+
   const modeTheme = getClientModeTheme(activeMode);
   const currentMeta =
     ROUTE_META.find((r) => r.match(location.pathname)) || {
-      section: 'Command OS',
+      section: 'OMNI-CHECK',
       title: 'Workspace',
     };
-
-  useEffect(() => {
-    setSidebarOpen(false);
-    setProfileOpen(false);
-  }, [location.pathname]);
 
   useEffect(() => {
     const onDocClick = (e) => {
@@ -78,55 +70,92 @@ export default function PortalShell({ activeMode = 'retention', children }) {
     return () => document.removeEventListener('mousedown', onDocClick);
   }, []);
 
+  const closeMenus = () => {
+    setSidebarOpen(false);
+    setProfileOpen(false);
+  };
+
   const navGroups = [
     {
-      heading: 'Command OS',
+      heading: 'Open-Source Module',
       items: [
-        { to: '/platform', label: 'Overview Hub', icon: LayoutDashboard, active: location.pathname === '/platform' },
-        { to: '/analytics', label: 'Analytics Hub', icon: BarChart3, badge: 'LIVE', active: location.pathname === '/analytics' },
+        {
+          to: '/compliance',
+          label: 'Compliance Kernel',
+          icon: ShieldCheck,
+          badge: hrAuthenticated
+            ? 'ADMIN'
+            : complianceQuota?.canRun === false
+            ? '1/1'
+            : 'FREE',
+          locked: false,
+          active: location.pathname === '/compliance',
+        },
       ],
     },
     {
-      heading: 'Intelligence Kernels',
+      heading: hrAuthenticated ? 'HR Platform (Unlocked)' : 'HR Platform (Passcode)',
       items: [
-        { to: '/compliance', label: 'Compliance Kernel', icon: ShieldCheck, badge: 'M1', active: location.pathname === '/compliance' },
         {
-          to: '/hr-suite',
+          to: hrAuthenticated ? '/platform' : '/hr-access',
+          label: 'Overview Hub',
+          icon: LayoutDashboard,
+          locked: !hrAuthenticated,
+          active: location.pathname === '/platform',
+        },
+        {
+          to: hrAuthenticated ? '/analytics' : '/hr-access',
+          label: 'Analytics Hub',
+          icon: BarChart3,
+          badge: hrAuthenticated ? 'LIVE' : null,
+          locked: !hrAuthenticated,
+          active: location.pathname === '/analytics',
+        },
+        {
+          to: hrAuthenticated ? '/hr-suite' : '/hr-access',
           label: 'HR Interview Suite',
           icon: Users,
-          badge: 'M2',
+          locked: !hrAuthenticated,
           active:
             location.pathname.startsWith('/hr-suite') ||
             location.pathname.startsWith('/interview') ||
             location.pathname.startsWith('/report'),
         },
-        { to: '/employee', label: 'Adaptive Assessment', icon: Terminal, badge: 'M3', active: location.pathname === '/employee' },
         {
-          to: '/hr',
+          to: hrAuthenticated ? '/employee' : '/hr-access',
+          label: 'Adaptive Assessment',
+          icon: Terminal,
+          locked: !hrAuthenticated,
+          active: location.pathname === '/employee',
+        },
+        {
+          to: hrAuthenticated ? '/hr' : '/hr-access',
           label: 'HR Command Console',
           icon: SlidersHorizontal,
-          badge: (modeTheme.shortTitle || 'HR').toUpperCase(),
+          badge: hrAuthenticated ? (modeTheme.shortTitle || 'HR').toUpperCase() : null,
+          locked: !hrAuthenticated,
           active: location.pathname === '/hr',
         },
       ],
     },
     {
-      heading: 'External & Access',
+      heading: 'External',
       items: [
-        { to: '/', label: 'Public SaaS Site', icon: Globe, active: false },
-        { to: '/login', label: 'Role Auth Portal', icon: KeyRound, active: false },
+        { to: '/', label: 'Public Website', icon: Globe, locked: false, active: false },
       ],
     },
   ];
 
   const handleSignOut = () => {
-    try {
-      localStorage.removeItem('omnicheck_session');
-      sessionStorage.removeItem('omnicheck_session');
-    } catch {
-      // ignore
-    }
-    navigate('/login');
+    closeMenus();
+    signOutAll();
+    navigate('/', { replace: true });
+  };
+
+  const handleLockHr = () => {
+    closeMenus();
+    lockHrPortal();
+    navigate('/hr-access', { replace: true });
   };
 
   const initials = (user.name || 'OC')
@@ -138,7 +167,6 @@ export default function PortalShell({ activeMode = 'retention', children }) {
 
   const sidebarContent = (
     <div className="flex flex-col h-full bg-white text-stone-800 relative overflow-hidden">
-      {/* Soft Top Luminous Mint & Champagne Wash */}
       <div
         className="pointer-events-none absolute -top-20 -left-14 w-64 h-48 rounded-full blur-3xl opacity-75"
         style={{
@@ -149,7 +177,7 @@ export default function PortalShell({ activeMode = 'retention', children }) {
 
       {/* Brand Header */}
       <div className="relative z-10 h-16 px-5 flex items-center justify-between border-b border-[#E7E4DC]">
-        <OmniCheckWordmark size="sm" to="/platform" />
+        <OmniCheckWordmark size="sm" to={hrAuthenticated ? '/platform' : '/compliance'} />
         <button
           type="button"
           onClick={() => setSidebarOpen(false)}
@@ -175,35 +203,44 @@ export default function PortalShell({ activeMode = 'retention', children }) {
                 const Icon = item.icon;
                 return (
                   <Link
-                    key={item.to}
+                    key={item.label}
                     to={item.to}
+                    onClick={closeMenus}
                     className={`group flex items-center justify-between gap-2.5 px-3 py-2.5 rounded-xl text-xs font-semibold transition-all ${
                       item.active
                         ? 'bg-gradient-to-r from-[#141311] via-[#065F46] to-[#059669] text-white shadow-emerald'
+                        : item.locked
+                        ? 'text-stone-400 hover:text-[#141311] hover:bg-[#FAF9F6]'
                         : 'text-stone-600 hover:text-[#141311] hover:bg-[#F4F1EA]'
                     }`}
                   >
                     <span className="flex items-center gap-2.5 min-w-0">
                       <Icon
                         className={`h-4 w-4 shrink-0 ${
-                          item.active ? 'text-emerald-200' : 'text-stone-400 group-hover:text-emerald-700'
+                          item.active
+                            ? 'text-emerald-200'
+                            : item.locked
+                            ? 'text-stone-400'
+                            : 'text-stone-400 group-hover:text-emerald-700'
                         }`}
                       />
                       <span className="truncate">{item.label}</span>
                     </span>
-                    {item.badge && (
+                    {item.locked ? (
+                      <Lock className="h-3.5 w-3.5 text-amber-600/80 shrink-0" />
+                    ) : item.badge ? (
                       <span
                         className={`px-2 py-0.5 rounded-full font-mono text-[9.5px] font-bold tracking-wider shrink-0 ${
                           item.active
                             ? 'bg-white/20 text-white'
-                            : item.badge === 'LIVE'
+                            : item.badge === 'LIVE' || item.badge === 'FREE'
                             ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
                             : 'bg-[#FAF9F6] text-stone-500 border border-[#E7E4DC]'
                         }`}
                       >
                         {item.badge}
                       </span>
-                    )}
+                    ) : null}
                   </Link>
                 );
               })}
@@ -212,20 +249,26 @@ export default function PortalShell({ activeMode = 'retention', children }) {
         ))}
       </nav>
 
-      {/* Bottom Kernel Status Card (Warm Ivory) */}
+      {/* Bottom Access Status Card */}
       <div className="relative z-10 p-3.5 border-t border-[#E7E4DC]">
-        <div className="p-3.5 rounded-2xl bg-[#FAF9F6] border border-[#E7E4DC] space-y-2.5">
+        <div className="p-3.5 rounded-2xl bg-[#FAF9F6] border border-[#E7E4DC] space-y-2">
           <div className="flex items-center justify-between font-mono text-[10px]">
             <span className="inline-flex items-center gap-1.5 text-emerald-700 font-bold">
               <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
-              KERNEL OPERATIONAL
+              {hrAuthenticated ? 'HR ADMIN UNLOCKED' : 'GOOGLE TRIAL SESSION'}
             </span>
             <Activity className="h-3.5 w-3.5 text-amber-600" />
           </div>
           <div className="flex items-center justify-between text-[11px] text-stone-600">
-            <span className="text-stone-500">Active Mode</span>
+            <span className="text-stone-500">
+              {hrAuthenticated ? 'Active Mode' : 'Compliance Quota'}
+            </span>
             <span className="font-mono font-bold text-[#141311] uppercase">
-              {modeTheme.shortTitle || activeMode}
+              {hrAuthenticated
+                ? modeTheme.shortTitle || activeMode
+                : complianceQuota?.canRun === false
+                ? '1 / 1 USED'
+                : '1 FREE LEFT'}
             </span>
           </div>
         </div>
@@ -255,7 +298,7 @@ export default function PortalShell({ activeMode = 'retention', children }) {
 
       {/* Main Workspace Column */}
       <div className="flex-1 flex flex-col min-w-0">
-        {/* Crisp White Top Header Bar */}
+        {/* Crisp Single-Line Top Header Bar */}
         <header className="sticky top-0 z-30 h-16 bg-white/[0.92] backdrop-blur-xl border-b border-[#E7E4DC] px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-4">
           <div className="flex items-center gap-3 min-w-0">
             <button
@@ -267,9 +310,8 @@ export default function PortalShell({ activeMode = 'retention', children }) {
               <Menu className="h-4 w-4" />
             </button>
 
-            {/* Breadcrumb */}
             <div className="flex items-center gap-2 min-w-0 text-xs sm:text-sm">
-              <span className="hidden sm:inline font-mono text-[11px] uppercase tracking-wider text-emerald-700 font-semibold">
+              <span className="hidden sm:inline font-mono text-[11px] uppercase tracking-wider text-emerald-700 font-semibold whitespace-nowrap">
                 {currentMeta.section}
               </span>
               <ChevronRight className="hidden sm:inline h-3.5 w-3.5 text-stone-300 shrink-0" />
@@ -279,31 +321,50 @@ export default function PortalShell({ activeMode = 'retention', children }) {
             </div>
           </div>
 
-          {/* Right Controls: Single-Line Uniform-Height Mode Pill + Profile Menu */}
+          {/* Right Controls: Single-Line Uniform-Height Pills */}
           <div className="flex items-center gap-2.5 shrink-0">
-            <Link
-              to="/hr"
-              className="hidden sm:inline-flex items-center gap-2 h-9 px-3.5 rounded-full text-xs font-semibold bg-[#FAF9F6] hover:bg-emerald-50 text-stone-700 hover:text-emerald-800 border border-[#E7E4DC] hover:border-emerald-300 transition-colors whitespace-nowrap"
-              title="Configure active HR mode"
-            >
-              <ModeIcon mode={activeMode} className="w-3.5 h-3.5 text-emerald-700 shrink-0" />
-              <span className="font-mono font-bold text-[#141311]">
-                {modeTheme.shortTitle || modeTheme.name}
-              </span>
-            </Link>
+            {hrAuthenticated ? (
+              <Link
+                to="/hr"
+                className="hidden sm:inline-flex items-center gap-2 h-9 px-3.5 rounded-full text-xs font-semibold bg-[#FAF9F6] hover:bg-emerald-50 text-stone-700 hover:text-emerald-800 border border-[#E7E4DC] hover:border-emerald-300 transition-colors whitespace-nowrap"
+                title="Configure active HR mode"
+              >
+                <ModeIcon mode={activeMode} className="w-3.5 h-3.5 text-emerald-700 shrink-0" />
+                <span className="font-mono font-bold text-[#141311]">
+                  {modeTheme.shortTitle || modeTheme.name}
+                </span>
+              </Link>
+            ) : (
+              <Link
+                to="/hr-access"
+                className="hidden sm:inline-flex items-center gap-1.5 h-9 px-3.5 rounded-full text-xs font-semibold bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 transition-colors whitespace-nowrap"
+              >
+                <Lock className="w-3.5 h-3.5 text-amber-700 shrink-0" />
+                <span>HR Portal</span>
+              </Link>
+            )}
 
-            {/* Single-Line Profile Dropdown Trigger */}
+            {/* Profile Dropdown */}
             <div className="relative" ref={profileRef}>
               <button
                 type="button"
                 onClick={() => setProfileOpen((v) => !v)}
-                className="inline-flex items-center gap-2 h-9 pl-1.5 pr-3 rounded-full bg-white hover:bg-[#FAF9F6] border border-[#E7E4DC] transition-colors whitespace-nowrap"
+                className="inline-flex items-center gap-2 h-9 pl-1.5 pr-3 rounded-full bg-white hover:bg-[#FAF9F6] border border-[#E7E4DC] transition-colors whitespace-nowrap cursor-pointer"
                 aria-expanded={profileOpen}
               >
-                <span className="h-6 w-6 rounded-full bg-gradient-to-br from-[#141311] via-[#065F46] to-[#059669] text-white font-mono text-[10px] font-bold flex items-center justify-center shrink-0">
-                  {initials}
-                </span>
-                <span className="hidden md:inline text-xs font-bold text-[#141311] max-w-[130px] truncate">
+                {user.picture ? (
+                  <img
+                    src={user.picture}
+                    alt={user.name}
+                    referrerPolicy="no-referrer"
+                    className="h-6 w-6 rounded-full object-cover shrink-0 border border-[#E7E4DC]"
+                  />
+                ) : (
+                  <span className="h-6 w-6 rounded-full bg-gradient-to-br from-[#141311] via-[#065F46] to-[#059669] text-white font-mono text-[10px] font-bold flex items-center justify-center shrink-0">
+                    {initials}
+                  </span>
+                )}
+                <span className="hidden md:inline text-xs font-bold text-[#141311] max-w-[140px] truncate">
                   {user.name}
                 </span>
                 <ChevronDown className="h-3.5 w-3.5 text-stone-400 shrink-0" />
@@ -313,35 +374,47 @@ export default function PortalShell({ activeMode = 'retention', children }) {
                 <div className="absolute right-0 mt-2 w-60 rounded-2xl bg-white border border-[#E7E4DC] shadow-lift py-2 z-50 animate-fadeIn">
                   <div className="px-4 py-2.5 border-b border-[#E7E4DC]">
                     <div className="text-xs font-bold text-[#141311] truncate">{user.name}</div>
-                    <div className="font-mono text-[10px] text-emerald-700 uppercase font-semibold mt-0.5">{user.roleLabel}</div>
-                    <div className="font-mono text-[10px] text-stone-500 truncate mt-0.5">{user.email}</div>
+                    <div className="font-mono text-[10px] text-emerald-700 uppercase font-semibold mt-0.5">
+                      {user.roleLabel}
+                    </div>
+                    {user.email && (
+                      <div className="font-mono text-[10px] text-stone-500 truncate mt-0.5">
+                        {user.email}
+                      </div>
+                    )}
                   </div>
                   <div className="p-1.5 space-y-0.5 text-xs">
-                    <Link
-                      to="/analytics"
-                      className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-stone-700 hover:bg-[#FAF9F6] font-medium"
-                    >
-                      <BarChart3 className="h-3.5 w-3.5 text-emerald-700" />
-                      <span>Analytics Hub</span>
-                    </Link>
-                    <Link
-                      to="/login"
-                      className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-stone-700 hover:bg-[#FAF9F6] font-medium"
-                    >
-                      <UserCheck className="h-3.5 w-3.5 text-amber-600" />
-                      <span>Switch Workspace Role</span>
-                    </Link>
+                    {hrAuthenticated ? (
+                      <button
+                        type="button"
+                        onClick={handleLockHr}
+                        className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-amber-800 hover:bg-amber-50 font-semibold cursor-pointer"
+                      >
+                        <Lock className="h-3.5 w-3.5" />
+                        <span>Lock HR Portal</span>
+                      </button>
+                    ) : (
+                      <Link
+                        to="/hr-access"
+                        onClick={closeMenus}
+                        className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-stone-700 hover:bg-[#FAF9F6] font-medium"
+                      >
+                        <Lock className="h-3.5 w-3.5 text-amber-600" />
+                        <span>Unlock HR Portal</span>
+                      </Link>
+                    )}
                     <Link
                       to="/"
+                      onClick={closeMenus}
                       className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-stone-700 hover:bg-[#FAF9F6] font-medium"
                     >
                       <Globe className="h-3.5 w-3.5 text-stone-500" />
-                      <span>Public SaaS Website</span>
+                      <span>Public Website</span>
                     </Link>
                     <button
                       type="button"
                       onClick={handleSignOut}
-                      className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-rose-600 hover:bg-rose-50 font-semibold"
+                      className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-rose-600 hover:bg-rose-50 font-semibold cursor-pointer"
                     >
                       <LogOut className="h-3.5 w-3.5" />
                       <span>Sign Out</span>

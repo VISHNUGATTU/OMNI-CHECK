@@ -2,12 +2,14 @@ import React, { useState, useEffect, lazy, Suspense } from 'react';
 import { Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import axios from 'axios';
 import { API_BASE_URL } from './services/api';
+import { AuthProvider, useAuth } from './context/AuthContext';
 import PortalShell from './components/layout/PortalShell';
 import IntroSplash from './components/brand/IntroSplash';
 import { OmniCheckLoader } from './components/brand/OmniCheckBrand';
 
 const MarketingLanding = lazy(() => import('./pages/MarketingLanding'));
 const LoginPage = lazy(() => import('./pages/LoginPage'));
+const HRPortalAccess = lazy(() => import('./pages/HRPortalAccess'));
 const HomePage = lazy(() => import('./pages/HomePage'));
 const AnalyticsDashboard = lazy(() => import('./pages/AnalyticsDashboard'));
 const ComplianceInvestigation = lazy(() => import('./pages/ComplianceInvestigation'));
@@ -17,13 +19,60 @@ const CandidateReportView = lazy(() => import('./pages/CandidateReportView'));
 const EmployeePortal = lazy(() => import('./pages/EmployeePortal'));
 const HRDashboard = lazy(() => import('./pages/HRDashboard'));
 
-export default function App() {
+function RequireComplianceAuth({ children }) {
+  const { loading, canAccessCompliance } = useAuth();
   const location = useLocation();
-  const isStandalonePage = location.pathname === '/' || location.pathname === '/login';
+
+  if (loading) {
+    return (
+      <OmniCheckLoader
+        fullScreen
+        accent="emerald"
+        label="VERIFYING GOOGLE SESSION..."
+      />
+    );
+  }
+
+  if (!canAccessCompliance) {
+    return <Navigate to="/login" state={{ from: location.pathname }} replace />;
+  }
+
+  return children;
+}
+
+function RequireHrPasscode({ children }) {
+  const { loading, hrAuthenticated } = useAuth();
+  const location = useLocation();
+
+  if (loading) {
+    return (
+      <OmniCheckLoader
+        fullScreen
+        accent="amber"
+        label="CHECKING HR PORTAL ACCESS..."
+      />
+    );
+  }
+
+  if (!hrAuthenticated) {
+    return <Navigate to="/hr-access" state={{ from: location.pathname }} replace />;
+  }
+
+  return children;
+}
+
+function AppRoutes() {
+  const location = useLocation();
+  const { hrAuthenticated } = useAuth();
+  const isStandalonePage =
+    location.pathname === '/' ||
+    location.pathname === '/login' ||
+    location.pathname === '/hr-access';
   const [activeMode, setActiveMode] = useState('retention');
 
-  // Sync active mode periodically and on route change
+  // Sync active mode periodically when HR Portal is unlocked
   useEffect(() => {
+    if (!hrAuthenticated) return undefined;
     const fetchMode = () => {
       axios
         .get(`${API_BASE_URL}/settings/mode`)
@@ -35,9 +84,9 @@ export default function App() {
         .catch(() => {});
     };
     fetchMode();
-    const interval = setInterval(fetchMode, 8000);
+    const interval = setInterval(fetchMode, 12000);
     return () => clearInterval(interval);
-  }, [location.pathname]);
+  }, [location.pathname, hrAuthenticated]);
 
   if (isStandalonePage) {
     return (
@@ -53,6 +102,7 @@ export default function App() {
         <Routes>
           <Route path="/" element={<MarketingLanding />} />
           <Route path="/login" element={<LoginPage />} />
+          <Route path="/hr-access" element={<HRPortalAccess />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </Suspense>
@@ -73,25 +123,86 @@ export default function App() {
           }
         >
           <Routes>
-            <Route path="/platform" element={<HomePage activeMode={activeMode} />} />
-            <Route path="/analytics" element={<AnalyticsDashboard />} />
+            {/* Open-Source Compliance: Requires Google Sign-In (1 Free Audit) or HR Passcode */}
+            <Route
+              path="/compliance"
+              element={
+                <RequireComplianceAuth>
+                  <ComplianceInvestigation />
+                </RequireComplianceAuth>
+              }
+            />
 
-            {/* Module 1: Document Compliance & Investigation */}
-            <Route path="/compliance" element={<ComplianceInvestigation />} />
+            {/* Protected HR Platform: All URLs strictly locked behind HR_PORTAL_PASSCODE */}
+            <Route
+              path="/platform"
+              element={
+                <RequireHrPasscode>
+                  <HomePage activeMode={activeMode} />
+                </RequireHrPasscode>
+              }
+            />
+            <Route
+              path="/analytics"
+              element={
+                <RequireHrPasscode>
+                  <AnalyticsDashboard />
+                </RequireHrPasscode>
+              }
+            />
+            <Route
+              path="/hr-suite"
+              element={
+                <RequireHrPasscode>
+                  <HRSuite />
+                </RequireHrPasscode>
+              }
+            />
+            <Route
+              path="/interview/:id"
+              element={
+                <RequireHrPasscode>
+                  <LiveInterviewRoom />
+                </RequireHrPasscode>
+              }
+            />
+            <Route
+              path="/report/:id"
+              element={
+                <RequireHrPasscode>
+                  <CandidateReportView />
+                </RequireHrPasscode>
+              }
+            />
+            <Route
+              path="/employee"
+              element={
+                <RequireHrPasscode>
+                  <EmployeePortal />
+                </RequireHrPasscode>
+              }
+            />
+            <Route
+              path="/hr"
+              element={
+                <RequireHrPasscode>
+                  <HRDashboard />
+                </RequireHrPasscode>
+              }
+            />
 
-            {/* Module 2: HR Intelligence, Requisitions & Interviews */}
-            <Route path="/hr-suite" element={<HRSuite />} />
-            <Route path="/interview/:id" element={<LiveInterviewRoom />} />
-            <Route path="/report/:id" element={<CandidateReportView />} />
-
-            {/* Module 3: OMNI-CHECK Adaptive Assessment */}
-            <Route path="/employee" element={<EmployeePortal />} />
-            <Route path="/hr" element={<HRDashboard />} />
-
-            <Route path="*" element={<Navigate to="/platform" replace />} />
+            <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         </Suspense>
       </PortalShell>
     </>
+  );
+}
+
+export default function App() {
+  return (
+    <AuthProvider>
+      <AppRoutes />
+    </AuthProvider>
   );
 }

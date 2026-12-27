@@ -3,6 +3,7 @@ const { ResilientCollection } = require('../config/db');
 
 // --- Investigation Schema ---
 const InvestigationSchema = new mongoose.Schema({
+  ownerEmail: { type: String, index: true, default: '' },
   title: { type: String, default: 'Compliance Investigation' },
   objective: { type: String, required: true },
   rulebookText: { type: String, default: '' },
@@ -111,25 +112,43 @@ const ActivityLogSchema = new mongoose.Schema({
   timestamp: { type: Date, default: Date.now }
 });
 
-let MongooseInvestigation, MongooseJob, MongooseCandidate, MongooseActivityLog;
+// --- Compliance Free-Trial Usage Schema (1 Free Run per Google Account) ---
+const ComplianceUsageSchema = new mongoose.Schema({
+  googleSub: { type: String, index: true, default: '' },
+  email: { type: String, required: true, index: true },
+  name: { type: String, default: '' },
+  picture: { type: String, default: '' },
+  usageCount: { type: Number, default: 0 },
+  maxFreeRuns: { type: Number, default: 1 },
+  isPaid: { type: Boolean, default: false },
+  investigationIds: [String],
+  lastRunAt: { type: Date },
+  createdAt: { type: Date, default: Date.now },
+  updatedAt: { type: Date, default: Date.now }
+});
+
+let MongooseInvestigation, MongooseJob, MongooseCandidate, MongooseActivityLog, MongooseComplianceUsage;
 
 try {
   MongooseInvestigation = mongoose.model('Investigation', InvestigationSchema);
   MongooseJob = mongoose.model('JobRequirement', JobRequirementSchema);
   MongooseCandidate = mongoose.model('CandidateAssessment', CandidateAssessmentSchema);
   MongooseActivityLog = mongoose.model('ActivityLog', ActivityLogSchema);
+  MongooseComplianceUsage = mongoose.model('ComplianceUsage', ComplianceUsageSchema);
 } catch (e) {
   // If model already registered
   MongooseInvestigation = mongoose.model('Investigation');
   MongooseJob = mongoose.model('JobRequirement');
   MongooseCandidate = mongoose.model('CandidateAssessment');
   MongooseActivityLog = mongoose.model('ActivityLog');
+  MongooseComplianceUsage = mongoose.model('ComplianceUsage');
 }
 
 module.exports = {
   Investigation: new ResilientCollection('investigations', MongooseInvestigation),
   JobRequirement: new ResilientCollection('jobs', MongooseJob),
   CandidateAssessment: new ResilientCollection('candidates', MongooseCandidate),
-  ActivityLog: new ResilientCollection('activityLogs', MongooseActivityLog)
+  ActivityLog: new ResilientCollection('activityLogs', MongooseActivityLog),
+  ComplianceUsage: new ResilientCollection('complianceUsages', MongooseComplianceUsage)
 };
 

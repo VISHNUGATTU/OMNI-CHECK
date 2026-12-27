@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   ShieldCheck,
   Upload,
@@ -12,8 +12,13 @@ import {
   Layers,
   FileCode,
   Clock,
+  Lock,
+  Crown,
+  X,
 } from 'lucide-react';
-import { startInvestigation, getInvestigations } from '../services/api';
+import { startInvestigation, getInvestigations, getComplianceQuota } from '../services/api';
+import { useAuth } from '../context/AuthContext';
+import ContactAccessBox from '../components/auth/ContactAccessBox';
 import EvidenceGraphVisualizer from '../components/compliance/EvidenceGraphVisualizer';
 import { OmniCheckLoader, OmniCheckMiniLoader } from '../components/brand/OmniCheckBrand';
 
@@ -51,6 +56,9 @@ const STAGE_LABELS = [
 ];
 
 export default function ComplianceInvestigation() {
+  const { complianceUser, complianceQuota, hrAuthenticated, updateQuota } = useAuth();
+  const paywallDialogRef = useRef(null);
+
   const [objective, setObjective] = useState(SAMPLE_POLICIES.finance.objective);
   const [rulebookText, setRulebookText] = useState(SAMPLE_POLICIES.finance.rulebook);
   const [urls, setUrls] = useState('');
@@ -61,9 +69,19 @@ export default function ComplianceInvestigation() {
   const [pastInvestigations, setPastInvestigations] = useState([]);
   const [selectedTab, setSelectedTab] = useState('overview');
 
-  useEffect(() => {
-    loadInvestigations();
-  }, []);
+  const isTrialExhausted = Boolean(
+    !hrAuthenticated && complianceQuota && complianceQuota.canRun === false
+  );
+
+  const openPaywall = () => {
+    const dlg = paywallDialogRef.current;
+    if (dlg && !dlg.open) dlg.showModal();
+  };
+
+  const closePaywall = () => {
+    const dlg = paywallDialogRef.current;
+    if (dlg && dlg.open) dlg.close();
+  };
 
   const loadInvestigations = async () => {
     try {
@@ -75,6 +93,27 @@ export default function ComplianceInvestigation() {
       console.warn('Could not load past investigations:', e.message);
     }
   };
+
+  useEffect(() => {
+    let active = true;
+    getInvestigations()
+      .then((res) => {
+        if (active && Array.isArray(res.data)) {
+          setPastInvestigations(res.data);
+        }
+      })
+      .catch((e) => console.warn('Could not load past investigations:', e.message));
+
+    getComplianceQuota()
+      .then((res) => {
+        if (active && res.data) updateQuota(res.data);
+      })
+      .catch(() => {});
+
+    return () => {
+      active = false;
+    };
+  }, [updateQuota]);
 
   const handleApplySample = (key) => {
     const sample = SAMPLE_POLICIES[key];
@@ -91,6 +130,11 @@ export default function ComplianceInvestigation() {
   };
 
   const handleStartInvestigation = async () => {
+    if (isTrialExhausted) {
+      openPaywall();
+      return;
+    }
+
     if (!objective.trim()) {
       alert('Please specify an investigation objective.');
       return;
@@ -118,12 +162,25 @@ export default function ComplianceInvestigation() {
       clearTimeout(t2);
       setActiveStage(4);
 
+      if (res.data?.quota) {
+        updateQuota(res.data.quota);
+      }
+
       if (res.data?.investigation) {
         setCurrentResult(res.data.investigation);
         loadInvestigations();
       }
     } catch (err) {
-      alert('Investigation failed: ' + (err.response?.data?.error || err.message));
+      clearTimeout(t1);
+      clearTimeout(t2);
+      if (err.response?.status === 402 || err.response?.data?.error === 'FREE_TRIAL_LIMIT_REACHED') {
+        if (err.response?.data?.quota) {
+          updateQuota(err.response.data.quota);
+        }
+        openPaywall();
+      } else {
+        alert('Investigation failed: ' + (err.response?.data?.message || err.response?.data?.error || err.message));
+      }
     } finally {
       setIsProcessing(false);
     }
@@ -160,6 +217,52 @@ export default function ComplianceInvestigation() {
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
+      {/* Open-Source Trial Quota / Upgrade Strip */}
+      {!hrAuthenticated && (
+        <div
+          className={`rounded-2xl border px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 ${
+            isTrialExhausted
+              ? 'bg-amber-50 border-amber-300'
+              : 'bg-emerald-50/75 border-emerald-200'
+          }`}
+        >
+          <div className="flex items-start sm:items-center gap-3">
+            <span
+              className={`h-9 w-9 rounded-xl border flex items-center justify-center shrink-0 ${
+                isTrialExhausted
+                  ? 'bg-white border-amber-300 text-amber-700'
+                  : 'bg-white border-emerald-200 text-emerald-700'
+              }`}
+            >
+              {isTrialExhausted ? <Crown className="h-4 w-4" /> : <ShieldCheck className="h-4 w-4" />}
+            </span>
+            <div>
+              <div className="font-mono text-[10.5px] font-bold uppercase tracking-wider text-[#141311]">
+                {isTrialExhausted
+                  ? 'FREE OPEN-SOURCE AUDIT USED (1 / 1)'
+                  : 'OPEN-SOURCE FREE TRIAL • 1 / 1 AUDIT AVAILABLE'}
+              </div>
+              <p className="text-xs text-stone-600 mt-0.5">
+                {isTrialExhausted
+                  ? `Signed in as ${complianceUser?.email || 'Google User'}. You can review your completed report anytime—upgrade to run additional Compliance audits.`
+                  : `Signed in as ${complianceUser?.email || 'Google User'}. Run 1 full Compliance audit free; 2nd audit requires an OMNI-CHECK plan.`}
+              </p>
+            </div>
+          </div>
+
+          {isTrialExhausted && (
+            <button
+              type="button"
+              onClick={openPaywall}
+              className="btn-primary text-xs px-4 py-2.5 shrink-0 whitespace-nowrap"
+            >
+              <Crown className="h-3.5 w-3.5" />
+              <span>Upgrade / Buy OMNI-CHECK</span>
+            </button>
+          )}
+        </div>
+      )}
+
       {/* Header Strip */}
       <div className="card p-5 sm:p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div className="flex items-center gap-3.5">
@@ -267,10 +370,19 @@ export default function ComplianceInvestigation() {
               type="button"
               onClick={handleStartInvestigation}
               disabled={isProcessing}
-              className="btn-primary btn-primary-shimmer w-full py-3.5 text-sm font-bold"
+              className={`w-full py-3.5 text-sm font-bold ${
+                isTrialExhausted
+                  ? 'btn-secondary border-amber-400 bg-amber-50 hover:bg-amber-100 text-amber-950'
+                  : 'btn-primary btn-primary-shimmer'
+              }`}
             >
               {isProcessing ? (
                 <OmniCheckMiniLoader size={16} label={`Running Stage ${activeStage}/4...`} />
+              ) : isTrialExhausted ? (
+                <>
+                  <Lock className="w-4 h-4 text-amber-700" />
+                  <span>Free Audit Used (1/1) — Buy OMNI-CHECK to Continue</span>
+                </>
               ) : (
                 <>
                   <Play className="w-4 h-4" />
@@ -491,6 +603,70 @@ export default function ComplianceInvestigation() {
           )}
         </div>
       </div>
+
+      {/* Upgrade / Buy OMNI-CHECK Paywall Dialog (Triggered on 2nd Compliance Audit Attempt) */}
+      <dialog
+        ref={paywallDialogRef}
+        onClick={(e) => {
+          if (e.target === paywallDialogRef.current) closePaywall();
+        }}
+        className="w-[94vw] max-w-xl rounded-3xl border border-[#E7E4DC] bg-white text-[#141311] p-0 shadow-lift backdrop:bg-stone-900/45 backdrop:backdrop-blur-sm overflow-hidden"
+      >
+        <div className="h-1.5 w-full bg-gradient-to-r from-[#141311] via-[#D97706] to-[#059669]" />
+        <div className="p-6 sm:p-8 space-y-6">
+          <div className="flex items-start justify-between gap-4">
+            <div className="flex items-center gap-3">
+              <span className="h-11 w-11 rounded-2xl bg-amber-50 border border-amber-200 text-amber-700 flex items-center justify-center shrink-0">
+                <Crown className="h-5 w-5" />
+              </span>
+              <div>
+                <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-amber-800">
+                  FREE TRIAL COMPLETE (1 / 1 AUDIT USED)
+                </span>
+                <h3 className="font-display text-2xl font-extrabold text-[#141311] leading-tight mt-0.5">
+                  Upgrade to OMNI-CHECK
+                </h3>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={closePaywall}
+              className="p-2 rounded-xl bg-[#FAF9F6] hover:bg-[#F4F1EA] text-stone-600 hover:text-[#141311]"
+              aria-label="Close upgrade dialog"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+
+          <p className="text-sm text-stone-600 leading-relaxed">
+            Your Google account (<strong className="text-[#141311]">{complianceUser?.email}</strong>) has completed its 1 free open-source Compliance audit. Purchase a plan to unlock unlimited deterministic compliance investigations, W3C PROV-O exports, and full HR platform access.
+          </p>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            <div className="p-4 rounded-2xl bg-[#FAF9F6] border border-[#E7E4DC]">
+              <div className="font-mono text-[10px] font-bold uppercase text-stone-500">STARTER</div>
+              <div className="font-display text-2xl font-extrabold text-[#141311] mt-1">
+                $39<span className="text-xs font-mono font-normal text-stone-500">/mo</span>
+              </div>
+              <p className="text-xs text-stone-600 mt-1">150 compliance audits &amp; 60 assessments/mo</p>
+            </div>
+            <div className="p-4 rounded-2xl bg-emerald-50/70 border border-emerald-300">
+              <div className="font-mono text-[10px] font-bold uppercase text-emerald-800">BUSINESS PRO</div>
+              <div className="font-display text-2xl font-extrabold text-emerald-900 mt-1">
+                $119<span className="text-xs font-mono font-normal text-emerald-700">/mo</span>
+              </div>
+              <p className="text-xs text-emerald-900/80 mt-1">1,000 audits/mo + full HR Proctoring Suite</p>
+            </div>
+          </div>
+
+          <ContactAccessBox
+            title="Purchase or Activate Your Plan Instantly"
+            subtitle="Choose how you want to reach Vishnu to activate unlimited access for your Google account:"
+            subject="Purchase OMNI-CHECK Plan — Unlimited Compliance Access"
+            message={`Hi Vishnu, I just finished my free Compliance audit with ${complianceUser?.email || 'my Google account'} and would like to purchase an OMNI-CHECK plan.`}
+          />
+        </div>
+      </dialog>
     </div>
   );
 }

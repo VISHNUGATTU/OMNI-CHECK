@@ -9,8 +9,12 @@ const interviewEngine = require('../services/interviewEngine');
 const documentParser = require('../services/documentParser');
 const llmService = require('../services/llmService');
 const { UPLOADS_DIR, IS_SERVERLESS, ensureDir } = require('../utils/runtimePaths');
+const { requireHrAuth } = require('../middleware/authMiddleware');
 
 ensureDir(UPLOADS_DIR);
+
+// Protect all HR Suite / Interview / Candidate routes behind the secret HR Portal passcode
+router.use(requireHrAuth);
 
 const storage = multer.diskStorage({
   destination: (req, file, cb) => {

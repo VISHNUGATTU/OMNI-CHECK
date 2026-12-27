@@ -18,6 +18,7 @@ import VisualModuleShowcase from '../components/ui/VisualModuleShowcase';
 import TelemetryVisualShowcase from '../components/ui/TelemetryVisualShowcase';
 import FounderContactHub from '../components/ui/FounderContactHub';
 import OmniCheckLiveCircuit from '../components/ui/OmniCheckLiveCircuit';
+import ContactAccessBox from '../components/auth/ContactAccessBox';
 import {
   ArrowRight,
   ArrowUpRight,
@@ -36,7 +37,7 @@ import {
   MapPin,
   Radar,
   FileCheck2,
-  KeyRound,
+  Lock,
 } from 'lucide-react';
 
 const OmniCheck3DCore = lazy(() => import('../components/ui/OmniCheck3DCore'));
@@ -526,17 +527,18 @@ export default function MarketingLanding() {
             {/* Right: Uniform-Height Single-Line Action Controls */}
             <div className="hidden md:flex items-center gap-2.5 shrink-0">
               <Link
-                to="/login"
-                className="h-10 inline-flex items-center justify-center px-4 rounded-xl text-sm font-semibold border border-[#E7E4DC] bg-white text-[#141311] hover:bg-[#FAF9F6] hover:border-emerald-400 transition-colors whitespace-nowrap"
+                to="/hr-access"
+                className="h-10 inline-flex items-center justify-center gap-1.5 px-4 rounded-xl text-sm font-semibold border border-[#E7E4DC] bg-white text-[#141311] hover:bg-amber-50 hover:border-amber-300 transition-colors whitespace-nowrap"
               >
-                Sign In
+                <Lock className="h-3.5 w-3.5 text-amber-700 shrink-0" />
+                <span>HR Portal</span>
               </Link>
 
               <Link
-                to="/platform"
+                to="/login"
                 className="btn-primary btn-primary-shimmer h-10 px-5 text-sm whitespace-nowrap"
               >
-                <span>Launch Platform</span>
+                <span>Sign In</span>
                 <ArrowRight className="h-4 w-4 shrink-0" />
               </Link>
             </div>
@@ -571,18 +573,19 @@ export default function MarketingLanding() {
             </nav>
             <div className="pt-3 border-t border-[#E7E4DC] flex flex-col gap-2.5">
               <Link
-                to="/login"
+                to="/hr-access"
                 onClick={() => setMobileMenuOpen(false)}
                 className="btn-secondary w-full"
               >
-                Sign In / Role Portal
+                <Lock className="h-4 w-4 text-amber-700" />
+                <span>HR Portal (Passcode)</span>
               </Link>
               <Link
-                to="/platform"
+                to="/login"
                 onClick={() => setMobileMenuOpen(false)}
                 className="btn-primary w-full"
               >
-                <span>Launch Platform</span>
+                <span>Sign In with Google</span>
                 <ArrowRight className="h-4 w-4" />
               </Link>
             </div>
@@ -638,30 +641,22 @@ export default function MarketingLanding() {
                 <strong className="text-[#141311] font-semibold">sub-50ms pre-warmed adaptive assessments</strong>.
               </p>
 
-              {/* CTA Row */}
+              {/* Clean Two-Track CTA Row */}
               <div className="flex flex-wrap items-center gap-3.5 pt-1">
                 <Link
-                  to="/platform"
+                  to="/login"
                   className="btn-primary btn-primary-shimmer px-7 py-3.5 text-sm sm:text-base rounded-xl"
                 >
-                  <span>Enter Operating System</span>
+                  <span>Try Free Compliance Audit</span>
                   <ArrowRight className="h-4 w-4" />
                 </Link>
                 <Link
-                  to="/login"
+                  to="/hr-access"
                   className="btn-secondary px-5 py-3.5 text-sm sm:text-base rounded-xl"
                 >
-                  <KeyRound className="h-4 w-4 text-emerald-700" />
-                  <span>Role Auth Portal</span>
+                  <Lock className="h-4 w-4 text-amber-700" />
+                  <span>HR Portal</span>
                 </Link>
-                <button
-                  type="button"
-                  onClick={openDemoModal}
-                  className="px-4 py-3 text-sm font-semibold text-emerald-800 hover:text-[#141311] transition-colors inline-flex items-center gap-1.5"
-                >
-                  <span>Book Demo</span>
-                  <ArrowUpRight className="h-4 w-4" />
-                </button>
               </div>
 
               {/* Animated Count-Up Executive Metrics Strip */}
@@ -773,10 +768,10 @@ export default function MarketingLanding() {
                       </h2>
                     </div>
                     <Link
-                      to="/platform"
+                      to="/login"
                       className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-white hover:bg-emerald-50 text-[#141311] font-semibold text-xs shadow-md transition-colors shrink-0"
                     >
-                      <span>Explore Live OS</span>
+                      <span>Try Compliance Free</span>
                       <ArrowRight className="h-3.5 w-3.5 text-emerald-700" />
                     </Link>
                   </div>
@@ -1163,10 +1158,10 @@ export default function MarketingLanding() {
 
                 <div className="pt-1 flex flex-wrap items-center justify-between gap-4">
                   <p className="text-xs text-stone-500 max-w-sm">
-                    No hidden seat fees. Start directly in the workspace anytime.
+                    Test 1 Compliance audit free with Google, or request HR Portal access.
                   </p>
-                  <Link to="/platform" className="btn-primary px-5 py-3 text-sm">
-                    <span>Test Live in Platform</span>
+                  <Link to="/login" className="btn-primary px-5 py-3 text-sm">
+                    <span>Try Free Compliance Audit</span>
                     <ArrowRight className="h-4 w-4" />
                   </Link>
                 </div>
@@ -1309,12 +1304,12 @@ export default function MarketingLanding() {
 
                     {tier.ctaAction === 'platform' ? (
                       <Link
-                        to="/platform"
+                        to="/login"
                         className={`w-full py-3.5 px-5 rounded-xl text-sm font-bold ${
                           tier.popular ? 'btn-primary btn-primary-shimmer' : 'btn-secondary'
                         }`}
                       >
-                        <span>{tier.ctaLabel}</span>
+                        <span>Sign In to Start</span>
                         <ArrowRight className="h-4 w-4" />
                       </Link>
                     ) : (
@@ -1410,14 +1405,15 @@ export default function MarketingLanding() {
           </div>
 
           <div>
-            <h3 className="eyebrow text-[#141311] mb-3.5">Connect</h3>
+            <h3 className="eyebrow text-[#141311] mb-3.5">Access</h3>
             <ul className="space-y-2.5 text-sm text-stone-600">
-              <li><Link to="/login" className="hover:text-emerald-700">Role Auth Portal</Link></li>
+              <li><Link to="/login" className="hover:text-emerald-700 font-medium">Sign In (Compliance Trial)</Link></li>
+              <li><Link to="/hr-access" className="hover:text-emerald-700 font-medium">HR Portal (Passcode)</Link></li>
               <li><a href={FOUNDER_INFO.linkedinUrl} target="_blank" rel="noopener noreferrer" className="hover:text-emerald-700">LinkedIn ({FOUNDER_INFO.linkedinHandle})</a></li>
               <li><a href={FOUNDER_INFO.githubUrl} target="_blank" rel="noopener noreferrer" className="hover:text-emerald-700">GitHub ({FOUNDER_INFO.githubHandle})</a></li>
               <li>
                 <button type="button" onClick={openDemoModal} className="hover:text-emerald-700">
-                  Book Enterprise Demo
+                  Request Access / Buy Plan
                 </button>
               </li>
             </ul>
@@ -1473,8 +1469,8 @@ export default function MarketingLanding() {
                 <strong className="text-emerald-700">{demoForm.email}</strong> shortly.
               </p>
               <div className="pt-3 flex flex-wrap items-center justify-center gap-3">
-                <Link to="/platform" onClick={closeDemoModal} className="btn-primary px-5 py-2.5 text-sm">
-                  <span>Launch Platform Now</span>
+                <Link to="/login" onClick={closeDemoModal} className="btn-primary px-5 py-2.5 text-sm">
+                  <span>Try Free Compliance Audit</span>
                   <ArrowRight className="h-4 w-4" />
                 </Link>
                 <button type="button" onClick={closeDemoModal} className="btn-secondary px-4 py-2.5 text-sm">
@@ -1563,6 +1559,16 @@ export default function MarketingLanding() {
                   <option>Module 3: OMNI-CHECK Adaptive Assessments</option>
                   <option>On-Premise Docker / Enterprise Kernel</option>
                 </select>
+              </div>
+
+              <div className="pt-2">
+                <ContactAccessBox
+                  compact
+                  title="Or Reach Out Immediately"
+                  subtitle="Choose Call, Mail, or WhatsApp:"
+                  subject="OMNI-CHECK Plan / Access Request"
+                  message="Hi Vishnu, I would like to discuss OMNI-CHECK pricing or request HR Portal access."
+                />
               </div>
 
               <div className="pt-2 flex items-center justify-end gap-3">

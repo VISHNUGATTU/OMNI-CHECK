@@ -4,7 +4,9 @@ const multer = require('multer');
 const path = require('path');
 const fs = require('fs');
 
-const { Investigation } = require('../models/schemas');
+const { Investigation, ComplianceUsage } = require('../models/schemas');
+const { requireComplianceOrHrAuth } = require('../middleware/authMiddleware');
+const { buildQuotaSnapshot, getOrCreateUsage, FREE_COMPLIANCE_LIMIT } = require('./authRoutes');
 const policyCompiler = require('../services/policyCompiler');
 const ruleEngine = require('../services/ruleEngine');
 const documentParser = require('../services/documentParser');
@@ -33,11 +35,60 @@ const upload = multer({
   limits: { fileSize: 25 * 1024 * 1024 } // 25MB max
 });
 
-// Run compliance investigation (synchronous with queue event telemetry)
+// All Compliance API routes require either Google Sign-In or an unlocked HR Portal Admin session
+router.use(requireComplianceOrHrAuth);
+
+function cleanupUploadedFiles(filesObj) {
+  if (!filesObj) return;
+  const allFiles = [
+    ...(filesObj.documents || []),
+    ...(filesObj.rulebookFile || []),
+  ];
+  for (const f of allFiles) {
+    if (f?.path && fs.existsSync(f.path)) {
+      fs.unlink(f.path, () => {});
+    }
+  }
+}
+
+// Get current user's compliance trial quota
+router.get('/quota', async (req, res) => {
+  try {
+    if (req.hrAdmin) {
+      return res.json(buildQuotaSnapshot(null, true));
+    }
+    const usage = await getOrCreateUsage(req.complianceUser);
+    return res.json(buildQuotaSnapshot(usage, false));
+  } catch (err) {
+    return res.status(500).json({ error: err.message });
+  }
+});
+
+// Run compliance investigation (1 free run enforced per Google account; unlimited for HR Admin / Paid)
 router.post('/investigate', upload.fields([
   { name: 'documents', maxCount: 10 },
   { name: 'rulebookFile', maxCount: 1 }
 ]), async (req, res) => {
+  // Enforce 1-free-audit cap server-side before doing any work
+  let userUsage = null;
+  if (!req.hrAdmin) {
+    try {
+      userUsage = await getOrCreateUsage(req.complianceUser);
+      const limit = Number(userUsage.maxFreeRuns || FREE_COMPLIANCE_LIMIT);
+      if (!userUsage.isPaid && Number(userUsage.usageCount || 0) >= limit) {
+        cleanupUploadedFiles(req.files);
+        return res.status(402).json({
+          error: 'FREE_TRIAL_LIMIT_REACHED',
+          message: 'You have used your 1 free open-source Compliance audit. Please purchase OMNI-CHECK to run additional audits.',
+          quota: buildQuotaSnapshot(userUsage, false),
+        });
+      }
+    } catch (quotaErr) {
+      cleanupUploadedFiles(req.files);
+      return res.status(500).json({ error: 'Could not verify compliance quota: ' + quotaErr.message });
+    }
+  }
+
   const startTime = Date.now();
   const job = queueService.createJob({
     type: 'COMPLIANCE_INVESTIGATION',
@@ -152,7 +203,9 @@ router.post('/investigate', upload.fields([
     const latencyMs = Date.now() - startTime;
 
     // 9. Persist Investigation Record
+    const ownerEmail = req.complianceUser?.email || req.hrAdmin?.email || '';
     const investigationRecord = await Investigation.create({
+      ownerEmail,
       title: `Investigation: ${objective.slice(0, 50)}...`,
       objective,
       rulebookText: finalRulebookText,
@@ -175,25 +228,31 @@ router.post('/investigate', upload.fields([
       }
     });
 
+    // Record usage consumption for open-source Google trial accounts
+    let updatedQuota = buildQuotaSnapshot(null, Boolean(req.hrAdmin));
+    if (!req.hrAdmin && userUsage) {
+      const nextCount = Number(userUsage.usageCount || 0) + 1;
+      const prevIds = Array.isArray(userUsage.investigationIds) ? userUsage.investigationIds : [];
+      const updated = await ComplianceUsage.findByIdAndUpdate(userUsage._id || userUsage.id, {
+        usageCount: nextCount,
+        investigationIds: [investigationRecord._id || investigationRecord.id, ...prevIds],
+        lastRunAt: new Date().toISOString(),
+      });
+      updatedQuota = buildQuotaSnapshot(updated || { ...userUsage, usageCount: nextCount }, false);
+    }
+
     queueService.completeJob(job.id, investigationRecord);
 
     // Keep /tmp lean on Vercel serverless
-    if (IS_SERVERLESS && req.files) {
-      const allFiles = [
-        ...(req.files.documents || []),
-        ...(req.files.rulebookFile || []),
-      ];
-      for (const f of allFiles) {
-        if (f?.path && fs.existsSync(f.path)) {
-          fs.unlink(f.path, () => {});
-        }
-      }
+    if (IS_SERVERLESS) {
+      cleanupUploadedFiles(req.files);
     }
 
     return res.json({
       success: true,
       jobId: job.id,
-      investigation: investigationRecord
+      investigation: investigationRecord,
+      quota: updatedQuota,
     });
   } catch (err) {
     console.error('[Compliance Router] Investigation error:', err);
@@ -209,21 +268,25 @@ router.get('/jobs/:jobId', (req, res) => {
   return res.json(job);
 });
 
-// List investigations
+// List investigations (HR Admin sees all; Google trial user sees only their own audit)
 router.get('/investigations', async (req, res) => {
   try {
-    const list = await Investigation.find();
+    const filter = req.hrAdmin ? {} : { ownerEmail: req.complianceUser?.email || '__none__' };
+    const list = await Investigation.find(filter);
     return res.json(list);
   } catch (err) {
     return res.status(500).json({ error: err.message });
   }
 });
 
-// Get investigation details
+// Get investigation details (scoped to owner unless HR Admin)
 router.get('/investigations/:id', async (req, res) => {
   try {
     const inv = await Investigation.findById(req.params.id);
     if (!inv) return res.status(404).json({ error: 'Investigation not found.' });
+    if (!req.hrAdmin && inv.ownerEmail && inv.ownerEmail !== req.complianceUser?.email) {
+      return res.status(403).json({ error: 'Access denied to this investigation.' });
+    }
     return res.json(inv);
   } catch (err) {
     return res.status(500).json({ error: err.message });
