@@ -105,9 +105,12 @@ export default function BulkShortlistWorkspace({
   onViewPdf,
   onDispatchComplete,
   onShowToast,
+  onToggleDriveStatus,
+  isUpdatingDriveStatus = false,
 }) {
   const driveMode = String(selectedDrive?.mode || 'hiring').toLowerCase();
   const preset = MODE_BULK_PRESETS[driveMode] || MODE_BULK_PRESETS.hiring;
+  const isDriveClosed = selectedDrive?.status === 'Closed' || selectedDrive?.status === 'Archived';
 
   const [selectedSearch, setSelectedSearch] = useState('');
   const [excludedSearch, setExcludedSearch] = useState('');
@@ -122,7 +125,7 @@ export default function BulkShortlistWorkspace({
   );
   const [promoteRole, setPromoteRole] = useState('');
   const [selectedRemarks, setSelectedRemarks] = useState(preset.defaultSelectedMsg);
-  const [sendRejectedEmails, setSendRejectedEmails] = useState(driveMode === 'assessment');
+  const [sendRejectedEmails, setSendRejectedEmails] = useState(true);
   const [rejectedRemarks, setRejectedRemarks] = useState(preset.defaultRejectedMsg);
 
   const [isDispatching, setIsDispatching] = useState(false);
@@ -202,14 +205,13 @@ export default function BulkShortlistWorkspace({
   );
 
   // Chunked mass dispatch (40 candidates per HTTP request -> scales cleanly to 1,000-10,000 candidates)
+  // ALWAYS declares BOTH shortlisted AND rejected/below-cutoff candidates so 0 candidates ever stay stuck in "Not Declared"!
   const handleBulkSendEmails = async () => {
     const selectedIds = selectedCandidates.map((c) => String(c._id || c.id));
-    const rejectedIds = sendRejectedEmails
-      ? excludedCandidates.map((c) => String(c._id || c.id))
-      : [];
+    const rejectedIds = excludedCandidates.map((c) => String(c._id || c.id));
 
     if (selectedIds.length === 0 && rejectedIds.length === 0) {
-      alert('Add at least one candidate to the shortlist (or enable rejected emails) before sending.');
+      alert('No submitted candidates available to declare results.');
       return;
     }
 
@@ -260,8 +262,9 @@ export default function BulkShortlistWorkspace({
         });
       }
 
-      // Phase 2: Dispatch Rejected / Fail / Separation emails in chunks of 40 (if enabled)
-      if (sendRejectedEmails && rejectedIds.length > 0) {
+      // Phase 2: ALWAYS declare ALL Rejected / Below-Cutoff candidates in chunks of 40
+      // (sendRejectedEmails controls whether notification emails are sent, while status ALWAYS becomes Result Declared!)
+      if (rejectedIds.length > 0) {
         for (let i = 0; i < rejectedIds.length; i += CHUNK_SIZE) {
           const chunk = rejectedIds.slice(i, i + CHUNK_SIZE);
           const res = await bulkDeclareCampaignResults(selectedDrive.key, {
@@ -272,7 +275,7 @@ export default function BulkShortlistWorkspace({
             rejectedDecision: preset.rejectedOption.value,
             rejectedWorkStatus: preset.rejectedOption.workStatus || '',
             rejectedRemarks,
-            sendRejectedEmails: true,
+            sendRejectedEmails,
           });
           const s = res.data?.summary || {};
           accRejected += s.processedRejected || 0;
@@ -302,9 +305,9 @@ export default function BulkShortlistWorkspace({
       if (onDispatchComplete) await onDispatchComplete();
       if (onShowToast) {
         onShowToast(
-          `Bulk dispatch complete: ${accSelected} finalized in shortlist${
+          `Results declared: ${accSelected} shortlisted${
             accPromoted > 0 ? ` (${accPromoted} scheduled into "${chosenHiringCampaign?.title}")` : ''
-          }${accRejected > 0 ? `, ${accRejected} notified below cutoff` : ''} — ${accSent} email(s) sent!`
+          }${accRejected > 0 ? `, ${accRejected} marked ${preset.rejectedOption.value}` : ''} — ${accSent} email(s) sent!`
         );
       }
     } catch (err) {
@@ -725,10 +728,10 @@ export default function BulkShortlistWorkspace({
               />
               <div>
                 <div className="font-mono text-[10.5px] font-bold uppercase tracking-wider text-rose-800">
-                  ALSO EMAIL ALL {excludedCandidates.length} UNSELECTED CANDIDATE(S)
+                  ALSO EMAIL ALL {excludedCandidates.length} UNSELECTED / REJECTED CANDIDATE(S)
                 </div>
                 <div className="text-xs text-stone-600 mt-0.5">
-                  Declares <strong>{preset.rejectedOption.label}</strong> and dispatches official notification emails automatically.
+                  All {excludedCandidates.length} unselected candidate(s) will be officially declared <strong>{preset.rejectedOption.label}</strong>. Keep checked to also send official notification emails.
                 </div>
               </div>
             </label>
@@ -810,34 +813,58 @@ export default function BulkShortlistWorkspace({
                 <span>Sample email errors: {dispatchReceipt.failureSamples.join(' | ')}</span>
               </div>
             )}
+            {onToggleDriveStatus && !isDriveClosed && !selectedDrive?.key?.startsWith('title::') && (
+              <div className="pt-2 border-t border-emerald-200/80 flex flex-wrap items-center justify-between gap-2">
+                <span className="text-xs text-emerald-900">
+                  All results declared — want to close this role so it stays out of your active drives?
+                </span>
+                <button
+                  type="button"
+                  disabled={isUpdatingDriveStatus}
+                  onClick={() => onToggleDriveStatus(selectedDrive, 'Closed')}
+                  className="btn-secondary px-3.5 py-1.5 text-xs font-bold cursor-pointer disabled:opacity-50"
+                >
+                  <FiLock className="w-3.5 h-3.5 text-stone-700" />
+                  <span>{isUpdatingDriveStatus ? 'Closing...' : 'Close This Role'}</span>
+                </button>
+              </div>
+            )}
           </div>
         )}
 
-        {/* One-Click Mass Send CTA */}
+        {/* One-Click Mass Send & Declare CTA (Works even when ALL candidates are rejected!) */}
         <button
           type="button"
           disabled={
             isDispatching ||
-            (selectedCandidates.length === 0 && (!sendRejectedEmails || excludedCandidates.length === 0))
+            (selectedCandidates.length === 0 && excludedCandidates.length === 0)
           }
           onClick={handleBulkSendEmails}
           className="btn-primary btn-primary-shimmer w-full py-3.5 text-sm font-bold cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
         >
           {isDispatching ? (
-            <OmniCheckMiniLoader size={15} label="Sending Bulk Emails & Scheduling Next Phase..." />
+            <OmniCheckMiniLoader size={15} label="Declaring Results & Dispatching Emails..." />
           ) : (
             <>
               <FiSend className="w-4 h-4" />
               <span>
-                {driveMode === 'assessment' && chosenHiringCampaign
+                {selectedCandidates.length === 0
+                  ? sendRejectedEmails
+                    ? `Declare All ${excludedCandidates.length} Candidate(s) Rejected & Send Emails`
+                    : `Declare All ${excludedCandidates.length} Candidate(s) Rejected (Without Emailing)`
+                  : driveMode === 'assessment' && chosenHiringCampaign
                   ? `Send Hiring Links (${chosenHiringCampaign.title}) to ${selectedCandidates.length} Candidate(s)${
-                      sendRejectedEmails && excludedCandidates.length > 0
-                        ? ` + Fail Emails to ${excludedCandidates.length}`
+                      excludedCandidates.length > 0
+                        ? sendRejectedEmails
+                          ? ` + Declare & Email ${excludedCandidates.length} Fail`
+                          : ` + Declare ${excludedCandidates.length} Fail`
                         : ''
                     }`
-                  : `Send Emails to ${selectedCandidates.length} Shortlisted${
-                      sendRejectedEmails && excludedCandidates.length > 0
-                        ? ` + ${excludedCandidates.length} Unselected`
+                  : `Declare & Email ${selectedCandidates.length} Shortlisted${
+                      excludedCandidates.length > 0
+                        ? sendRejectedEmails
+                          ? ` + ${excludedCandidates.length} Rejected`
+                          : ` + Declare ${excludedCandidates.length} Rejected`
                         : ''
                     } Candidate(s)`}
               </span>

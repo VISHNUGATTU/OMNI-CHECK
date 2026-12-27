@@ -121,7 +121,8 @@ const AssessmentCampaignSchema = new mongoose.Schema({
   cutoffScore: { type: Number, default: null },
   resultsLocked: { type: Boolean, default: false },
   resultsLockedAt: { type: Date },
-  status: { type: String, enum: ['Active', 'Completed', 'Archived'], default: 'Active' },
+  status: { type: String, enum: ['Active', 'Closed', 'Completed', 'Archived'], default: 'Active' },
+  closedAt: { type: Date },
   createdAt: { type: Date, default: Date.now },
   updatedAt: { type: Date, default: Date.now },
 });

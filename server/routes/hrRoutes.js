@@ -1,5 +1,6 @@
 const express = require('express');
 const router = express.Router();
+const crypto = require('crypto');
 const multer = require('multer');
 const xlsx = require('xlsx');
 const fs = require('fs');
@@ -48,6 +49,12 @@ const memoryUpload = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: 15 * 1024 * 1024 },
 });
+
+function generateUniqueCandidateId() {
+  const ts = Date.now().toString(36).toUpperCase().slice(-5);
+  const rand = crypto.randomBytes(2).toString('hex').toUpperCase();
+  return `CAND-${ts}${rand}`;
+}
 
 async function allocateUniqueCandidatePasscode(reservedSet = new Set()) {
   const hrPass = (process.env.HR_PORTAL_PASSCODE || '').trim().toUpperCase();
@@ -146,6 +153,41 @@ router.get('/campaigns', requireHrAuth, async (req, res) => {
 
     return res.json({ campaigns: enriched });
   } catch (err) {
+    return res.status(500).json({ error: err.message });
+  }
+});
+
+// Close or Reopen an HR Drive / Role so HR can declutter active views while keeping closed roles filterable
+router.patch('/campaigns/:id/status', requireHrAuth, async (req, res) => {
+  try {
+    const campaign = await AssessmentCampaign.findById(req.params.id);
+    if (!campaign) {
+      return res.status(404).json({ error: 'Drive / Role not found.' });
+    }
+
+    const requested = String(req.body?.status || '').trim();
+    const normalizedStatus =
+      requested.toLowerCase() === 'closed' || requested.toLowerCase() === 'archived'
+        ? 'Closed'
+        : requested.toLowerCase() === 'active' || requested.toLowerCase() === 'open'
+        ? 'Active'
+        : '';
+
+    if (!normalizedStatus) {
+      return res.status(400).json({ error: 'Status must be either "Closed" or "Active".' });
+    }
+
+    const updated = await AssessmentCampaign.findByIdAndUpdate(String(campaign._id || campaign.id), {
+      status: normalizedStatus,
+      closedAt: normalizedStatus === 'Closed' ? new Date().toISOString() : null,
+    });
+
+    return res.json({
+      success: true,
+      campaign: updated || { ...campaign, status: normalizedStatus },
+    });
+  } catch (err) {
+    console.error('[HR/CampaignStatus] Error:', err.message);
     return res.status(500).json({ error: err.message });
   }
 });
@@ -309,7 +351,7 @@ router.post('/campaigns/parse-excel', requireHrAuth, memoryUpload.single('file')
         role,
         mode,
         campaignTitle,
-        employeeId: employeeId || `CAND-${String(idx + 101)}`,
+        employeeId: employeeId || '',
         scheduledFor,
         workHistory,
         managerFeedback,
@@ -391,32 +433,43 @@ router.post('/campaigns/dispatch', requireHrAuth, async (req, res) => {
     });
 
     const campaignId = String(campaign._id || campaign.id);
-    const reservedPasscodes = new Set();
-    const createdInvites = [];
-    let emailsSent = 0;
-    let emailsFailed = 0;
+    const existingInvites = (await CandidateInvite.find()) || [];
+    const existingCodesSet = new Set(
+      existingInvites.map((inv) => String(inv.passcode || '').trim().toUpperCase()).filter(Boolean)
+    );
+    const hrPassUpper = (process.env.HR_PORTAL_PASSCODE || '').trim().toUpperCase();
+    const staticCandUpper = (process.env.CANDIDATE_PORTAL_PASSCODE || '').trim().toUpperCase();
 
-    for (let i = 0; i < candidates.length; i += 1) {
-      const row = candidates[i] || {};
-      const cName = String(row.candidateName || row.name || '').trim();
-      const cEmail = String(row.candidateEmail || row.email || '').trim().toLowerCase();
-      if (!cName || !cEmail || !cEmail.includes('@')) continue;
+    const validRows = candidates
+      .map((row) => ({
+        row: row || {},
+        cName: String(row?.candidateName || row?.name || '').trim(),
+        cEmail: String(row?.candidateEmail || row?.email || '').trim().toLowerCase(),
+      }))
+      .filter((x) => x.cName && x.cEmail && x.cEmail.includes('@'));
 
+    // Pre-allocate all unique passcodes synchronously (O(1) collision-free under concurrent waves)
+    const preparedJobs = validRows.map(({ row, cName, cEmail }) => {
       const rowMode = normalizeModeKey(row.mode, safeMode);
       const rowTitle = String(row.campaignTitle || cleanTitle).trim();
       const rowRole =
         String(row.role || '').trim() || cleanRoles[0] || 'Full Stack Developer';
-      const rowEmpId =
-        String(row.employeeId || '').trim() || `CAND-${Date.now().toString().slice(-4)}${i + 1}`;
+      const rowEmpId = String(row.employeeId || '').trim() || generateUniqueCandidateId();
       const rowTopicsConfig =
         rowMode === safeMode ? effectiveTopicsConfig : getDefaultTopicsConfig(rowMode);
       const rowDispersed =
         rowMode === safeMode ? dispersedTopics : disperseTopics(rowTopicsConfig);
-
-      const passcode = await allocateUniqueCandidatePasscode(reservedPasscodes);
+      const passcode = nextUniquePasscodeFromSet(existingCodesSet, hrPassUpper, staticCandUpper);
       const testLink = buildTestLink(passcode);
+      return { row, cName, cEmail, rowMode, rowTitle, rowRole, rowEmpId, rowTopicsConfig, rowDispersed, passcode, testLink };
+    });
 
-      // Sync employee work history / review into Supabase if available (non-blocking)
+    const createdInvites = [];
+    let emailsSent = 0;
+    let emailsFailed = 0;
+
+    const processRow = async (job) => {
+      const { row, cName, cEmail, rowMode, rowTitle, rowRole, rowEmpId, rowTopicsConfig, rowDispersed, passcode, testLink } = job;
       if (row.workHistory || row.managerFeedback || rowEmpId) {
         try {
           await supabase.from('employees').upsert(
@@ -476,6 +529,11 @@ router.post('/campaigns/dispatch', requireHrAuth, async (req, res) => {
       });
 
       createdInvites.push({ ...invite, emailResult });
+    };
+
+    const DISPATCH_BATCH = 6;
+    for (let i = 0; i < preparedJobs.length; i += DISPATCH_BATCH) {
+      await Promise.allSettled(preparedJobs.slice(i, i + DISPATCH_BATCH).map((job) => processRow(job)));
     }
 
     const updatedCampaign = await AssessmentCampaign.findByIdAndUpdate(campaignId, {
@@ -506,6 +564,11 @@ router.post('/campaigns/:id/add-candidates', requireHrAuth, async (req, res) => 
     if (!campaign) {
       return res.status(404).json({ error: 'Drive / Campaign not found.' });
     }
+    if (campaign.status === 'Closed' || campaign.status === 'Archived') {
+      return res.status(400).json({
+        error: 'This role/drive is currently closed. Reopen it first before scheduling additional candidates.',
+      });
+    }
 
     const candidates = Array.isArray(req.body?.candidates) ? req.body.candidates : [];
     if (candidates.length === 0) {
@@ -524,25 +587,36 @@ router.post('/campaigns/:id/add-candidates', requireHrAuth, async (req, res) => 
         ? campaign.dispersedTopics
         : disperseTopics(effectiveTopicsConfig);
 
-    const reservedPasscodes = new Set();
+    const existingInvites = (await CandidateInvite.find()) || [];
+    const existingCodesSet = new Set(
+      existingInvites.map((inv) => String(inv.passcode || '').trim().toUpperCase()).filter(Boolean)
+    );
+    const hrPassUpper = (process.env.HR_PORTAL_PASSCODE || '').trim().toUpperCase();
+    const staticCandUpper = (process.env.CANDIDATE_PORTAL_PASSCODE || '').trim().toUpperCase();
+
+    const validRows = candidates
+      .map((row) => ({
+        row: row || {},
+        cName: String(row?.candidateName || row?.name || '').trim(),
+        cEmail: String(row?.candidateEmail || row?.email || '').trim().toLowerCase(),
+      }))
+      .filter((x) => x.cName && x.cEmail && x.cEmail.includes('@'));
+
+    const preparedJobs = validRows.map(({ row, cName, cEmail }) => {
+      const rowRole =
+        String(row.role || '').trim() || cleanRoles[0] || 'Full Stack Developer';
+      const rowEmpId = String(row.employeeId || '').trim() || generateUniqueCandidateId();
+      const passcode = nextUniquePasscodeFromSet(existingCodesSet, hrPassUpper, staticCandUpper);
+      const testLink = buildTestLink(passcode);
+      return { row, cName, cEmail, rowRole, rowEmpId, passcode, testLink };
+    });
+
     const createdInvites = [];
     let emailsSent = 0;
     let emailsFailed = 0;
 
-    for (let i = 0; i < candidates.length; i += 1) {
-      const row = candidates[i] || {};
-      const cName = String(row.candidateName || row.name || '').trim();
-      const cEmail = String(row.candidateEmail || row.email || '').trim().toLowerCase();
-      if (!cName || !cEmail || !cEmail.includes('@')) continue;
-
-      const rowRole =
-        String(row.role || '').trim() || cleanRoles[0] || 'Full Stack Developer';
-      const rowEmpId =
-        String(row.employeeId || '').trim() || `CAND-${Date.now().toString().slice(-4)}${i + 1}`;
-
-      const passcode = await allocateUniqueCandidatePasscode(reservedPasscodes);
-      const testLink = buildTestLink(passcode);
-
+    const processRow = async (job) => {
+      const { row, cName, cEmail, rowRole, rowEmpId, passcode, testLink } = job;
       if (row.workHistory || row.managerFeedback || rowEmpId) {
         try {
           await supabase.from('employees').upsert(
@@ -602,11 +676,18 @@ router.post('/campaigns/:id/add-candidates', requireHrAuth, async (req, res) => 
       });
 
       createdInvites.push({ ...invite, emailResult });
+    };
+
+    const APPEND_BATCH = 6;
+    for (let i = 0; i < preparedJobs.length; i += APPEND_BATCH) {
+      await Promise.allSettled(preparedJobs.slice(i, i + APPEND_BATCH).map((job) => processRow(job)));
     }
 
-    const updatedCampaign = await AssessmentCampaign.findByIdAndUpdate(campaignId, {
-      candidateCount: Number(campaign.candidateCount || 0) + createdInvites.length,
-      emailsSentCount: Number(campaign.emailsSentCount || 0) + emailsSent,
+    const updatedCampaign = await AssessmentCampaign.atomicUpdate(campaignId, {
+      $inc: {
+        candidateCount: createdInvites.length,
+        emailsSentCount: emailsSent,
+      },
     });
 
     return res.status(201).json({
@@ -721,9 +802,8 @@ router.post('/invites/:id/declare-result', requireHrAuth, async (req, res) => {
           status: 'Scheduled',
         });
 
-        await AssessmentCampaign.findByIdAndUpdate(targetCampaignId, {
-          candidateCount: Number(targetCampaign.candidateCount || 0) + 1,
-          emailsSentCount: Number(targetCampaign.emailsSentCount || 0) + 1,
+        await AssessmentCampaign.atomicUpdate(targetCampaignId, {
+          $inc: { candidateCount: 1, emailsSentCount: 1 },
         }).catch(() => {});
 
         promotedHiringTest = {
@@ -847,9 +927,9 @@ router.post('/campaigns/:id/bulk-declare', requireHrAuth, async (req, res) => {
         ]
       : [];
 
-    if (cleanSelectedIds.length === 0 && (!sendRejectedEmails || cleanRejectedIds.length === 0)) {
+    if (cleanSelectedIds.length === 0 && cleanRejectedIds.length === 0) {
       return res.status(400).json({
-        error: 'Select at least one candidate to declare results and send emails.',
+        error: 'No candidates provided to declare results.',
       });
     }
 
@@ -1060,27 +1140,30 @@ router.post('/campaigns/:id/bulk-declare', requireHrAuth, async (req, res) => {
       const invite = inviteById.get(invId);
       if (!invite || invite.status === 'Revoked') return;
 
-      const emailResult = await sendCandidateResultEmail({
-        toEmail: invite.candidateEmail,
-        candidateName: invite.candidateName,
-        campaignTitle: invite.campaignTitle || sourceCampaign?.title || '',
-        role: invite.role || '',
-        mode: driveMode,
-        hrDecision: effectiveRejectedDecision,
-        workStatusDecision: String(rejectedWorkStatus || '').trim(),
-        hrRemarks: String(rejectedRemarks || '').trim(),
-      });
+      let emailResult = { sent: false, provider: '', reason: '' };
+      if (sendRejectedEmails) {
+        emailResult = await sendCandidateResultEmail({
+          toEmail: invite.candidateEmail,
+          candidateName: invite.candidateName,
+          campaignTitle: invite.campaignTitle || sourceCampaign?.title || '',
+          role: invite.role || '',
+          mode: driveMode,
+          hrDecision: effectiveRejectedDecision,
+          workStatusDecision: String(rejectedWorkStatus || '').trim(),
+          hrRemarks: String(rejectedRemarks || '').trim(),
+        });
 
-      if (emailResult.sent) {
-        emailsSent += 1;
-        if (wasNewlyPromoted) newlyPromotedEmailsSent += 1;
-      } else {
-        emailsFailed += 1;
-        if (failureSamples.length < 5) {
-          failureSamples.push(`${invite.candidateEmail}: ${emailResult.reason || 'send failed'}`);
+        if (emailResult.sent) {
+          emailsSent += 1;
+        } else {
+          emailsFailed += 1;
+          if (failureSamples.length < 5) {
+            failureSamples.push(`${invite.candidateEmail}: ${emailResult.reason || 'send failed'}`);
+          }
         }
       }
 
+      // ALWAYS mark rejected/below-cutoff candidates as Result Declared (fixes all-rejected stuck status bug)
       await CandidateInvite.findByIdAndUpdate(invId, {
         hrDecision: effectiveRejectedDecision,
         workStatusDecision: String(rejectedWorkStatus || '').trim(),
@@ -1088,7 +1171,7 @@ router.post('/campaigns/:id/bulk-declare', requireHrAuth, async (req, res) => {
         resultDeclaredAt: new Date().toISOString(),
         resultEmailSent: Boolean(emailResult.sent),
         resultEmailProvider: emailResult.provider || '',
-        resultEmailError: emailResult.sent ? '' : emailResult.reason || '',
+        resultEmailError: sendRejectedEmails && !emailResult.sent ? emailResult.reason || '' : '',
         status: 'Result Declared',
       });
       processedRejected += 1;
@@ -1101,14 +1184,14 @@ router.post('/campaigns/:id/bulk-declare', requireHrAuth, async (req, res) => {
       await Promise.allSettled(wave.map((id) => processSelectedOne(id)));
     }
 
-    if (sendRejectedEmails && cleanRejectedIds.length > 0) {
+    if (cleanRejectedIds.length > 0) {
       for (let i = 0; i < cleanRejectedIds.length; i += BATCH_SIZE) {
         const wave = cleanRejectedIds.slice(i, i + BATCH_SIZE);
         await Promise.allSettled(wave.map((id) => processRejectedOne(id)));
       }
     }
 
-    // Persist locked cutoff score metadata on source campaign & increment promoted counts on target Hiring drive
+    // Persist locked cutoff score metadata on source campaign & atomically increment promoted counts on target Hiring drive
     if (sourceCampaign) {
       await AssessmentCampaign.findByIdAndUpdate(String(sourceCampaign._id || sourceCampaign.id), {
         ...(thresholdScore !== null && thresholdScore !== undefined
@@ -1120,9 +1203,11 @@ router.post('/campaigns/:id/bulk-declare', requireHrAuth, async (req, res) => {
     }
 
     if (targetHiringCampaign && newlyPromotedCount > 0) {
-      await AssessmentCampaign.findByIdAndUpdate(targetHiringId, {
-        candidateCount: Number(targetHiringCampaign.candidateCount || 0) + newlyPromotedCount,
-        emailsSentCount: Number(targetHiringCampaign.emailsSentCount || 0) + newlyPromotedEmailsSent,
+      await AssessmentCampaign.atomicUpdate(targetHiringId, {
+        $inc: {
+          candidateCount: newlyPromotedCount,
+          emailsSentCount: newlyPromotedEmailsSent,
+        },
       }).catch(() => {});
     }
 

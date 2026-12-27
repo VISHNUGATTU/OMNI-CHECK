@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import api, { declareCandidateResult } from '../../services/api';
+import api, { declareCandidateResult, updateCampaignStatus } from '../../services/api';
 import { getClientModeTheme } from '../../data/modeThemes';
 import ModeIcon from '../ui/ModeIcon';
 import { OmniCheckLoader, OmniCheckMiniLoader } from '../brand/OmniCheckBrand';
@@ -22,6 +22,8 @@ import {
   FiTrendingUp,
   FiBriefcase,
   FiLock,
+  FiUnlock,
+  FiArchive,
   FiChevronDown,
   FiChevronUp,
   FiChevronLeft,
@@ -185,12 +187,16 @@ function suggestDecisionFromAi(mode, invite) {
 export default function HRResultsPanel({
   invites = [],
   campaigns = [],
+  initialDriveKey = '',
   isLoading = false,
   onRefresh,
   onShowToast,
 }) {
   // HR MUST pick a scheduled Drive Title first — never mix drives together by default
-  const [selectedDriveKey, setSelectedDriveKey] = useState('');
+  const [selectedDriveKey, setSelectedDriveKey] = useState(initialDriveKey || '');
+  // Active vs Closed drive status filter (defaults to Active so closed roles never clutter HR!)
+  const [driveStatusFilter, setDriveStatusFilter] = useState('active'); // 'active' | 'closed' | 'all'
+  const [updatingDriveStatusId, setUpdatingDriveStatusId] = useState('');
 
   // Main Scoreboard filters: ONLY Name & Score Range (+ Threshold Cutoff)
   const [nameQuery, setNameQuery] = useState('');
@@ -218,16 +224,21 @@ export default function HRResultsPanel({
     [invites]
   );
 
-  // Existing scheduled Hiring Mode drives available for Assessment Pass -> Hiring promotion
+  // Existing ACTIVE scheduled Hiring Mode drives available for Assessment Pass -> Hiring promotion
   const hiringCampaigns = useMemo(
     () =>
       (campaigns || [])
-        .filter((c) => String(c.mode || '').toLowerCase() === 'hiring' && c.status !== 'Archived')
+        .filter(
+          (c) =>
+            String(c.mode || '').toLowerCase() === 'hiring' &&
+            c.status !== 'Closed' &&
+            c.status !== 'Archived'
+        )
         .sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0)),
     [campaigns]
   );
 
-  // Build unified list of Drives with per-drive counts & top score
+  // Build unified list of Drives with per-drive counts, top score & Open/Closed status
   const driveEntries = useMemo(() => {
     const map = new Map();
 
@@ -235,8 +246,11 @@ export default function HRResultsPanel({
       const id = String(c._id || c.id);
       map.set(id, {
         key: id,
+        isCampaign: true,
         title: c.title || 'Untitled Drive',
         mode: c.mode || 'hiring',
+        status: c.status === 'Closed' || c.status === 'Archived' ? 'Closed' : 'Active',
+        closedAt: c.closedAt || null,
         cutoffScore: typeof c.cutoffScore === 'number' ? c.cutoffScore : 60,
         createdAt: c.createdAt || null,
         invites: [],
@@ -252,8 +266,11 @@ export default function HRResultsPanel({
         if (!map.has(fallbackKey)) {
           map.set(fallbackKey, {
             key: fallbackKey,
+            isCampaign: false,
             title: inv.campaignTitle || 'Direct Scheduled Tests',
             mode: inv.mode || 'hiring',
+            status: 'Active',
+            closedAt: null,
             cutoffScore: 60,
             createdAt: inv.createdAt || null,
             invites: [],
@@ -290,6 +307,57 @@ export default function HRResultsPanel({
     () => driveEntries.find((d) => d.key === selectedDriveKey) || null,
     [driveEntries, selectedDriveKey]
   );
+
+  const activeDriveCount = useMemo(
+    () => driveEntries.filter((d) => d.status !== 'Closed').length,
+    [driveEntries]
+  );
+  const closedDriveCount = useMemo(
+    () => driveEntries.filter((d) => d.status === 'Closed').length,
+    [driveEntries]
+  );
+
+  const visibleDriveEntries = useMemo(() => {
+    if (driveStatusFilter === 'active') {
+      return driveEntries.filter((d) => d.status !== 'Closed');
+    }
+    if (driveStatusFilter === 'closed') {
+      return driveEntries.filter((d) => d.status === 'Closed');
+    }
+    return driveEntries;
+  }, [driveEntries, driveStatusFilter]);
+
+  const handleToggleDriveStatus = async (drive, nextStatus) => {
+    if (!drive || !drive.isCampaign) return;
+    if (
+      nextStatus === 'Closed' &&
+      !window.confirm(
+        `Close "${drive.title}"? It will be hidden from Active drives to keep your workspace clean (you can view or reopen it anytime via the Closed Drives filter).`
+      )
+    ) {
+      return;
+    }
+    setUpdatingDriveStatusId(drive.key);
+    try {
+      await updateCampaignStatus(drive.key, nextStatus);
+      if (onRefresh) await onRefresh();
+      if (nextStatus === 'Closed' && selectedDriveKey === drive.key) {
+        setSelectedDriveKey('');
+        setResultsLocked(false);
+      }
+      if (onShowToast) {
+        onShowToast(
+          nextStatus === 'Closed'
+            ? `Closed "${drive.title}". Use the Closed Drives filter anytime to view or reopen it.`
+            : `Reopened "${drive.title}" — now back in Active Drives.`
+        );
+      }
+    } catch (err) {
+      alert(err.response?.data?.error || 'Could not update role/drive status.');
+    } finally {
+      setUpdatingDriveStatusId('');
+    }
+  };
 
   const driveInvites = useMemo(
     () => (selectedDrive ? selectedDrive.invites : []),
@@ -549,47 +617,96 @@ export default function HRResultsPanel({
   if (!selectedDrive) {
     return (
       <div className="space-y-5">
-        <div className="card p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="card p-5 sm:p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div>
             <span className="eyebrow block mb-1">Step 01 • Select Test Drive Title</span>
             <h3 className="font-display text-xl font-extrabold text-[#141311]">
               Choose a Drive / Test Title to Review Ranked Scores
             </h3>
             <p className="text-xs text-stone-500 mt-1">
-              Pick a drive below to filter candidates by name &amp; score, set a cutoff threshold, lock results, customize the next-phase list, and bulk-send Hiring links or decision emails.
+              Active roles are shown by default so you never get confused. Switch to <strong>Closed</strong> anytime to review or reopen completed roles.
             </p>
           </div>
-          <button
-            type="button"
-            onClick={onRefresh}
-            className="btn-secondary px-3.5 py-2 text-xs self-start sm:self-center cursor-pointer"
-          >
-            <FiRefreshCw className="w-3.5 h-3.5" />
-            <span>Refresh Drives</span>
-          </button>
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <div className="inline-flex items-center p-1 rounded-xl bg-[#FAF9F6] border border-[#E7E4DC]">
+              {[
+                { id: 'active', label: `Active (${activeDriveCount})` },
+                { id: 'closed', label: `Closed (${closedDriveCount})` },
+                { id: 'all', label: `All (${driveEntries.length})` },
+              ].map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setDriveStatusFilter(tab.id)}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer whitespace-nowrap ${
+                    driveStatusFilter === tab.id
+                      ? 'bg-[#141311] text-white shadow-2xs'
+                      : 'text-stone-600 hover:text-[#141311]'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
+            <button
+              type="button"
+              onClick={onRefresh}
+              className="btn-secondary px-3.5 py-2 text-xs cursor-pointer"
+            >
+              <FiRefreshCw className="w-3.5 h-3.5" />
+              <span>Refresh</span>
+            </button>
+          </div>
         </div>
 
-        {driveEntries.length === 0 ? (
-          <div className="card p-12 text-center border-dashed border-2 border-[#D6D1C4] space-y-2">
+        {visibleDriveEntries.length === 0 ? (
+          <div className="card p-12 text-center border-dashed border-2 border-[#D6D1C4] space-y-2.5">
             <FiFolder className="w-8 h-8 text-stone-400 mx-auto" />
             <p className="font-display text-sm font-bold text-[#141311]">
-              No Scheduled Drives Found Yet
+              {driveStatusFilter === 'closed'
+                ? 'No Closed Roles / Drives Yet'
+                : driveStatusFilter === 'active' && closedDriveCount > 0
+                ? 'All Roles Are Currently Closed'
+                : 'No Scheduled Drives Found Yet'}
             </p>
             <p className="text-xs text-stone-500 max-w-md mx-auto">
-              Launch a drive from <strong>Launch Drive</strong> first. Once candidates submit tests, select the drive title here.
+              {driveStatusFilter === 'active' && closedDriveCount > 0
+                ? `You have ${closedDriveCount} closed drive(s). Switch to the Closed filter above to review or reopen them.`
+                : 'Launch a drive from Launch Drive first. Once candidates submit tests, select the drive title here.'}
             </p>
+            {driveStatusFilter === 'active' && closedDriveCount > 0 && (
+              <button
+                type="button"
+                onClick={() => setDriveStatusFilter('closed')}
+                className="btn-secondary px-4 py-2 text-xs mx-auto cursor-pointer"
+              >
+                <FiArchive className="w-3.5 h-3.5" />
+                <span>View Closed Drives ({closedDriveCount})</span>
+              </button>
+            )}
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {driveEntries.map((drive) => {
+            {visibleDriveEntries.map((drive) => {
               const mTheme = getClientModeTheme(drive.mode);
               const mColors = mTheme.colors || {};
+              const isClosed = drive.status === 'Closed';
+              const isUpdatingThis = updatingDriveStatusId === drive.key;
               return (
-                <button
+                <div
                   key={drive.key}
-                  type="button"
                   onClick={() => handleSelectDrive(drive)}
-                  className="card p-5 text-left hover:border-emerald-400 hover:shadow-md transition-all cursor-pointer group space-y-4"
+                  role="button"
+                  tabIndex={0}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      handleSelectDrive(drive);
+                    }
+                  }}
+                  className={`card p-5 text-left hover:border-emerald-400 hover:shadow-md transition-all cursor-pointer group space-y-4 ${
+                    isClosed ? 'bg-[#FAF9F6]/85 border-stone-300' : ''
+                  }`}
                 >
                   <div className="flex items-start justify-between gap-3">
                     <div className="space-y-1.5 min-w-0">
@@ -600,6 +717,11 @@ export default function HRResultsPanel({
                           <ModeIcon mode={drive.mode} className="w-3 h-3" />
                           <span>{mTheme.name}</span>
                         </span>
+                        {isClosed && (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-stone-200 border border-stone-300 font-mono text-[10px] font-bold text-stone-700 uppercase">
+                            <FiArchive className="w-3 h-3" /> Closed
+                          </span>
+                        )}
                         {drive.topScore !== null && (
                           <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 font-mono text-[10px] font-bold text-emerald-800">
                             <FiTrendingUp className="w-3 h-3" /> Top: {drive.topScore}/100
@@ -641,7 +763,33 @@ export default function HRResultsPanel({
                       </div>
                     </div>
                   </div>
-                </button>
+
+                  {drive.isCampaign && (
+                    <div className="pt-2 border-t border-[#E7E4DC] flex items-center justify-between gap-2">
+                      <span className="text-[11px] font-semibold text-emerald-800 group-hover:underline">
+                        Open Ranked Scoreboard →
+                      </span>
+                      <button
+                        type="button"
+                        disabled={isUpdatingThis}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleToggleDriveStatus(drive, isClosed ? 'Active' : 'Closed');
+                        }}
+                        className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border text-[11px] font-bold cursor-pointer disabled:opacity-50 ${
+                          isClosed
+                            ? 'bg-emerald-50 hover:bg-emerald-100 border-emerald-200 text-emerald-800'
+                            : 'bg-[#FAF9F6] hover:bg-stone-200/70 border-[#E7E4DC] text-stone-700'
+                        }`}
+                      >
+                        {isClosed ? <FiUnlock className="w-3 h-3" /> : <FiArchive className="w-3 h-3" />}
+                        <span>
+                          {isUpdatingThis ? 'Saving...' : isClosed ? 'Reopen Role' : 'Close Role'}
+                        </span>
+                      </button>
+                    </div>
+                  )}
+                </div>
               );
             })}
           </div>
@@ -702,10 +850,46 @@ export default function HRResultsPanel({
           >
             {driveEntries.map((d) => (
               <option key={d.key} value={d.key}>
-                {d.title} ({d.submittedCount} submitted)
+                {d.title} ({d.submittedCount} submitted){d.status === 'Closed' ? ' [Closed]' : ''}
               </option>
             ))}
           </select>
+
+          {selectedDrive.isCampaign && (
+            <button
+              type="button"
+              disabled={updatingDriveStatusId === selectedDrive.key}
+              onClick={() =>
+                handleToggleDriveStatus(
+                  selectedDrive,
+                  selectedDrive.status === 'Closed' ? 'Active' : 'Closed'
+                )
+              }
+              className={`px-3 py-2 rounded-xl text-xs font-bold border inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50 ${
+                selectedDrive.status === 'Closed'
+                  ? 'bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border-emerald-200'
+                  : 'bg-[#FAF9F6] hover:bg-stone-200/70 text-stone-700 border-[#E7E4DC]'
+              }`}
+              title={
+                selectedDrive.status === 'Closed'
+                  ? 'Reopen this role/drive'
+                  : 'Close this role so it stays hidden from Active drives'
+              }
+            >
+              {selectedDrive.status === 'Closed' ? (
+                <FiUnlock className="w-3.5 h-3.5" />
+              ) : (
+                <FiArchive className="w-3.5 h-3.5" />
+              )}
+              <span>
+                {updatingDriveStatusId === selectedDrive.key
+                  ? 'Updating...'
+                  : selectedDrive.status === 'Closed'
+                  ? 'Reopen Role'
+                  : 'Close Role'}
+              </span>
+            </button>
+          )}
 
           <button
             type="button"
@@ -802,6 +986,8 @@ export default function HRResultsPanel({
           onViewPdf={handlePdfAction}
           onDispatchComplete={onRefresh}
           onShowToast={onShowToast}
+          onToggleDriveStatus={handleToggleDriveStatus}
+          isUpdatingDriveStatus={updatingDriveStatusId === selectedDrive.key}
         />
       ) : (
         <>
@@ -1060,7 +1246,19 @@ export default function HRResultsPanel({
                             <td className="px-4 py-3">
                               {inv.status === 'Result Declared' ? (
                                 <div className="space-y-0.5">
-                                  <span className="inline-block font-mono text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200">
+                                  <span
+                                    className={`inline-block font-mono text-[10px] font-bold px-2 py-0.5 rounded-full border ${
+                                      /\bfail\b|not selected|not qualified|cannot continue|laid off|separat|do not/i.test(
+                                        inv.hrDecision || ''
+                                      )
+                                        ? 'bg-rose-50 text-rose-800 border-rose-200'
+                                        : /hold|waitlist|redeploy|reassign|coaching|pip|review/i.test(
+                                            inv.hrDecision || ''
+                                          )
+                                        ? 'bg-amber-50 text-amber-800 border-amber-200'
+                                        : 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                                    }`}
+                                  >
                                     {inv.hrDecision}
                                   </span>
                                   {inv.promotedToCampaignTitle && (

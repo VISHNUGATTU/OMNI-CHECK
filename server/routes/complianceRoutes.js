@@ -64,24 +64,52 @@ router.get('/quota', async (req, res) => {
   }
 });
 
-// Run compliance investigation (1 free run enforced per Google account; unlimited for HR Admin / Paid)
+// Run compliance investigation (1 free run atomically enforced per Google account; isolated per-request vector store)
 router.post('/investigate', upload.fields([
   { name: 'documents', maxCount: 10 },
   { name: 'rulebookFile', maxCount: 1 }
 ]), async (req, res) => {
-  // Enforce 1-free-audit cap server-side before doing any work
+  const { objective, rulebookText, urls } = req.body || {};
+  if (!objective || !objective.trim()) {
+    cleanupUploadedFiles(req.files);
+    return res.status(400).json({ error: 'Investigation objective is required.' });
+  }
+
+  // Atomically reserve 1-free-audit quota BEFORE running work (prevents concurrent multi-tab double-spend!)
   let userUsage = null;
+  let quotaReserved = false;
   if (!req.hrAdmin) {
     try {
       userUsage = await getOrCreateUsage(req.complianceUser);
       const limit = Number(userUsage.maxFreeRuns || FREE_COMPLIANCE_LIMIT);
-      if (!userUsage.isPaid && Number(userUsage.usageCount || 0) >= limit) {
-        cleanupUploadedFiles(req.files);
-        return res.status(402).json({
-          error: 'FREE_TRIAL_LIMIT_REACHED',
-          message: 'You have used your 1 free open-source Compliance audit. Please purchase OMNI-CHECK to run additional audits.',
-          quota: buildQuotaSnapshot(userUsage, false),
-        });
+      if (!userUsage.isPaid) {
+        const usageId = userUsage._id || userUsage.id;
+        const reserved = await ComplianceUsage.findOneAndUpdateAtomic(
+          {
+            email: userUsage.email,
+            $or: [{ isPaid: true }, { usageCount: { $lt: limit } }],
+          },
+          { $inc: { usageCount: 1 }, $set: { lastRunAt: new Date().toISOString() } },
+          (item) =>
+            (item._id === usageId || item.id === usageId || item.email === userUsage.email) &&
+            (Boolean(item.isPaid) || Number(item.usageCount || 0) < limit),
+          (item) => {
+            item.usageCount = Number(item.usageCount || 0) + 1;
+            item.lastRunAt = new Date().toISOString();
+          }
+        );
+
+        if (!reserved) {
+          cleanupUploadedFiles(req.files);
+          const fresh = await getOrCreateUsage(req.complianceUser).catch(() => userUsage);
+          return res.status(402).json({
+            error: 'FREE_TRIAL_LIMIT_REACHED',
+            message: 'You have used your 1 free open-source Compliance audit. Please purchase OMNI-CHECK to run additional audits.',
+            quota: buildQuotaSnapshot(fresh, false),
+          });
+        }
+        userUsage = reserved;
+        quotaReserved = true;
       }
     } catch (quotaErr) {
       cleanupUploadedFiles(req.files);
@@ -95,14 +123,10 @@ router.post('/investigate', upload.fields([
     payload: { objective: req.body.objective }
   });
 
-  try {
-    const { objective, rulebookText, urls } = req.body;
-    
-    if (!objective || !objective.trim()) {
-      queueService.failJob(job.id, new Error('Investigation objective is required.'));
-      return res.status(400).json({ error: 'Investigation objective is required.' });
-    }
+  // Per-request isolated VectorStore — prevents concurrent users from wiping or leaking each other's docs!
+  const requestVectorStore = vectorService.createVectorStore();
 
+  try {
     // 1. Process Rulebook Text
     queueService.updateProgress(job.id, { progress: 15, stage: 'Parsing Rulebook & Target Files' });
     let finalRulebookText = (rulebookText || '').trim();
@@ -114,10 +138,9 @@ router.post('/investigate', upload.fields([
       finalRulebookText = parsedRuleFile.text + '\n' + finalRulebookText;
     }
 
-    // 2. Parse Uploaded Documents & Embed into Vector Store
+    // 2. Parse Uploaded Documents & Embed into Isolated Request Vector Store
     const documentTexts = [];
     const targetDocsMeta = [];
-    vectorService.clear();
 
     if (req.files && req.files.documents) {
       for (const file of req.files.documents) {
@@ -129,8 +152,7 @@ router.post('/investigate', upload.fields([
           extractedChars: parsed.extractedChars
         });
 
-        // Index document chunks into Semantic Vector Store
-        await vectorService.addDocument({
+        await requestVectorStore.addDocument({
           id: parsed.filename,
           text: parsed.text.slice(0, 3000),
           metadata: { fileType: parsed.fileType }
@@ -148,7 +170,7 @@ router.post('/investigate', upload.fields([
         const text = await documentParser.fetchUrlContent(u);
         urlTexts.push({ url: u, text });
 
-        await vectorService.addDocument({
+        await requestVectorStore.addDocument({
           id: u,
           text: text.slice(0, 3000),
           metadata: { type: 'URL' }
@@ -156,9 +178,9 @@ router.post('/investigate', upload.fields([
       }
     }
 
-    // 4. Semantic Search ranking for relevant clauses
+    // 4. Semantic Search ranking for relevant clauses (strictly scoped to this user's request!)
     queueService.updateProgress(job.id, { progress: 35, stage: 'Semantic Retrieval & Policy Compilation' });
-    const semanticHits = await vectorService.search(objective, 3);
+    const semanticHits = await requestVectorStore.search(objective, 3);
 
     // 5. Compile Policy into Structured Rules: r = (t, e, c, tau, q, x, a, gamma, s)
     // Try Python AI Engine microservice if active, else local JS compiler
@@ -228,17 +250,14 @@ router.post('/investigate', upload.fields([
       }
     });
 
-    // Record usage consumption for open-source Google trial accounts
+    // Record investigation ID onto already-reserved quota record for open-source Google trial accounts
     let updatedQuota = buildQuotaSnapshot(null, Boolean(req.hrAdmin));
     if (!req.hrAdmin && userUsage) {
-      const nextCount = Number(userUsage.usageCount || 0) + 1;
-      const prevIds = Array.isArray(userUsage.investigationIds) ? userUsage.investigationIds : [];
-      const updated = await ComplianceUsage.findByIdAndUpdate(userUsage._id || userUsage.id, {
-        usageCount: nextCount,
-        investigationIds: [investigationRecord._id || investigationRecord.id, ...prevIds],
-        lastRunAt: new Date().toISOString(),
+      const updated = await ComplianceUsage.atomicUpdate(userUsage._id || userUsage.id, {
+        $push: { investigationIds: String(investigationRecord._id || investigationRecord.id) },
+        $set: { lastRunAt: new Date().toISOString() },
       });
-      updatedQuota = buildQuotaSnapshot(updated || { ...userUsage, usageCount: nextCount }, false);
+      updatedQuota = buildQuotaSnapshot(updated || userUsage, false);
     }
 
     queueService.completeJob(job.id, investigationRecord);
@@ -256,6 +275,13 @@ router.post('/investigate', upload.fields([
     });
   } catch (err) {
     console.error('[Compliance Router] Investigation error:', err);
+    // Roll back atomically reserved free-trial slot if the audit failed before completion
+    if (quotaReserved && userUsage) {
+      await ComplianceUsage.atomicUpdate(userUsage._id || userUsage.id, {
+        $inc: { usageCount: -1 },
+      }).catch(() => {});
+    }
+    cleanupUploadedFiles(req.files);
     queueService.failJob(job.id, err);
     return res.status(500).json({ error: 'Internal investigation failed: ' + err.message });
   }

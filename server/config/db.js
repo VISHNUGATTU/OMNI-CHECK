@@ -206,6 +206,96 @@ class ResilientCollection {
     return list[index];
   }
 
+  // Atomic MongoDB update ($inc, $push, $set) with safe local JSON fallback for high-concurrency multi-user mutations
+  async atomicUpdate(id, mongoOps = {}, localMutator = null) {
+    if (isMongoReady() && this.model) {
+      try {
+        if (!isValidObjectId(id)) return null;
+        const ops = { ...mongoOps };
+        ops.$set = { ...(ops.$set || {}), updatedAt: new Date() };
+        const doc = await this.model
+          .findByIdAndUpdate(id, ops, { returnDocument: 'after' })
+          .lean();
+        return normalizeDoc(doc);
+      } catch (e) {
+        console.warn(`[DB] Mongo atomicUpdate error for ${this.name}: ${e.message}`);
+      }
+    }
+
+    const db = readLocalDb();
+    const list = db[this.name] || [];
+    const index = list.findIndex(item => item._id === id || item.id === id);
+    if (index === -1) return null;
+
+    const current = { ...list[index] };
+    if (typeof localMutator === 'function') {
+      localMutator(current);
+    } else {
+      if (mongoOps.$set) Object.assign(current, mongoOps.$set);
+      if (mongoOps.$inc) {
+        for (const [k, delta] of Object.entries(mongoOps.$inc)) {
+          current[k] = Number(current[k] || 0) + Number(delta || 0);
+        }
+      }
+      if (mongoOps.$push) {
+        for (const [k, val] of Object.entries(mongoOps.$push)) {
+          if (!Array.isArray(current[k])) current[k] = [];
+          current[k].push(val);
+        }
+      }
+    }
+    current.updatedAt = new Date().toISOString();
+    list[index] = current;
+    db[this.name] = list;
+    writeLocalDb(db);
+    return current;
+  }
+
+  // Conditional atomic findOneAndUpdate (used for race-free quota reservation under concurrent tabs/requests)
+  async findOneAndUpdateAtomic(filter = {}, mongoOps = {}, localPredicate = null, localMutator = null) {
+    if (isMongoReady() && this.model) {
+      try {
+        const ops = { ...mongoOps };
+        ops.$set = { ...(ops.$set || {}), updatedAt: new Date() };
+        const doc = await this.model
+          .findOneAndUpdate(filter, ops, { returnDocument: 'after' })
+          .lean();
+        return normalizeDoc(doc);
+      } catch (e) {
+        console.warn(`[DB] Mongo findOneAndUpdateAtomic error for ${this.name}: ${e.message}`);
+      }
+    }
+
+    const db = readLocalDb();
+    const list = db[this.name] || [];
+    const index = list.findIndex((item) => {
+      if (typeof localPredicate === 'function') return localPredicate(item);
+      for (const [k, v] of Object.entries(filter)) {
+        if (k.startsWith('$')) continue;
+        if (item[k] !== v) return false;
+      }
+      return true;
+    });
+    if (index === -1) return null;
+
+    const current = { ...list[index] };
+    if (typeof localMutator === 'function') {
+      localMutator(current);
+    } else {
+      if (mongoOps.$set) Object.assign(current, mongoOps.$set);
+      if (mongoOps.$inc) {
+        for (const [k, delta] of Object.entries(mongoOps.$inc)) {
+          current[k] = Number(current[k] || 0) + Number(delta || 0);
+        }
+      }
+    }
+    current.updatedAt = new Date().toISOString();
+    list[index] = current;
+    db[this.name] = list;
+    writeLocalDb(db);
+    return current;
+  }
+
   async deleteOne(filter) {
     if (isMongoReady() && this.model) {
       try {

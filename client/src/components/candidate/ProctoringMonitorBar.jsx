@@ -9,7 +9,9 @@ export default function ProctoringMonitorBar({ inviteId = '', active = true }) {
   const enteredFullscreenRef = useRef(false);
 
   const [cameraActive, setCameraActive] = useState(false);
-  const [cameraError, setCameraError] = useState(false);
+  const [cameraError, setCameraError] = useState(
+    () => typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia
+  );
   const [integrityScore, setIntegrityScore] = useState(100);
   const [alerts, setAlerts] = useState([]);
   const [isFullscreen, setIsFullscreen] = useState(Boolean(document.fullscreenElement));
@@ -72,8 +74,6 @@ export default function ProctoringMonitorBar({ inviteId = '', active = true }) {
             setCameraError(true);
           }
         });
-    } else {
-      setCameraError(true);
     }
 
     return () => {
@@ -84,6 +84,13 @@ export default function ProctoringMonitorBar({ inviteId = '', active = true }) {
       }
     };
   }, [active]);
+
+  // Deterministically bind stream once <video> mounts after cameraActive flips true
+  useEffect(() => {
+    if (cameraActive && videoRef.current && streamRef.current) {
+      videoRef.current.srcObject = streamRef.current;
+    }
+  }, [cameraActive]);
 
   // Attach live Tab Switch, Window Blur, Copy/Paste, and Fullscreen listeners
   useEffect(() => {

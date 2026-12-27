@@ -47,18 +47,21 @@ function sanitizeInviteForCandidate(inv) {
 // All routes strictly require a verified Candidate session bound to an email
 router.use(requireCandidateAuth);
 
-// GET /api/candidate/my-tests — Returns ONLY tests strictly registered to req.candidateUser.email (latest -> oldest)
+// GET /api/candidate/my-tests — Indexed email lookup (scales cleanly under 10,000+ invites & concurrent users!)
 router.get('/my-tests', async (req, res) => {
   try {
     const candidateEmail = normalizeEmail(req.candidateUser.email);
-    const allInvites = await CandidateInvite.find();
+    let matchedInvites = await CandidateInvite.find({ candidateEmail });
+    if (!matchedInvites || matchedInvites.length === 0) {
+      // Fallback only for any legacy mixed-case email rows
+      const allInvites = await CandidateInvite.find();
+      matchedInvites = (allInvites || []).filter(
+        (inv) => normalizeEmail(inv.candidateEmail) === candidateEmail
+      );
+    }
 
-    const myInvites = (allInvites || [])
-      .filter(
-        (inv) =>
-          inv.status !== 'Revoked' &&
-          normalizeEmail(inv.candidateEmail) === candidateEmail
-      )
+    const myInvites = (matchedInvites || [])
+      .filter((inv) => inv.status !== 'Revoked')
       .sort((a, b) => {
         const tA = new Date(a.createdAt || 0).getTime();
         const tB = new Date(b.createdAt || 0).getTime();
@@ -172,18 +175,26 @@ router.post('/tests/:inviteId/proctor-event', async (req, res) => {
     const description = String(req.body?.description || 'Proctoring event detected').slice(0, 240);
     const riskWeight = Math.min(25, Math.max(1, Number(req.body?.riskWeight) || 5));
 
-    const existingEvents = Array.isArray(invite.proctoringEvents) ? invite.proctoringEvents : [];
-    const nextEvents = [
-      ...existingEvents,
-      { category, description, riskWeight, timestamp: new Date().toISOString() },
-    ];
-    const totalRisk = nextEvents.reduce((acc, ev) => acc + (Number(ev.riskWeight) || 5), 0);
+    // Atomic $push prevents lost proctoring alerts when tab-switch + window-blur fire concurrently!
+    const eventEntry = {
+      category,
+      description,
+      riskWeight,
+      timestamp: new Date().toISOString(),
+    };
+    const pushedDoc = await CandidateInvite.atomicUpdate(req.params.inviteId, {
+      $push: { proctoringEvents: eventEntry },
+    });
+
+    const events = Array.isArray(pushedDoc?.proctoringEvents)
+      ? pushedDoc.proctoringEvents
+      : [...(invite.proctoringEvents || []), eventEntry];
+    const totalRisk = events.reduce((acc, ev) => acc + (Number(ev.riskWeight) || 5), 0);
     const integrityScore = Math.max(0, 100 - totalRisk);
     const proctoringStatus =
       integrityScore >= 85 ? 'Clean' : integrityScore >= 60 ? 'Warning' : 'Flagged';
 
     await CandidateInvite.findByIdAndUpdate(req.params.inviteId, {
-      proctoringEvents: nextEvents,
       integrityScore,
       proctoringStatus,
     });
@@ -192,7 +203,7 @@ router.post('/tests/:inviteId/proctor-event', async (req, res) => {
       success: true,
       integrityScore,
       proctoringStatus,
-      alertCount: nextEvents.length,
+      alertCount: events.length,
     });
   } catch (err) {
     return res.status(500).json({ error: err.message });

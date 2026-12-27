@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import { API_BASE_URL } from '../services/api';
@@ -71,6 +71,7 @@ export default function AdaptiveAssessment({
   const [codingMcqScore, setCodingMcqScore] = useState(null);
   const [evalStageIndex, setEvalStageIndex] = useState(0);
   const [evalErrorMsg, setEvalErrorMsg] = useState(null);
+  const submittingTurnRef = useRef(false);
 
   const theme = getClientModeTheme(mode);
   const colors = theme.colors || {};
@@ -143,6 +144,8 @@ export default function AdaptiveAssessment({
   };
 
   const fetchNextQuestion = async () => {
+    if (submittingTurnRef.current) return;
+    submittingTurnRef.current = true;
     const currentAnswer = answer;
     const isFinalTurn = progress.turn >= progress.total && progress.total > 0;
 
@@ -188,6 +191,8 @@ export default function AdaptiveAssessment({
         setStatus('idle');
         alert(err.response?.data?.error || 'Error fetching question. Please try again.');
       }
+    } finally {
+      submittingTurnRef.current = false;
     }
   };
 

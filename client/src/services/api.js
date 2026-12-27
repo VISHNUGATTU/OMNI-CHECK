@@ -97,13 +97,16 @@ export const evaluateRules = (payload) => api.post('/compliance/evaluate-rules',
 
 // --- Protected HR Campaign, Scheduling, Invites & Result Declaration APIs ---
 export const getHrCampaigns = () => api.get('/hr/campaigns');
+export const updateCampaignStatus = (campaignId, status) =>
+  api.patch(`/hr/campaigns/${encodeURIComponent(campaignId)}/status`, { status });
 export const parseCampaignExcel = (formData) =>
   api.post('/hr/campaigns/parse-excel', formData, {
     headers: { 'Content-Type': 'multipart/form-data' },
   });
-export const dispatchHrCampaign = (payload) => api.post('/hr/campaigns/dispatch', payload);
+export const dispatchHrCampaign = (payload) =>
+  api.post('/hr/campaigns/dispatch', payload, { timeout: 180000 });
 export const appendCandidatesToCampaign = (campaignId, candidates) =>
-  api.post(`/hr/campaigns/${campaignId}/add-candidates`, { candidates });
+  api.post(`/hr/campaigns/${encodeURIComponent(campaignId)}/add-candidates`, { candidates }, { timeout: 180000 });
 export const declareCandidateResult = (inviteId, payload) =>
   api.post(`/hr/invites/${inviteId}/declare-result`, payload);
 export const bulkDeclareCampaignResults = (campaignId, payload) =>

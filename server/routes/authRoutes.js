@@ -202,10 +202,13 @@ async function handlePortalUnlock(req, res) {
       });
     }
 
-    // 2. Look up scheduled per-candidate passcodes in DB
+    // 2. Indexed lookup for per-candidate passcode (avoids full 10k-row scans during concurrent exam logins!)
     const normalizedCode = submitted.toUpperCase();
-    const allInvites = await CandidateInvite.find();
-    const matchedInvite = (allInvites || []).find(
+    let codeMatches = await CandidateInvite.find({ passcode: normalizedCode });
+    if ((!codeMatches || codeMatches.length === 0) && submitted !== normalizedCode) {
+      codeMatches = await CandidateInvite.find({ passcode: submitted });
+    }
+    const matchedInvite = (codeMatches || []).find(
       (inv) =>
         inv.passcode &&
         String(inv.passcode).trim().toUpperCase() === normalizedCode
@@ -258,7 +261,8 @@ async function handlePortalUnlock(req, res) {
       }
 
       const inviteId = matchedInvite._id || matchedInvite.id;
-      const candidateInvites = (allInvites || []).filter(
+      const emailRows = (await CandidateInvite.find({ candidateEmail: registeredEmail })) || [matchedInvite];
+      const candidateInvites = emailRows.filter(
         (inv) =>
           inv.status !== 'Revoked' &&
           normalizeEmail(inv.candidateEmail) === registeredEmail
@@ -305,8 +309,15 @@ async function handlePortalUnlock(req, res) {
       });
     }
 
-    // Static fallback passcode: STILL strictly requires at least 1 HR-scheduled test for this email
-    const emailInvites = (allInvites || [])
+    // Static fallback passcode: STILL strictly requires at least 1 HR-scheduled test for this email (indexed query)
+    let rawEmailInvites = await CandidateInvite.find({ candidateEmail: submittedEmail });
+    if (!rawEmailInvites || rawEmailInvites.length === 0) {
+      const allFallback = await CandidateInvite.find();
+      rawEmailInvites = (allFallback || []).filter(
+        (inv) => normalizeEmail(inv.candidateEmail) === submittedEmail
+      );
+    }
+    const emailInvites = (rawEmailInvites || [])
       .filter(
         (inv) =>
           inv.status !== 'Revoked' &&

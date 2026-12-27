@@ -122,6 +122,12 @@ export default function CandidatePortal() {
     };
   }, []);
 
+  useEffect(() => {
+    if (cameraStatus === 'ready' && videoRef.current && streamRef.current) {
+      videoRef.current.srcObject = streamRef.current;
+    }
+  }, [cameraStatus]);
+
   const handleTestCamera = async () => {
     if (cameraStatus === 'ready' && streamRef.current) {
       streamRef.current.getTracks().forEach((t) => t.stop());
@@ -137,9 +143,6 @@ export default function CandidatePortal() {
       const stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
       streamRef.current = stream;
       setCameraStatus('ready');
-      setTimeout(() => {
-        if (videoRef.current) videoRef.current.srcObject = stream;
-      }, 60);
     } catch {
       setCameraStatus('denied');
     }

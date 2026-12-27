@@ -104,5 +104,9 @@ class VectorStore {
   }
 }
 
-module.exports = new VectorStore();
+const defaultStore = new VectorStore();
+defaultStore.VectorStore = VectorStore;
+defaultStore.createVectorStore = () => new VectorStore();
+
+module.exports = defaultStore;
 

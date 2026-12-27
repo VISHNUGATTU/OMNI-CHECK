@@ -4,6 +4,7 @@ import axios from 'axios';
 import {
   API_BASE_URL,
   getHrCampaigns,
+  updateCampaignStatus,
   parseCampaignExcel,
   dispatchHrCampaign,
   appendCandidatesToCampaign,
@@ -44,6 +45,8 @@ import {
   FiBriefcase,
   FiZap,
   FiLock,
+  FiUnlock,
+  FiArchive,
   FiFolder,
 } from 'react-icons/fi';
 
@@ -200,6 +203,7 @@ export default function HRDashboard() {
   const [searchParams, setSearchParams] = useSearchParams();
   const rawView = searchParams.get('view') || 'launch';
   const activeView = rawView === 'drives' || rawView === 'results' ? rawView : 'launch';
+  const urlDriveParam = searchParams.get('drive') || '';
 
   // Strict progressive wizard state: only steps <= wizardStep are shown
   const [wizardStep, setWizardStep] = useState(1);
@@ -238,7 +242,9 @@ export default function HRDashboard() {
   const [isDispatching, setIsDispatching] = useState(false);
   const [dispatchSuccess, setDispatchSuccess] = useState(null);
 
-  // My Drives view + Append-Another-Excel modal state
+  // My Drives view + Active/Closed Status Filter + Append-Another-Excel modal state
+  const [driveStatusFilter, setDriveStatusFilter] = useState('active'); // 'active' | 'closed' | 'all'
+  const [updatingDriveId, setUpdatingDriveId] = useState('');
   const [driveFilterId, setDriveFilterId] = useState('all');
   const [copiedKey, setCopiedKey] = useState('');
   const [resendingId, setResendingId] = useState('');
@@ -640,6 +646,35 @@ export default function HRDashboard() {
     }
   };
 
+  const handleToggleDriveStatus = async (campaign, nextStatus) => {
+    const cid = String(campaign._id || campaign.id);
+    if (
+      nextStatus === 'Closed' &&
+      !window.confirm(
+        `Close "${campaign.title}"? It will move out of Active Drives so you can focus on open tests (filter by Closed Drives anytime to inspect or reopen it).`
+      )
+    ) {
+      return;
+    }
+    setUpdatingDriveId(cid);
+    try {
+      await updateCampaignStatus(cid, nextStatus);
+      if (driveFilterId === cid && nextStatus === 'Closed' && driveStatusFilter === 'active') {
+        setDriveFilterId('all');
+      }
+      await loadAllHrData();
+      showToast(
+        nextStatus === 'Closed'
+          ? `Closed "${campaign.title}". Switch to Closed Drives anytime to view or reopen.`
+          : `Reopened "${campaign.title}" — restored to Active Drives.`
+      );
+    } catch (err) {
+      alert(err.response?.data?.error || 'Could not update drive status.');
+    } finally {
+      setUpdatingDriveId('');
+    }
+  };
+
   const resetBuilderForNewDrive = () => {
     setDispatchSuccess(null);
     setSelectedMode('');
@@ -660,10 +695,47 @@ export default function HRDashboard() {
     return matched ? matched.shortLabel : topicString.replace(/_/g, ' ');
   };
 
+  const activeCampaignsCount = useMemo(
+    () => campaigns.filter((c) => c.status !== 'Closed' && c.status !== 'Archived').length,
+    [campaigns]
+  );
+  const closedCampaignsCount = useMemo(
+    () => campaigns.filter((c) => c.status === 'Closed' || c.status === 'Archived').length,
+    [campaigns]
+  );
+
+  const visibleCampaigns = useMemo(() => {
+    if (driveStatusFilter === 'active') {
+      return campaigns.filter((c) => c.status !== 'Closed' && c.status !== 'Archived');
+    }
+    if (driveStatusFilter === 'closed') {
+      return campaigns.filter((c) => c.status === 'Closed' || c.status === 'Archived');
+    }
+    return campaigns;
+  }, [campaigns, driveStatusFilter]);
+
+  const closedCampaignIdSet = useMemo(
+    () =>
+      new Set(
+        campaigns
+          .filter((c) => c.status === 'Closed' || c.status === 'Archived')
+          .map((c) => String(c._id || c.id))
+      ),
+    [campaigns]
+  );
+
   const filteredDriveInvites = useMemo(() => {
-    if (driveFilterId === 'all') return invites;
-    return invites.filter((i) => String(i.campaignId || '') === driveFilterId);
-  }, [invites, driveFilterId]);
+    if (driveFilterId !== 'all') {
+      return invites.filter((i) => String(i.campaignId || '') === driveFilterId);
+    }
+    if (driveStatusFilter === 'active') {
+      return invites.filter((i) => !closedCampaignIdSet.has(String(i.campaignId || '')));
+    }
+    if (driveStatusFilter === 'closed') {
+      return invites.filter((i) => closedCampaignIdSet.has(String(i.campaignId || '')));
+    }
+    return invites;
+  }, [invites, driveFilterId, driveStatusFilter, closedCampaignIdSet]);
 
   if (isLoadingData && allTopicDefinitions.length === 0) {
     return (
@@ -1508,7 +1580,9 @@ export default function HRDashboard() {
                         setIsDragOver(false);
                         processExcelFile(e.dataTransfer.files?.[0]);
                       }}
-                      onClick={() => excelInputRef.current?.click()}
+                      onClick={() => {
+                        if (!isParsingExcel) excelInputRef.current?.click();
+                      }}
                       className={`border-2 border-dashed rounded-2xl p-8 text-center cursor-pointer transition-all ${
                         isDragOver
                           ? 'border-emerald-500 bg-emerald-50'
@@ -1714,37 +1788,81 @@ export default function HRDashboard() {
         )}
 
         {/* ========================================================= */}
-        {/* VIEW 2: MY DRIVES + UPLOAD ANOTHER EXCEL TO SAME DRIVE    */}
+        {/* VIEW 2: MY DRIVES + CLOSE ROLE FILTER + APPEND EXCEL      */}
         {/* ========================================================= */}
         {activeView === 'drives' && (
           <div className="space-y-5">
+            {/* Active / Closed / All Role Filter Bar */}
+            <div className="card p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <div className="font-mono text-[10px] font-bold uppercase tracking-wider text-emerald-800">
+                  ROLE / DRIVE VISIBILITY FILTER
+                </div>
+                <p className="text-xs text-stone-600 mt-0.5">
+                  Showing <strong>{driveStatusFilter === 'active' ? 'Active (Open)' : driveStatusFilter === 'closed' ? 'Closed' : 'All'}</strong> drives. Close completed roles to keep your workspace clutter-free.
+                </p>
+              </div>
+              <div className="inline-flex items-center p-1 rounded-xl bg-[#FAF9F6] border border-[#E7E4DC] self-start sm:self-auto">
+                {[
+                  { id: 'active', label: `Active (${activeCampaignsCount})` },
+                  { id: 'closed', label: `Closed (${closedCampaignsCount})` },
+                  { id: 'all', label: `All (${campaigns.length})` },
+                ].map((tab) => (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => {
+                      setDriveStatusFilter(tab.id);
+                      setDriveFilterId('all');
+                    }}
+                    className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer whitespace-nowrap ${
+                      driveStatusFilter === tab.id
+                        ? 'bg-[#141311] text-white shadow-2xs'
+                        : 'text-stone-600 hover:text-[#141311]'
+                    }`}
+                  >
+                    {tab.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
             {/* Drive Cards Grid */}
-            {campaigns.length > 0 && (
+            {visibleCampaigns.length > 0 ? (
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                {campaigns.map((c) => {
+                {visibleCampaigns.map((c) => {
                   const cid = String(c._id || c.id);
                   const mTheme = getClientModeTheme(c.mode || 'hiring');
                   const mColors = mTheme.colors || {};
                   const isFiltered = driveFilterId === cid;
+                  const isClosed = c.status === 'Closed' || c.status === 'Archived';
+                  const isUpdatingThis = updatingDriveId === cid;
 
                   return (
                     <div
                       key={cid}
                       className={`card p-5 flex flex-col justify-between gap-4 transition-all ${
                         isFiltered ? 'border-emerald-500 ring-2 ring-emerald-500/15 shadow-soft' : ''
-                      }`}
+                      } ${isClosed ? 'bg-[#FAF9F6]/85 border-stone-300' : ''}`}
                     >
                       <div className="space-y-2.5">
                         <div className="flex items-start justify-between gap-2">
                           <h3 className="font-display text-base font-extrabold text-[#141311] leading-snug">
                             {c.title}
                           </h3>
-                          <span
-                            className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold border shrink-0 ${mColors.badgeBg} ${mColors.badgeText} ${mColors.badgeBorder}`}
-                          >
-                            <ModeIcon mode={c.mode || 'hiring'} className="w-3 h-3" />
-                            <span>{mTheme.shortTitle}</span>
-                          </span>
+                          <div className="flex items-center gap-1.5 shrink-0">
+                            {isClosed && (
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-stone-200 border border-stone-300 font-mono text-[9.5px] font-bold text-stone-700 uppercase">
+                                <FiArchive className="w-2.5 h-2.5" /> Closed
+                              </span>
+                            )}
+                            <span
+                              className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold border ${mColors.badgeBg} ${mColors.badgeText} ${mColors.badgeBorder}`}
+                            >
+                              <ModeIcon mode={c.mode || 'hiring'} className="w-3 h-3" />
+                              <span>{mTheme.shortTitle}</span>
+                            </span>
+                          </div>
                         </div>
 
                         <div className="flex flex-wrap items-center gap-1.5 font-mono text-[10px] text-stone-600">
@@ -1766,37 +1884,84 @@ export default function HRDashboard() {
                         )}
                       </div>
 
-                      <div className="pt-3 border-t border-[#E7E4DC] flex flex-wrap items-center gap-2">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setAppendTargetDrive(c);
-                            setAppendCandidates([]);
-                            setAppendFileName('');
-                            setAppendInvalidRows([]);
-                          }}
-                          className="btn-primary flex-1 py-2 px-3 text-xs cursor-pointer"
-                        >
-                          <FiUpload className="w-3.5 h-3.5" />
-                          <span>Add Excel Batch</span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setDriveFilterId(isFiltered ? 'all' : cid)}
-                          className={`px-3 py-2 rounded-xl text-xs font-semibold border cursor-pointer ${
-                            isFiltered
-                              ? 'bg-[#141311] text-white border-[#141311]'
-                              : 'bg-[#FAF9F6] text-stone-700 hover:bg-emerald-50 border-[#E7E4DC]'
-                          }`}
-                        >
-                          {isFiltered ? 'Showing' : 'Filter'}
-                        </button>
+                      <div className="pt-3 border-t border-[#E7E4DC] space-y-2">
+                        <div className="flex flex-wrap items-center gap-2">
+                          {!isClosed ? (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setAppendTargetDrive(c);
+                                setAppendCandidates([]);
+                                setAppendFileName('');
+                                setAppendInvalidRows([]);
+                              }}
+                              className="btn-primary flex-1 py-2 px-3 text-xs cursor-pointer"
+                            >
+                              <FiUpload className="w-3.5 h-3.5" />
+                              <span>Add Excel Batch</span>
+                            </button>
+                          ) : (
+                            <button
+                              type="button"
+                              disabled={isUpdatingThis}
+                              onClick={() => handleToggleDriveStatus(c, 'Active')}
+                              className="btn-secondary flex-1 py-2 px-3 text-xs font-bold text-emerald-800 border-emerald-200 bg-emerald-50 hover:bg-emerald-100 cursor-pointer disabled:opacity-50"
+                            >
+                              <FiUnlock className="w-3.5 h-3.5" />
+                              <span>{isUpdatingThis ? 'Reopening...' : 'Reopen Role'}</span>
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => setDriveFilterId(isFiltered ? 'all' : cid)}
+                            className={`px-3 py-2 rounded-xl text-xs font-semibold border cursor-pointer ${
+                              isFiltered
+                                ? 'bg-[#141311] text-white border-[#141311]'
+                                : 'bg-[#FAF9F6] text-stone-700 hover:bg-emerald-50 border-[#E7E4DC]'
+                            }`}
+                          >
+                            {isFiltered ? 'Showing' : 'Filter'}
+                          </button>
+                        </div>
+
+                        <div className="flex items-center justify-between gap-2 pt-1">
+                          <button
+                            type="button"
+                            onClick={() => setSearchParams({ view: 'results', drive: cid })}
+                            className="text-[11px] font-bold text-emerald-800 hover:underline cursor-pointer"
+                          >
+                            Ranked Scores →
+                          </button>
+                          {!isClosed && (
+                            <button
+                              type="button"
+                              disabled={isUpdatingThis}
+                              onClick={() => handleToggleDriveStatus(c, 'Closed')}
+                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#FAF9F6] hover:bg-stone-200/70 border border-[#E7E4DC] text-[11px] font-semibold text-stone-700 cursor-pointer disabled:opacity-50"
+                            >
+                              <FiArchive className="w-3 h-3" />
+                              <span>{isUpdatingThis ? 'Closing...' : 'Close Role'}</span>
+                            </button>
+                          )}
+                        </div>
                       </div>
                     </div>
                   );
                 })}
               </div>
-            )}
+            ) : campaigns.length > 0 ? (
+              <div className="card p-8 text-center border-dashed border-2 border-[#D6D1C4] space-y-2">
+                <FiArchive className="w-7 h-7 text-stone-400 mx-auto" />
+                <p className="font-display text-sm font-bold text-[#141311]">
+                  {driveStatusFilter === 'closed'
+                    ? 'No Closed Roles Yet'
+                    : 'All Roles Are Closed'}
+                </p>
+                <p className="text-xs text-stone-500">
+                  Switch filter above to view {driveStatusFilter === 'closed' ? 'Active' : 'Closed'} roles.
+                </p>
+              </div>
+            ) : null}
 
             {/* Dispatched Invites List */}
             <div className="card p-6 space-y-4">
@@ -1968,7 +2133,13 @@ export default function HRDashboard() {
                           {isDone && (
                             <button
                               type="button"
-                              onClick={() => setSearchParams({ view: 'results' })}
+                              onClick={() =>
+                                setSearchParams(
+                                  inv.campaignId
+                                    ? { view: 'results', drive: String(inv.campaignId) }
+                                    : { view: 'results' }
+                                )
+                              }
                               className="px-3 py-2 rounded-lg bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-xs font-bold text-emerald-800 cursor-pointer"
                             >
                               View Score &amp; Declare →
@@ -1989,9 +2160,11 @@ export default function HRDashboard() {
         {/* ========================================================= */}
         {activeView === 'results' && (
           <HRResultsPanel
+            key={urlDriveParam || 'results-default'}
             invites={invites}
             campaigns={campaigns}
             reports={reports}
+            initialDriveKey={urlDriveParam}
             isLoading={isLoadingData}
             onRefresh={loadAllHrData}
             onShowToast={showToast}

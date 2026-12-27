@@ -1,5 +1,8 @@
 const EventEmitter = require('events');
 
+const MAX_STORED_JOBS = 200;
+const JOB_TTL_MS = 30 * 60 * 1000;
+
 class JobQueue extends EventEmitter {
   constructor() {
     super();
@@ -8,8 +11,20 @@ class JobQueue extends EventEmitter {
     this.queue = [];
   }
 
+  pruneOldJobs() {
+    if (this.jobs.size <= MAX_STORED_JOBS) return;
+    const cutoff = Date.now() - JOB_TTL_MS;
+    for (const [id, j] of this.jobs.entries()) {
+      const ts = new Date(j.updatedAt || j.createdAt || 0).getTime();
+      if ((j.status === 'completed' || j.status === 'failed') && (ts < cutoff || this.jobs.size > MAX_STORED_JOBS)) {
+        this.jobs.delete(id);
+      }
+    }
+  }
+
   // Create and enqueue a job
   createJob({ type, payload }) {
+    this.pruneOldJobs();
     const jobId = `job_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`;
     const job = {
       id: jobId,

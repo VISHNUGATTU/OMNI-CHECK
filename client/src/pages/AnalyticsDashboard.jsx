@@ -443,8 +443,31 @@ export default function AnalyticsDashboard() {
   }, []);
 
   useEffect(() => {
-    fetchLiveTelemetry(true);
-  }, [fetchLiveTelemetry]);
+    let active = true;
+    (async () => {
+      try {
+        const [campRes, invRes, repRes, compRes] = await Promise.allSettled([
+          getHrCampaigns(),
+          getCandidateInvites(),
+          getReports(),
+          getInvestigations(),
+        ]);
+        if (!active) return;
+        if (campRes.status === 'fulfilled') setCampaigns(campRes.value.data?.campaigns || []);
+        if (invRes.status === 'fulfilled') setInvites(invRes.value.data?.invites || []);
+        if (repRes.status === 'fulfilled') setReports(repRes.value.data?.reports || []);
+        if (compRes.status === 'fulfilled' && Array.isArray(compRes.value.data)) {
+          setInvestigations(compRes.value.data);
+        }
+        setLastSyncedAt(new Date().toLocaleTimeString());
+      } finally {
+        if (active) setLoading(false);
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     if (!liveRefreshSec) return undefined;
@@ -602,8 +625,8 @@ export default function AnalyticsDashboard() {
         {[
           {
             label: 'Active Drives',
-            value: filteredData.campaigns.length,
-            sub: 'Launched campaigns',
+            value: filteredData.campaigns.filter((c) => c.status !== 'Closed' && c.status !== 'Archived').length,
+            sub: `${filteredData.campaigns.filter((c) => c.status === 'Closed' || c.status === 'Archived').length} closed • ${filteredData.campaigns.length} total`,
             icon: Layers,
             tone: 'bg-emerald-50 text-emerald-700 border-emerald-200',
           },

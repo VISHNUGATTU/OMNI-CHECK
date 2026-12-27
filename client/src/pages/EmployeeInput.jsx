@@ -69,7 +69,11 @@ export default function EmployeeInput({
 
   // HR-assigned Candidate ID is strictly read-only for Hiring & Assessment modes
   const [fallbackCandidateId] = useState(
-    () => `CAND-${Date.now().toString().slice(-5)}`
+    () =>
+      `CAND-${Date.now().toString(36).toUpperCase().slice(-4)}${Math.random()
+        .toString(36)
+        .slice(2, 6)
+        .toUpperCase()}`
   );
   const assignedCandidateId = initialCandidate?.employeeId || fallbackCandidateId;
   const isEmployeeIdLocked = hasRealCompanyEmployeeId(initialCandidate?.employeeId);

@@ -237,19 +237,18 @@ async function loadPriorCandidateHistory({ candidateEmail = '', employeeId = '',
         if (normEmpId) relatedEmpIds.add(String(employeeId).trim());
 
         try {
-          const allInvites = (await CandidateInvite.find()) || [];
-          for (const inv of allInvites) {
-            const invEmail = String(inv.candidateEmail || '').trim().toLowerCase();
-            const invEmpId = String(inv.employeeId || '').trim().toLowerCase();
-            if (
-              (normEmail && invEmail === normEmail) ||
-              (normEmpId && invEmpId && invEmpId === normEmpId)
-            ) {
-              if (inv.assessmentId && String(inv.assessmentId) !== String(excludeAssessmentId)) {
-                priorAssessmentIds.add(String(inv.assessmentId));
-              }
-              if (inv.employeeId) relatedEmpIds.add(String(inv.employeeId).trim());
+          let candidateInvites = [];
+          if (normEmail) {
+            candidateInvites = (await CandidateInvite.find({ candidateEmail: normEmail })) || [];
+          }
+          if (candidateInvites.length === 0 && normEmpId) {
+            candidateInvites = (await CandidateInvite.find({ employeeId: String(employeeId).trim() })) || [];
+          }
+          for (const inv of candidateInvites) {
+            if (inv.assessmentId && String(inv.assessmentId) !== String(excludeAssessmentId)) {
+              priorAssessmentIds.add(String(inv.assessmentId));
             }
+            if (inv.employeeId) relatedEmpIds.add(String(inv.employeeId).trim());
           }
         } catch {
           // Non-fatal invite lookup
@@ -781,10 +780,30 @@ function getGeminiErrorResponse(error) {
 // -------------------------------------------------------------
 // READY-CACHE QUEUE & DUAL-TRACK GENERATION ENGINE
 // -------------------------------------------------------------
-// Pre-assessment cache keyed by prewarmKey
+// Pre-assessment cache keyed by prewarmKey (with automatic TTL/size pruning for multi-user scale)
 const prewarmCache = new Map();
 // Active assessment session state keyed by assessmentId
 const sessionStates = new Map();
+const CACHE_TTL_MS = 45 * 60 * 1000;
+const MAX_CACHE_ENTRIES = 400;
+
+function pruneStaleSessionCaches() {
+  const cutoff = Date.now() - CACHE_TTL_MS;
+  if (prewarmCache.size > 50) {
+    for (const [k, v] of prewarmCache.entries()) {
+      if ((v.updatedAt || 0) < cutoff || prewarmCache.size > MAX_CACHE_ENTRIES) {
+        prewarmCache.delete(k);
+      }
+    }
+  }
+  if (sessionStates.size > 50) {
+    for (const [k, v] of sessionStates.entries()) {
+      if ((v.updatedAt || 0) < cutoff || sessionStates.size > MAX_CACHE_ENTRIES) {
+        sessionStates.delete(k);
+      }
+    }
+  }
+}
 
 /**
  * Extracts the structured topic plan for a mode:
@@ -863,6 +882,7 @@ function extractScoreBreakdown(metrics, sessionMode) {
 }
 
 function getPrewarmEntry(prewarmKey, modeKey = DEFAULT_MODE) {
+  pruneStaleSessionCaches();
   const key = prewarmKey || 'default_prewarm';
   if (!prewarmCache.has(key)) {
     const plan = buildSessionPlan(modeKey);
@@ -1915,7 +1935,12 @@ router.post('/employee/start', async (req, res) => {
     try {
       const res1 = await supabase
         .from('assessments')
-        .insert({ ...assessmentPayload, mode: selectedMode })
+        .insert({
+          ...assessmentPayload,
+          mode: selectedMode,
+          invite_id: req.candidateUser?.inviteId || '',
+          candidate_email: req.candidateUser?.email || '',
+        })
         .select()
         .single();
       assessmentData = res1.data;
@@ -1990,7 +2015,8 @@ router.post('/employee/start', async (req, res) => {
       inFlightPromises: prewarmEntry ? prewarmEntry.inFlightPromises : new Set(),
       generatedMcqTopics: prewarmEntry ? prewarmEntry.generatedMcqTopics : new Set(),
       generatedMcqList: prewarmEntry ? (prewarmEntry.generatedMcqList || []) : [],
-      startedFirstTopics: prewarmEntry ? prewarmEntry.startedFirstTopics : new Set()
+      startedFirstTopics: prewarmEntry ? prewarmEntry.startedFirstTopics : new Set(),
+      updatedAt: Date.now()
     };
 
     // If prewarm Entry had in-flight tasks pushing into prewarmEntry.readyQueue, share the same readyQueue array reference!
@@ -1998,6 +2024,7 @@ router.post('/employee/start', async (req, res) => {
       sessionState.readyQueue = prewarmEntry.readyQueue;
     }
 
+    pruneStaleSessionCaches();
     sessionStates.set(assessmentData.id, sessionState);
 
     const employeeObj = { id: employeeId, name, role, resume_text: enrichedResumeText };
@@ -3106,19 +3133,22 @@ Output ONLY a valid raw JSON object (strictly no markdown, no code blocks):
 
     const downloadUrl = `/api/reports/${encodeURIComponent(reportFilename)}`;
 
-    // Persist complete score analysis, 0-100 overallScore & AI verdict onto matching CandidateInvite for HR Ranking & Full-Cycle Workflow
+    // Persist complete score analysis, 0-100 overallScore & AI verdict onto exact matching CandidateInvite
+    // Priority: assessment.invite_id -> req.candidateUser.inviteId -> indexed email/employeeId lookup (never name-collision!)
     try {
-      let targetInviteId = req.candidateUser?.inviteId || '';
-      if (!targetInviteId && (employee?.id || assessment?.employee_id || employee?.name)) {
-        const allInvites = await CandidateInvite.find();
-        const empIdStr = String(employee?.id || assessment?.employee_id || '').trim().toLowerCase();
-        const empNameStr = String(employee?.name || '').trim().toLowerCase();
-        const matched = (allInvites || []).find(
-          (inv) =>
-            inv.status !== 'Revoked' &&
-            inv.status !== 'Result Declared' &&
-            ((empIdStr && String(inv.employeeId || '').trim().toLowerCase() === empIdStr) ||
-              (empNameStr && String(inv.candidateName || '').trim().toLowerCase() === empNameStr))
+      let targetInviteId = assessment?.invite_id || req.candidateUser?.inviteId || '';
+      if (!targetInviteId && (assessment?.candidate_email || employee?.id || assessment?.employee_id)) {
+        const emailToMatch = String(assessment?.candidate_email || '').trim().toLowerCase();
+        const empIdToMatch = String(employee?.id || assessment?.employee_id || '').trim();
+        let candidates = [];
+        if (emailToMatch) {
+          candidates = (await CandidateInvite.find({ candidateEmail: emailToMatch })) || [];
+        }
+        if (candidates.length === 0 && empIdToMatch) {
+          candidates = (await CandidateInvite.find({ employeeId: empIdToMatch })) || [];
+        }
+        const matched = candidates.find(
+          (inv) => inv.status !== 'Revoked' && inv.status !== 'Result Declared'
         );
         if (matched) targetInviteId = matched._id || matched.id;
       }
