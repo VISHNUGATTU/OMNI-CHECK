@@ -2045,21 +2045,21 @@ function buildFallbackEvaluationMetrics({
   if (sessionMode === 'assessment') {
     const rating =
       baseScore >= 9
-        ? 'Promote / Fast-Track'
+        ? 'Qualified — Distinction'
         : baseScore >= 7
-        ? 'Exceeds Expectations'
+        ? 'Qualified / Passed'
         : baseScore >= 5
-        ? 'Meets Expectations (Retain)'
+        ? 'Shortlist for Interview'
         : baseScore >= 4
-        ? 'Keep on Hold (Coaching Plan)'
-        : 'Do Not Retain / PIP';
+        ? 'Waitlisted / Under Review'
+        : 'Not Qualified';
     return {
-      summary: `${candidateName} completed the internal work skills appraisal for ${roleName}.${mcqNote} Evaluation covered technical execution, sprint delivery, and engineering craft.`,
+      summary: `${candidateName} completed the ${roleName} technical assessment.${mcqNote} Evaluation covered core technical mastery, problem solving, and practical code comprehension.`,
       performanceRating: {
         rating,
         decision: rating,
         score: baseScore,
-        analysis: `Appraisal reflects verified coding accuracy (${mcqAccuracy || 'N/A'}) and execution depth across ${openTurns.length} domain prompts.`
+        analysis: `Assessment reflects verified coding accuracy (${mcqAccuracy || 'N/A'}) and technical depth across ${openTurns.length} structured domain prompts.`
       },
       technicalSkills: {
         demonstratedSkills,
@@ -2181,7 +2181,7 @@ function resolveExecutiveDecision(metrics = {}, sessionMode = 'retention') {
     return metrics.hiringRecommendation?.decision || 'Keep on Hold';
   }
   if (sessionMode === 'assessment') {
-    return metrics.performanceRating?.decision || metrics.performanceRating?.rating || 'Meets Expectations (Retain)';
+    return metrics.performanceRating?.decision || metrics.performanceRating?.rating || 'Qualified / Passed';
   }
   if (sessionMode === 'layoff') {
     return metrics.retentionPriority?.priority || 'Keep on Hold (Evaluate Reassignment)';
@@ -2237,11 +2237,11 @@ function enforceRubbishGuardOnMetrics({
       }
     } else if (sessionMode === 'assessment') {
       const curRat = (metrics.performanceRating?.rating || '').toLowerCase();
-      if (curRat.includes('promote') || curRat.includes('exceed')) {
+      if (curRat.includes('qualified') || curRat.includes('distinction') || curRat.includes('promote') || curRat.includes('exceed')) {
         metrics.performanceRating = {
           ...(metrics.performanceRating || {}),
-          rating: 'Keep on Hold (Coaching Plan)',
-          decision: 'Keep on Hold (Coaching Plan)',
+          rating: 'Waitlisted / Under Review',
+          decision: 'Waitlisted / Under Review',
           analysis: `${metrics.performanceRating?.analysis || ''}${partialNote}`.trim()
         };
       }
@@ -2311,12 +2311,12 @@ function enforceRubbishGuardOnMetrics({
   if (sessionMode === 'assessment') {
     return {
       ...metrics,
-      summary: `${candidateName} failed to provide valid technical answers during the ${roleName} work skills appraisal. ${rubbishStatement}${mcqContrast}`,
+      summary: `${candidateName} did not qualify in the ${roleName} technical assessment. ${rubbishStatement}${mcqContrast}`,
       performanceRating: {
-        rating: 'Do Not Retain / PIP',
-        decision: 'Do Not Retain / PIP',
+        rating: 'Not Qualified',
+        decision: 'Not Qualified',
         score: 1,
-        analysis: `Do Not Retain / PIP: ${rubbishStatement}`
+        analysis: `Not Qualified: ${rubbishStatement}`
       },
       technicalSkills: {
         demonstratedSkills: ['None — Rubbish / non-technical responses provided'],
@@ -2503,45 +2503,45 @@ Output ONLY a valid raw JSON object (strictly no markdown, no code blocks):
 }`;
     } else if (sessionMode === 'assessment') {
       evaluationPrompt = `
-You are an executive engineering director conducting an internal employee work skills appraisal.
-Employee: ${employee?.name || 'Unknown'} (Role: ${employee?.role || 'Unknown'})
+You are a senior technical assessor evaluating a candidate's structured technical & skill assessment.
+Candidate: ${employee?.name || 'Unknown'} (Track / Role: ${employee?.role || 'Unknown'})
 Expected Benchmark Skills: ${skillsString}
-Work History / Context: ${employee?.hr_work_history || 'Standard responsibilities'}
-Manager Feedback: ${employee?.hr_feedback || 'None'}${mcqSummaryForPrompt}${qualityAudit.promptAuditSummary}
+Resume / Academic Profile: ${employee?.resume_text ? employee.resume_text.slice(0, 1500) : 'None provided'}${mcqSummaryForPrompt}${qualityAudit.promptAuditSummary}
 Assessment Transcript: ${JSON.stringify(transcript)}
 
-Analyze the employee's practical work competencies, execution quality, code/system craft, and sprint velocity based STRICTLY on their assessment answers.
-DO NOT evaluate attrition or leaving the company.
+Evaluate the candidate's technical fundamentals, problem solving, code comprehension, and practical readiness based STRICTLY on their assessment answers.
+CRITICAL RULE: Do NOT credit resume claims if the candidate typed rubbish, gibberish, or one-word non-answers.
+DO NOT use employee promotion, retention, or PIP terminology.
 
 Output ONLY a valid raw JSON object (strictly no markdown, no code blocks):
 {
-  "summary": "<2-3 sentence performance appraisal summary of the employee's work skills and execution>",
+  "summary": "<2-3 sentence assessment summary of the candidate's technical readiness and verified performance>",
   "performanceRating": {
-    "rating": "<Promote / Fast-Track|Exceeds Expectations|Meets Expectations (Retain)|Keep on Hold (Coaching Plan)|Do Not Retain / PIP>",
-    "decision": "<Promote / Fast-Track|Exceeds Expectations|Meets Expectations (Retain)|Keep on Hold (Coaching Plan)|Do Not Retain / PIP>",
+    "rating": "<Qualified — Distinction|Qualified / Passed|Shortlist for Interview|Waitlisted / Under Review|Not Qualified>",
+    "decision": "<Qualified — Distinction|Qualified / Passed|Shortlist for Interview|Waitlisted / Under Review|Not Qualified>",
     "score": <number 1-10>,
-    "analysis": "<justification of performance appraisal rating and promotion/retention decision>"
+    "analysis": "<justification of the qualification verdict based on assessment evidence>"
   },
   "technicalSkills": {
-    "demonstratedSkills": ["technical competencies demonstrated with high proficiency"],
-    "growthOpportunities": ["target competencies for next promotion level"],
-    "analysis": "<depth of domain knowledge and code/deliverable quality>"
+    "demonstratedSkills": ["technical competencies clearly verified during the assessment"],
+    "growthOpportunities": ["skills needing further strengthening"],
+    "analysis": "<depth of domain knowledge and practical technical accuracy>"
   },
   "executionEfficiency": {
     "score": <number 1-10>,
     "level": "<High|Moderate|Developing>",
-    "analysis": "<delivery velocity, test coverage, engineering discipline, and sprint reliability>"
+    "analysis": "<clarity of technical reasoning, code comprehension, and structured problem solving>"
   },
   "projectImpact": {
     "ownershipScore": <number 1-10>,
-    "deliveredValue": "<tangible contributions to key team milestones and architectures>"
+    "deliveredValue": "<evidence of hands-on project depth and practical engineering capability>"
   },
   "collaboration": {
     "score": <number 1-10>,
     "level": "<Strong|Moderate|Developing>",
-    "analysis": "<mentorship, cross-team alignment, and constructive communication>"
+    "analysis": "<communication clarity and collaborative readiness>"
   },
-  "upskillingRoadmap": ["recommended skill 1", "recommended skill 2", "recommended skill 3"]
+  "upskillingRoadmap": ["recommended topic 1", "recommended topic 2", "recommended topic 3"]
 }`;
     } else if (sessionMode === 'layoff') {
       evaluationPrompt = `
@@ -2668,7 +2668,7 @@ Output ONLY a valid raw JSON object (strictly no markdown, no code blocks):
 
     // Generate PDF named: name_empid_mode_time.pdf
     const reportFilename = formatReportFilename(employee?.name, employee?.id || assessment?.employee_id, sessionMode);
-    await generateAssessmentPDF({
+    const pdfResult = await generateAssessmentPDF({
       employee: employee || {},
       assessment: { ...(assessment || {}), transcript },
       metrics,
@@ -2677,6 +2677,9 @@ Output ONLY a valid raw JSON object (strictly no markdown, no code blocks):
     });
 
     metrics.reportFile = reportFilename;
+    if (pdfResult?.cloudinaryUrl) {
+      metrics.cloudinaryUrl = pdfResult.cloudinaryUrl;
+    }
 
     try {
       await supabase.from('assessments').update({
@@ -2717,6 +2720,7 @@ Output ONLY a valid raw JSON object (strictly no markdown, no code blocks):
           scoreBreakdown,
           metrics,
           reportFile: reportFilename,
+          reportUrl: pdfResult?.cloudinaryUrl || '',
           downloadUrl,
           status: 'Completed',
           completedAt: new Date().toISOString(),
@@ -2973,23 +2977,89 @@ router.get('/reports', (req, res) => {
   }
 });
 
-// View or Download Assessment PDF Report
-router.get('/reports/:filename', (req, res) => {
+// View or Download Assessment PDF Report (Vercel serverless resilient: local -> Cloudinary -> on-demand regenerate from MongoDB)
+router.get('/reports/:filename', async (req, res) => {
   try {
     const safeFilename = path.basename(req.params.filename);
     const filePath = path.join(REPORTS_DIR, safeFilename);
+    const disposition = req.query.download === '1' ? 'attachment' : 'inline';
 
-    if (!fs.existsSync(filePath)) {
-      const matched = getReportsList().find((r) => r.filename === safeFilename && r.cloudinaryUrl);
-      if (matched?.cloudinaryUrl) {
-        return res.redirect(matched.cloudinaryUrl);
-      }
-      return res.status(404).json({ error: 'Report PDF not found.' });
+    if (fs.existsSync(filePath)) {
+      res.setHeader('Content-Type', 'application/pdf');
+      res.setHeader('Content-Disposition', `${disposition}; filename="${safeFilename}"`);
+      return res.sendFile(filePath);
     }
 
-    res.setHeader('Content-Type', 'application/pdf');
-    res.setHeader('Content-Disposition', `inline; filename="${safeFilename}"`);
-    res.sendFile(filePath);
+    // Check Cloudinary URL in local report meta cache or MongoDB CandidateInvite
+    let cloudUrl = getReportsList().find((r) => r.filename === safeFilename && r.cloudinaryUrl)?.cloudinaryUrl || '';
+    let matchedInvite = null;
+
+    if (!cloudUrl) {
+      const allInvites = await CandidateInvite.find();
+      matchedInvite = (allInvites || []).find((inv) => inv.reportFile === safeFilename) || null;
+      cloudUrl = matchedInvite?.reportUrl || matchedInvite?.metrics?.cloudinaryUrl || '';
+    }
+
+    if (cloudUrl) {
+      try {
+        const cloudResp = await fetch(cloudUrl, { timeout: 20000 });
+        if (cloudResp.ok) {
+          const pdfBuffer = Buffer.from(await cloudResp.arrayBuffer());
+          res.setHeader('Content-Type', 'application/pdf');
+          res.setHeader('Content-Disposition', `${disposition}; filename="${safeFilename}"`);
+          return res.send(pdfBuffer);
+        }
+      } catch (proxyErr) {
+        console.warn('[Reports] Cloudinary proxy fetch fallback:', proxyErr.message);
+      }
+    }
+
+    // Serverless self-healing: regenerate PDF on the fly from MongoDB CandidateInvite/Assessment record if /tmp was recycled
+    if (matchedInvite && matchedInvite.metrics) {
+      let transcript = [];
+      if (matchedInvite.assessmentId) {
+        try {
+          const { data: assessRec } = await supabase
+            .from('assessments')
+            .select('*')
+            .eq('id', matchedInvite.assessmentId)
+            .single();
+          if (Array.isArray(assessRec?.transcript)) transcript = assessRec.transcript;
+        } catch {
+          // Proceed with invite metrics even if transcript lookup fails
+        }
+      }
+
+      const regenerated = await generateAssessmentPDF({
+        employee: {
+          id: matchedInvite.employeeId || 'CAND',
+          name: matchedInvite.candidateName || 'Candidate',
+          role: matchedInvite.role || '',
+        },
+        assessment: {
+          id: matchedInvite.assessmentId || '',
+          employee_id: matchedInvite.employeeId || '',
+          transcript,
+        },
+        metrics: matchedInvite.metrics,
+        filename: safeFilename,
+        mode: matchedInvite.mode || 'hiring',
+      });
+
+      if (regenerated?.cloudinaryUrl && (matchedInvite._id || matchedInvite.id)) {
+        await CandidateInvite.findByIdAndUpdate(matchedInvite._id || matchedInvite.id, {
+          reportUrl: regenerated.cloudinaryUrl,
+        }).catch(() => {});
+      }
+
+      if (fs.existsSync(filePath)) {
+        res.setHeader('Content-Type', 'application/pdf');
+        res.setHeader('Content-Disposition', `${disposition}; filename="${safeFilename}"`);
+        return res.sendFile(filePath);
+      }
+    }
+
+    return res.status(404).json({ error: 'Report PDF not found.' });
   } catch (error) {
     console.error('Error serving report PDF:', error);
     res.status(500).json({ error: 'Failed to deliver report PDF.' });

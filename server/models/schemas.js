@@ -159,6 +159,7 @@ const CandidateInviteSchema = new mongoose.Schema({
   scoreBreakdown: { type: mongoose.Schema.Types.Mixed, default: null },
   metrics: { type: mongoose.Schema.Types.Mixed, default: null },
   reportFile: { type: String, default: '' },
+  reportUrl: { type: String, default: '' },
   downloadUrl: { type: String, default: '' },
   // Proctoring telemetry captured during candidate assessment
   integrityScore: { type: Number, default: 100 },

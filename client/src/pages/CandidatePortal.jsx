@@ -36,14 +36,14 @@ function formatDateLabel(iso) {
 
 function getResultCardStyle(decision) {
   const d = String(decision || '').toLowerCase();
-  if (/not selected|laid off|separat|do not/i.test(d)) {
+  if (/not selected|not qualified|laid off|separat|do not|high attrition/i.test(d)) {
     return {
       bg: 'bg-rose-50/70 border-rose-200',
       badge: 'bg-rose-600 text-white',
       title: 'text-rose-900',
     };
   }
-  if (/hold|reassign|redeploy|coaching|pip|follow-up/i.test(d)) {
+  if (/hold|waitlist|under review|reassign|redeploy|coaching|pip|follow-up|intervention/i.test(d)) {
     return {
       bg: 'bg-amber-50/70 border-amber-200',
       badge: 'bg-amber-600 text-white',
@@ -92,8 +92,26 @@ export default function CandidatePortal() {
   }, []);
 
   useEffect(() => {
-    fetchMyTests();
-  }, [fetchMyTests]);
+    let active = true;
+    getCandidateMyTests()
+      .then((res) => {
+        if (!active) return;
+        setUpcoming(res.data?.upcoming || []);
+        setAllTests(res.data?.tests || []);
+      })
+      .catch((err) => {
+        if (!active) return;
+        setErrorMsg(
+          err.response?.data?.message || 'Unable to load scheduled tests for your email.'
+        );
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     return () => {

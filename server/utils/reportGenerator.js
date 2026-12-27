@@ -523,7 +523,7 @@ function generateAssessmentPDF({ employee = {}, assessment = {}, metrics = {}, f
         (modeKey === 'hiring'
           ? metrics.hiringRecommendation?.decision || 'Hire'
           : modeKey === 'assessment'
-          ? metrics.performanceRating?.decision || metrics.performanceRating?.rating || 'Meets Expectations (Retain)'
+          ? metrics.performanceRating?.decision || metrics.performanceRating?.rating || 'Qualified / Passed'
           : modeKey === 'layoff'
           ? metrics.retentionPriority?.priority || 'Retain in Current Role'
           : metrics.retentionDecision?.decision || 'Retain & Engage');
@@ -583,7 +583,7 @@ function inferDecisionFromMeta(meta = {}, modeKey = 'retention') {
     return isReject ? 'Do Not Hire' : isHold ? 'Keep on Hold' : 'Hire';
   }
   if (modeKey === 'assessment') {
-    return isReject ? 'Do Not Retain / PIP' : isHold ? 'Keep on Hold (Coaching Plan)' : 'Meets Expectations (Retain)';
+    return isReject ? 'Not Qualified' : isHold ? 'Waitlisted / Under Review' : 'Qualified / Passed';
   }
   if (modeKey === 'layoff') {
     return isReject

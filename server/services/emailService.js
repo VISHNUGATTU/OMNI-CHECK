@@ -249,9 +249,9 @@ function resolveDecisionEmailCopy({ mode, hrDecision, candidateName, campaignTit
   const driveRef = campaignTitle ? `"${campaignTitle}"` : 'your recent evaluation';
   const roleRef = role ? ` for the ${role} role` : '';
 
-  const isPositive = /selected|hire|promot|fast-track|retain|essential|meets expectations/i.test(normDecision) &&
-    !/not selected|do not|laid off|lay off|separat|pip|coaching/i.test(normDecision);
-  const isNegative = /not selected|do not|laid off|lay off|separat|terminat|redundant/i.test(normDecision);
+  const isPositive = /selected|shortlist|qualified|passed|hire|fast-track|retain|essential/i.test(normDecision) &&
+    !/not selected|not qualified|do not|laid off|lay off|separat|pip|coaching|high attrition|intervention/i.test(normDecision);
+  const isNegative = /not selected|not qualified|do not|laid off|lay off|separat|terminat|redundant|high attrition/i.test(normDecision);
 
   let accentColor = '#D97706';
   let badgeBg = '#FFFBEB';
@@ -304,13 +304,17 @@ function resolveDecisionEmailCopy({ mode, hrDecision, candidateName, campaignTit
     }
   } else if (normMode === 'assessment') {
     if (isPositive) {
-      subject = `Performance Appraisal Outcome — ${hrDecision} (${campaignTitle || 'OMNI-CHECK'})`;
-      headline = `Appraisal Finalized: ${hrDecision}`;
-      bodyIntro = `Your work skills and performance appraisal under ${driveRef}${roleRef} has been reviewed and finalized by HR with the outcome: ${hrDecision}. Thank you for your consistent execution and impact.`;
+      subject = `Congratulations! Assessment Result — ${hrDecision} (${campaignTitle || 'OMNI-CHECK'})`;
+      headline = `Assessment Result: ${hrDecision}`;
+      bodyIntro = `Congratulations! Following HR review of your technical assessment under ${driveRef}${roleRef}, your official status is: ${hrDecision}. Our team will follow up shortly with the next steps.`;
+    } else if (isNegative) {
+      subject = `Assessment Result Update — ${campaignTitle || 'OMNI-CHECK'}`;
+      headline = `Assessment Outcome: ${hrDecision}`;
+      bodyIntro = `Thank you for taking ${driveRef}${roleRef}. After careful review, you did not qualify for this round (${hrDecision}). We appreciate your effort and encourage you to participate in future drives.`;
     } else {
-      subject = `Performance Appraisal & Development Plan — ${campaignTitle || 'OMNI-CHECK'}`;
-      headline = `Appraisal Update & Structured Coaching Plan`;
-      bodyIntro = `Your performance appraisal under ${driveRef}${roleRef} has been reviewed by HR. We have outlined a structured coaching and development plan to support your growth in key role competencies.`;
+      subject = `Assessment Status Update — ${hrDecision} (${campaignTitle || 'OMNI-CHECK'})`;
+      headline = `Assessment Status: ${hrDecision}`;
+      bodyIntro = `Thank you for completing ${driveRef}${roleRef}. Your assessment result is currently marked as ${hrDecision}, and our team will notify you promptly with further updates.`;
     }
   } else if (normMode === 'retention') {
     subject = `Talent Retention & Career Growth Update — ${campaignTitle || 'OMNI-CHECK'}`;

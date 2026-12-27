@@ -196,6 +196,20 @@ export default function AdaptiveAssessment({
     setAnswer(`Option ${opt.id}: ${opt.text}`);
   };
 
+  const handleViewGeneratedPdf = async () => {
+    if (!reportFile) return;
+    try {
+      const res = await axios.get(`${API_BASE_URL}/reports/${encodeURIComponent(reportFile)}`, {
+        responseType: 'blob',
+      });
+      const blobUrl = window.URL.createObjectURL(new Blob([res.data], { type: 'application/pdf' }));
+      window.open(blobUrl, '_blank', 'noopener,noreferrer');
+      setTimeout(() => window.URL.revokeObjectURL(blobUrl), 120000);
+    } catch (err) {
+      alert(err.response?.data?.message || 'Unable to open PDF report.');
+    }
+  };
+
   const handleCopyCode = () => {
     if (codeSnippet) {
       navigator.clipboard.writeText(codeSnippet);
@@ -409,14 +423,13 @@ export default function AdaptiveAssessment({
                 <FiFileText className="w-4 h-4 text-emerald-700 flex-shrink-0" />
                 <span className="truncate">{reportFile}</span>
               </span>
-              <a
-                href={`${API_BASE_URL}/reports/${encodeURIComponent(reportFile)}`}
-                target="_blank"
-                rel="noreferrer"
-                className="font-bold text-emerald-800 hover:text-[#141311] underline"
+              <button
+                type="button"
+                onClick={handleViewGeneratedPdf}
+                className="font-bold text-emerald-800 hover:text-[#141311] underline cursor-pointer"
               >
                 View PDF
-              </a>
+              </button>
             </div>
           )}
 
