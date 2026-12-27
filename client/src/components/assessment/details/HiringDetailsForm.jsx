@@ -1,6 +1,7 @@
 import React from 'react';
 import { FiLock, FiBriefcase, FiArrowRight } from 'react-icons/fi';
 import VerifiedCandidateBanner from './VerifiedCandidateBanner';
+import { QUALIFICATION_OPTIONS, GRADUATION_YEAR_OPTIONS } from './modeDetailsConfig';
 
 const EXPERIENCE_OPTIONS = [
   'Fresher (0 yrs)',
@@ -74,20 +75,46 @@ export default function HiringDetailsForm({
           onUseCustomRole={onUseCustomRole}
         />
 
-        {/* Strictly Hiring-Specific Minimal Fields (Zero Student-vs-Employee Toggle) */}
+        {/* Strictly Hiring-Specific Minimal Fields with Dropdowns */}
         <div className="space-y-4">
-          <div>
-            <label className="block text-xs font-mono font-semibold uppercase tracking-wider text-stone-700 mb-1.5">
-              Highest Qualification &amp; Graduation Year *
-            </label>
-            <input
-              type="text"
-              required
-              value={details.highestQualification || ''}
-              onChange={(e) => setField('highestQualification', e.target.value)}
-              placeholder="e.g. B.Tech CSE • 2026"
-              className="field"
-            />
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-xs font-mono font-semibold uppercase tracking-wider text-stone-700 mb-1.5">
+                Highest Qualification *
+              </label>
+              <select
+                required
+                value={details.highestQualification || ''}
+                onChange={(e) => setField('highestQualification', e.target.value)}
+                className="field bg-white cursor-pointer"
+              >
+                <option value="">Select Highest Qualification</option>
+                {QUALIFICATION_OPTIONS.map((q) => (
+                  <option key={q} value={q}>
+                    {q}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-xs font-mono font-semibold uppercase tracking-wider text-stone-700 mb-1.5">
+                Graduation Year *
+              </label>
+              <select
+                required
+                value={details.graduationYear || ''}
+                onChange={(e) => setField('graduationYear', e.target.value)}
+                className="field bg-white font-mono cursor-pointer"
+              >
+                <option value="">Select Graduation Year</option>
+                {GRADUATION_YEAR_OPTIONS.map((yr) => (
+                  <option key={yr} value={yr}>
+                    {yr}
+                  </option>
+                ))}
+              </select>
+            </div>
           </div>
 
           <div>

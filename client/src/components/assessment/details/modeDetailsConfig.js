@@ -1,6 +1,22 @@
 // Minimal, Strictly Mode-Specific Configuration, Validation & Payload Formatters
 // Zero generic fields, zero Student-vs-Employee toggles, and zero re-entry of HR-known details.
 
+export const QUALIFICATION_OPTIONS = [
+  'B.Tech / B.E.',
+  'M.Tech / M.E.',
+  'BCA / B.Sc',
+  'MCA / M.Sc',
+  'BBA / MBA',
+  'B.Com / M.Com',
+  'Ph.D. / Doctorate',
+  'Diploma / Polytechnic',
+  'Other',
+];
+
+export const GRADUATION_YEAR_OPTIONS = Array.from({ length: 36 }, (_, idx) =>
+  String(2030 - idx)
+);
+
 export function hasRealCompanyEmployeeId(rawId) {
   return Boolean(rawId) && !/^CAND-/i.test(String(rawId).trim());
 }
@@ -17,8 +33,10 @@ export function createInitialDetails(mode, initialCandidate = null) {
       return {
         collegeName: '',
         collegeRollNo: '',
-        degreeAndBranch: '',
-        graduationAndCgpa: '',
+        highestQualification: '',
+        branch: '',
+        graduationYear: '',
+        cgpaOrPercentage: '',
       };
 
     case 'retention':
@@ -43,6 +61,7 @@ export function createInitialDetails(mode, initialCandidate = null) {
     default:
       return {
         highestQualification: '',
+        graduationYear: '',
         totalExperience: '',
         noticePeriod: '',
         portfolioUrl: '',
@@ -61,8 +80,10 @@ export function validateModeDetails(mode, { name, role, details }) {
   if (normalized === 'assessment') {
     if (!String(d.collegeName || '').trim()) missing.push('College / University Name');
     if (!String(d.collegeRollNo || '').trim()) missing.push('College Roll Number');
-    if (!String(d.degreeAndBranch || '').trim()) missing.push('Degree & Branch');
-    if (!String(d.graduationAndCgpa || '').trim()) missing.push('Graduation Year & CGPA');
+    if (!String(d.highestQualification || '').trim()) missing.push('Highest Qualification');
+    if (!String(d.branch || '').trim()) missing.push('Branch');
+    if (!String(d.graduationYear || '').trim()) missing.push('Graduation Year');
+    if (!String(d.cgpaOrPercentage || '').trim()) missing.push('CGPA / Percentage');
   } else if (normalized === 'retention') {
     if (!String(d.companyEmployeeId || '').trim()) missing.push('Company Employee ID');
     if (!String(d.companyName || '').trim()) missing.push('Company Name');
@@ -76,8 +97,9 @@ export function validateModeDetails(mode, { name, role, details }) {
     if (!String(d.systemsOwned || '').trim()) missing.push('Primary Production Systems Owned');
     if (!String(d.backupCoverage || '').trim()) missing.push('Backup Coverage');
   } else {
-    // Hiring mode — strictly minimal hiring details (no Student-vs-Employee toggle)
+    // Hiring mode — strictly minimal hiring details
     if (!String(d.highestQualification || '').trim()) missing.push('Highest Qualification');
+    if (!String(d.graduationYear || '').trim()) missing.push('Graduation Year');
     if (!String(d.totalExperience || '').trim()) missing.push('Total Experience');
     if (!String(d.noticePeriod || '').trim()) missing.push('Notice Period');
   }
@@ -96,8 +118,10 @@ export function buildModeProfilePayload(mode, { details }) {
     return {
       'College / University': String(d.collegeName || '').trim(),
       'College Roll No': String(d.collegeRollNo || '').trim(),
-      'Degree & Branch': String(d.degreeAndBranch || '').trim(),
-      'Graduation Year & CGPA': String(d.graduationAndCgpa || '').trim(),
+      'Highest Qualification': String(d.highestQualification || '').trim(),
+      'Branch': String(d.branch || '').trim(),
+      'Graduation Year': String(d.graduationYear || '').trim(),
+      'CGPA / Percentage': String(d.cgpaOrPercentage || '').trim(),
     };
   }
 
@@ -124,6 +148,7 @@ export function buildModeProfilePayload(mode, { details }) {
   // Hiring mode
   const hiringPayload = {
     'Highest Qualification': String(d.highestQualification || '').trim(),
+    'Graduation Year': String(d.graduationYear || '').trim(),
     'Total Experience': String(d.totalExperience || '').trim(),
     'Notice Period': String(d.noticePeriod || '').trim(),
   };

@@ -1,6 +1,7 @@
 import React from 'react';
 import { FiLock, FiBookOpen, FiArrowRight } from 'react-icons/fi';
 import VerifiedCandidateBanner from './VerifiedCandidateBanner';
+import { QUALIFICATION_OPTIONS, GRADUATION_YEAR_OPTIONS } from './modeDetailsConfig';
 
 export default function AssessmentDetailsForm({
   hasScheduledInvite,
@@ -58,9 +59,9 @@ export default function AssessmentDetailsForm({
           onUseCustomRole={onUseCustomRole}
         />
 
-        {/* Strictly Assessment-Specific Minimal College Fields */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <div className="md:col-span-2">
+        {/* Strictly Assessment-Specific Minimal College Fields with Dropdowns */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div className="sm:col-span-2">
             <label className="block text-xs font-mono font-semibold uppercase tracking-wider text-stone-700 mb-1.5">
               College / University Name *
             </label>
@@ -90,28 +91,66 @@ export default function AssessmentDetailsForm({
 
           <div>
             <label className="block text-xs font-mono font-semibold uppercase tracking-wider text-stone-700 mb-1.5">
-              Degree &amp; Branch *
+              Highest Qualification *
+            </label>
+            <select
+              required
+              value={details.highestQualification || ''}
+              onChange={(e) => setField('highestQualification', e.target.value)}
+              className="field bg-white cursor-pointer"
+            >
+              <option value="">Select Highest Qualification</option>
+              {QUALIFICATION_OPTIONS.map((q) => (
+                <option key={q} value={q}>
+                  {q}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div>
+            <label className="block text-xs font-mono font-semibold uppercase tracking-wider text-stone-700 mb-1.5">
+              Branch / Specialization *
             </label>
             <input
               type="text"
               required
-              value={details.degreeAndBranch || ''}
-              onChange={(e) => setField('degreeAndBranch', e.target.value)}
-              placeholder="e.g. B.Tech CSE (Data Science)"
+              value={details.branch || ''}
+              onChange={(e) => setField('branch', e.target.value)}
+              placeholder="e.g. CSE (Data Science)"
               className="field"
             />
           </div>
 
-          <div className="md:col-span-2">
+          <div>
             <label className="block text-xs font-mono font-semibold uppercase tracking-wider text-stone-700 mb-1.5">
-              Graduation Year &amp; CGPA / Percentage *
+              Graduation Year *
+            </label>
+            <select
+              required
+              value={details.graduationYear || ''}
+              onChange={(e) => setField('graduationYear', e.target.value)}
+              className="field bg-white font-mono cursor-pointer"
+            >
+              <option value="">Select Graduation Year</option>
+              {GRADUATION_YEAR_OPTIONS.map((yr) => (
+                <option key={yr} value={yr}>
+                  {yr}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="sm:col-span-2">
+            <label className="block text-xs font-mono font-semibold uppercase tracking-wider text-stone-700 mb-1.5">
+              Current CGPA / Percentage *
             </label>
             <input
               type="text"
               required
-              value={details.graduationAndCgpa || ''}
-              onChange={(e) => setField('graduationAndCgpa', e.target.value)}
-              placeholder="e.g. 2026 • 8.9 CGPA (or 86%)"
+              value={details.cgpaOrPercentage || ''}
+              onChange={(e) => setField('cgpaOrPercentage', e.target.value)}
+              placeholder="e.g. 8.9 CGPA or 86%"
               className="field font-mono"
             />
           </div>

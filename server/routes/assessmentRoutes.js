@@ -1369,8 +1369,8 @@ router.post('/employee/start', async (req, res) => {
           ? candidateProfileDetails
           : {};
       const requiredByMode = {
-        hiring: ['Highest Qualification', 'Total Experience', 'Notice Period'],
-        assessment: ['College / University', 'College Roll No', 'Degree & Branch', 'Graduation Year & CGPA'],
+        hiring: ['Highest Qualification', 'Graduation Year', 'Total Experience', 'Notice Period'],
+        assessment: ['College / University', 'College Roll No', 'Highest Qualification', 'Branch', 'Graduation Year', 'CGPA / Percentage'],
         retention: ['Company Employee ID', 'Company Name', 'Department & Designation', 'Reporting Manager', 'Tenure at Company'],
         layoff: ['Company Employee ID', 'Company & Department', 'Reporting Manager / Director', 'Primary Systems Owned', 'Backup Coverage'],
       };
