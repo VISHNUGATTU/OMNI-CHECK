@@ -29,6 +29,7 @@ const {
   getDefaultTopicsConfig,
   saveModeTopicsConfig,
 } = require('../data/modesConfig');
+const { computeOverallScore } = require('../utils/scoreCalculator');
 
 ensureDir(UPLOADS_DIR);
 
@@ -624,7 +625,7 @@ router.post('/campaigns/:id/add-candidates', requireHrAuth, async (req, res) => 
   }
 });
 
-// Declare HR Final Result for a Candidate & Email Decision Automatically
+// Declare HR Final Result for a Candidate, Auto-Schedule Promoted Hiring Drive (Full-Cycle), & Email Decision Automatically
 router.post('/invites/:id/declare-result', requireHrAuth, async (req, res) => {
   try {
     const invite = await CandidateInvite.findById(req.params.id);
@@ -632,11 +633,119 @@ router.post('/invites/:id/declare-result', requireHrAuth, async (req, res) => {
       return res.status(404).json({ error: 'Candidate invite not found.' });
     }
 
-    const hrDecision = String(req.body?.hrDecision || '').trim();
+    const rawDecision = String(req.body?.hrDecision || '').trim();
     const hrRemarks = String(req.body?.hrRemarks || '').trim();
+    const workStatusDecision = String(req.body?.workStatusDecision || '').trim();
+    const promoteToCampaignId = String(req.body?.promoteToCampaignId || '').trim();
+    const promoteRole = String(req.body?.promoteRole || '').trim();
 
-    if (!hrDecision) {
+    if (!rawDecision) {
       return res.status(400).json({ error: 'Please choose an official HR decision before declaring.' });
+    }
+
+    const inviteMode = String(invite.mode || 'hiring').toLowerCase();
+    const isPassDecision =
+      /^pass\b|qualified|shortlist|selected|advance/i.test(rawDecision) &&
+      !/fail|not qualified|not selected/i.test(rawDecision);
+
+    let hrDecision = rawDecision;
+    let promotedHiringTest = null;
+    let promotedInviteRecord = null;
+    let promotionUpdateFields = {};
+
+    // Full-Cycle Workflow: When an Assessment candidate PASSES and HR picks an existing Hiring Mode drive,
+    // automatically schedule them into that Hiring Drive with a fresh unique passcode & direct launch link!
+    if (inviteMode === 'assessment' && isPassDecision && promoteToCampaignId) {
+      const targetCampaign = await AssessmentCampaign.findById(promoteToCampaignId);
+      if (!targetCampaign) {
+        return res.status(404).json({ error: 'Selected Hiring Mode drive was not found.' });
+      }
+      if (String(targetCampaign.mode || '').toLowerCase() !== 'hiring') {
+        return res.status(400).json({ error: 'Target promotion drive must be a Hiring Mode drive.' });
+      }
+
+      const targetCampaignId = String(targetCampaign._id || targetCampaign.id);
+      const targetRoles = Array.isArray(targetCampaign.roles) ? targetCampaign.roles : [];
+      const assignedHiringRole =
+        promoteRole ||
+        (targetRoles.includes(invite.role) ? invite.role : targetRoles[0]) ||
+        invite.role ||
+        'Software Engineer';
+
+      // Reuse existing promoted invite if HR is re-sending for the exact same Hiring Drive
+      let existingPromoted = null;
+      if (invite.promotedToCampaignId === targetCampaignId && invite.promotedInviteId) {
+        existingPromoted = await CandidateInvite.findById(invite.promotedInviteId).catch(() => null);
+      }
+
+      if (existingPromoted && existingPromoted.status !== 'Revoked') {
+        promotedInviteRecord = existingPromoted;
+        promotedHiringTest = {
+          campaignId: targetCampaignId,
+          campaignTitle: targetCampaign.title,
+          role: existingPromoted.role || assignedHiringRole,
+          passcode: existingPromoted.passcode,
+          testLink: existingPromoted.testLink || buildTestLink(existingPromoted.passcode),
+          instructions: targetCampaign.instructions || '',
+        };
+      } else {
+        const hiringPasscode = await allocateUniqueCandidatePasscode();
+        const hiringTestLink = buildTestLink(hiringPasscode);
+        const hiringTopicsConfig =
+          targetCampaign.topicsConfig && Object.keys(targetCampaign.topicsConfig).length > 0
+            ? targetCampaign.topicsConfig
+            : getDefaultTopicsConfig('hiring');
+        const hiringDispersed =
+          Array.isArray(targetCampaign.dispersedTopics) && targetCampaign.dispersedTopics.length > 0
+            ? targetCampaign.dispersedTopics
+            : disperseTopics(hiringTopicsConfig);
+
+        promotedInviteRecord = await CandidateInvite.create({
+          campaignId: targetCampaignId,
+          campaignTitle: targetCampaign.title,
+          passcode: hiringPasscode,
+          testLink: hiringTestLink,
+          candidateName: invite.candidateName,
+          candidateEmail: invite.candidateEmail,
+          phone: invite.phone || '',
+          employeeId: invite.employeeId || `CAND-${Date.now().toString().slice(-5)}`,
+          role: assignedHiringRole,
+          allowedRoles: targetRoles,
+          portalType: 'assessment',
+          mode: 'hiring',
+          topicsConfig: hiringTopicsConfig,
+          dispersedTopics: hiringDispersed,
+          notes: targetCampaign.instructions || '',
+          emailSent: true,
+          emailSentAt: new Date().toISOString(),
+          status: 'Scheduled',
+        });
+
+        await AssessmentCampaign.findByIdAndUpdate(targetCampaignId, {
+          candidateCount: Number(targetCampaign.candidateCount || 0) + 1,
+          emailsSentCount: Number(targetCampaign.emailsSentCount || 0) + 1,
+        }).catch(() => {});
+
+        promotedHiringTest = {
+          campaignId: targetCampaignId,
+          campaignTitle: targetCampaign.title,
+          role: assignedHiringRole,
+          passcode: hiringPasscode,
+          testLink: hiringTestLink,
+          instructions: targetCampaign.instructions || '',
+        };
+      }
+
+      if (!hrDecision.toLowerCase().includes(targetCampaign.title.toLowerCase())) {
+        hrDecision = `Pass — Advanced to ${targetCampaign.title}`;
+      }
+
+      promotionUpdateFields = {
+        promotedToCampaignId: targetCampaignId,
+        promotedToCampaignTitle: targetCampaign.title,
+        promotedInviteId: String(promotedInviteRecord._id || promotedInviteRecord.id),
+        promotedPasscode: promotedHiringTest.passcode,
+      };
     }
 
     const emailResult = await sendCandidateResultEmail({
@@ -644,14 +753,28 @@ router.post('/invites/:id/declare-result', requireHrAuth, async (req, res) => {
       candidateName: invite.candidateName,
       campaignTitle: invite.campaignTitle || '',
       role: invite.role || '',
-      mode: invite.mode || 'hiring',
+      mode: inviteMode,
       hrDecision,
+      workStatusDecision,
       hrRemarks,
+      promotedHiringTest,
     });
+
+    if (promotedInviteRecord && !emailResult.sent) {
+      await CandidateInvite.findByIdAndUpdate(
+        String(promotedInviteRecord._id || promotedInviteRecord.id),
+        {
+          emailSent: false,
+          emailError: emailResult.reason || '',
+        }
+      ).catch(() => {});
+    }
 
     const updated = await CandidateInvite.findByIdAndUpdate(req.params.id, {
       hrDecision,
+      workStatusDecision,
       hrRemarks,
+      ...promotionUpdateFields,
       resultDeclaredAt: new Date().toISOString(),
       resultEmailSent: Boolean(emailResult.sent),
       resultEmailProvider: emailResult.provider || '',
@@ -662,6 +785,7 @@ router.post('/invites/:id/declare-result', requireHrAuth, async (req, res) => {
     return res.json({
       success: true,
       invite: updated,
+      promotedInvite: promotedInviteRecord,
       emailResult,
     });
   } catch (err) {
@@ -803,7 +927,31 @@ router.post('/schedule-invite', requireHrAuth, async (req, res) => {
 router.get('/invites', requireHrAuth, async (req, res) => {
   try {
     const invites = await CandidateInvite.find();
-    return res.json({ invites: invites || [] });
+    // Ensure every submitted invite (including legacy records) always has a calibrated 0-100 overallScore for ranking
+    const enriched = (invites || []).map((inv) => {
+      const hasSubmitted =
+        inv.status === 'Completed' || inv.status === 'Result Declared' || Boolean(inv.aiDecision);
+      if (!hasSubmitted) return inv;
+      if (typeof inv.overallScore === 'number' && !Number.isNaN(inv.overallScore)) {
+        return {
+          ...inv,
+          aiPassFail: inv.aiPassFail || (inv.overallScore >= 60 ? 'Pass' : 'Fail'),
+        };
+      }
+      const computed = computeOverallScore({
+        metrics: inv.metrics,
+        mode: inv.mode || 'hiring',
+        codingMcqScore: inv.codingMcqScore,
+        scoreBreakdown: inv.scoreBreakdown,
+        aiDecision: inv.aiDecision,
+      });
+      return {
+        ...inv,
+        overallScore: computed.overallScore,
+        aiPassFail: computed.aiPassFail,
+      };
+    });
+    return res.json({ invites: enriched });
   } catch (err) {
     return res.status(500).json({ error: err.message });
   }

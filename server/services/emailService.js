@@ -243,15 +243,30 @@ async function sendCandidatePasscodeEmail({
   return { ...result, testLink };
 }
 
-function resolveDecisionEmailCopy({ mode, hrDecision, candidateName, campaignTitle, role, hrRemarks }) {
+function resolveDecisionEmailCopy({
+  mode,
+  hrDecision,
+  workStatusDecision = '',
+  candidateName,
+  campaignTitle,
+  role,
+  hrRemarks,
+  promotedHiringTest = null,
+}) {
   const normDecision = String(hrDecision || '').toLowerCase();
+  const normWorkStatus = String(workStatusDecision || '').toLowerCase();
   const normMode = String(mode || 'hiring').toLowerCase();
   const driveRef = campaignTitle ? `"${campaignTitle}"` : 'your recent evaluation';
   const roleRef = role ? ` for the ${role} role` : '';
 
-  const isPositive = /selected|shortlist|qualified|passed|hire|fast-track|retain|essential/i.test(normDecision) &&
-    !/not selected|not qualified|do not|laid off|lay off|separat|pip|coaching|high attrition|intervention/i.test(normDecision);
-  const isNegative = /not selected|not qualified|do not|laid off|lay off|separat|terminat|redundant|high attrition/i.test(normDecision);
+  const isNegative =
+    /\bfail\b|not selected|not qualified|cannot continue|do not|laid off|lay off|separat|terminat|redundant|exit|high attrition/i.test(
+      `${normDecision} ${normWorkStatus}`
+    );
+  const isPositive =
+    (/\bpass\b|selected|shortlist|qualified|passed|hire|fast-track|retain|essential|can continue|can still work/i.test(
+      `${normDecision} ${normWorkStatus}`
+    ) || Boolean(promotedHiringTest)) && !isNegative;
 
   let accentColor = '#D97706';
   let badgeBg = '#FFFBEB';
@@ -276,53 +291,64 @@ function resolveDecisionEmailCopy({ mode, hrDecision, candidateName, campaignTit
 
   if (normMode === 'hiring') {
     if (isPositive) {
-      subject = `Congratulations! You Have Been Selected — ${campaignTitle || role || 'OMNI-CHECK'}`;
-      headline = `Congratulations — You Are Selected!`;
-      bodyIntro = `We are delighted to inform you that after reviewing your evaluation for ${driveRef}${roleRef}, the hiring team has officially selected you to move forward. Our HR team will connect with you shortly regarding onboarding and next steps.`;
+      subject = `Congratulations! You Passed & Are Selected — ${campaignTitle || role || 'OMNI-CHECK'}`;
+      headline = `Congratulations — You Have Been Selected!`;
+      bodyIntro = `We are delighted to inform you that after reviewing your hiring evaluation for ${driveRef}${roleRef}, our hiring team has officially selected you to move forward. Our HR team will connect with you shortly regarding onboarding and next steps.`;
     } else if (isNegative) {
-      subject = `Application Update — ${campaignTitle || role || 'OMNI-CHECK'}`;
-      headline = `Update on Your Application`;
-      bodyIntro = `Thank you for investing your time and effort in ${driveRef}${roleRef}. After careful review by our hiring panel, we will not be moving forward at this stage. We genuinely appreciate your participation and encourage you to stay connected for future openings.`;
+      subject = `Hiring Result Update — ${campaignTitle || role || 'OMNI-CHECK'}`;
+      headline = `Update on Your Hiring Application`;
+      bodyIntro = `Thank you for investing your time and effort in ${driveRef}${roleRef}. After careful review by our hiring panel, you were not selected to move forward in this round. We appreciate your participation and encourage you to stay connected for future openings.`;
     } else {
       subject = `Application Status Update — ${campaignTitle || role || 'OMNI-CHECK'}`;
-      headline = `Your Application Is On Hold / Under Final Review`;
+      headline = `Your Application Is Under Final Review`;
       bodyIntro = `Thank you for completing ${driveRef}${roleRef}. Our hiring committee has placed your candidacy on hold while finalizing role allocations and will update you promptly with next steps.`;
     }
-  } else if (normMode === 'layoff') {
-    if (isPositive) {
-      subject = `Workforce Alignment Update — Role Retained (${campaignTitle || 'OMNI-CHECK'})`;
-      headline = `Position Retained — Thank You for Your Impact`;
-      bodyIntro = `Following completion of ${driveRef}${roleRef}, HR and leadership have confirmed that your position is retained. Thank you for your continued dedication and critical contributions to the organization.`;
-    } else if (isNegative) {
-      subject = `Important Workforce Restructuring Notice — ${campaignTitle || 'OMNI-CHECK'}`;
-      headline = `Workforce Restructuring & Role Separation Notice`;
-      bodyIntro = `Following the objective workforce restructuring review under ${driveRef}${roleRef}, we regret to inform you that your role has been impacted for separation. HR will reach out directly to walk you through transition support, offboarding timelines, and assistance resources.`;
-    } else {
-      subject = `Workforce Reassignment Update — ${campaignTitle || 'OMNI-CHECK'}`;
-      headline = `Internal Reassignment / Redeployment Update`;
-      bodyIntro = `Following ${driveRef}${roleRef}, leadership has recommended internal reassignment / redeployment for your skill set. HR will schedule a dedicated meeting with you to review upcoming team placement options.`;
-    }
   } else if (normMode === 'assessment') {
-    if (isPositive) {
-      subject = `Congratulations! Assessment Result — ${hrDecision} (${campaignTitle || 'OMNI-CHECK'})`;
-      headline = `Assessment Result: ${hrDecision}`;
-      bodyIntro = `Congratulations! Following HR review of your technical assessment under ${driveRef}${roleRef}, your official status is: ${hrDecision}. Our team will follow up shortly with the next steps.`;
+    if (promotedHiringTest) {
+      subject = `Congratulations! You Passed ${campaignTitle || 'Assessment'} — Next Round: ${promotedHiringTest.campaignTitle}`;
+      headline = `You Passed! Your Hiring Round Is Scheduled`;
+      bodyIntro = `Congratulations! You passed ${driveRef}${roleRef}. Based on your performance, HR has officially advanced you to the next stage: "${promotedHiringTest.campaignTitle}" (${promotedHiringTest.role}). Use the personal passcode and launch link below to start your scheduled Hiring Assessment.`;
+    } else if (isPositive) {
+      subject = `Congratulations! You Passed — ${campaignTitle || 'OMNI-CHECK Assessment'}`;
+      headline = `Assessment Result: Passed`;
+      bodyIntro = `Congratulations! Following HR review of your technical assessment under ${driveRef}${roleRef}, you have passed this round (${hrDecision}). Our team will follow up shortly with your next-round schedule.`;
     } else if (isNegative) {
       subject = `Assessment Result Update — ${campaignTitle || 'OMNI-CHECK'}`;
-      headline = `Assessment Outcome: ${hrDecision}`;
-      bodyIntro = `Thank you for taking ${driveRef}${roleRef}. After careful review, you did not qualify for this round (${hrDecision}). We appreciate your effort and encourage you to participate in future drives.`;
+      headline = `Assessment Result: Not Qualified`;
+      bodyIntro = `Thank you for completing ${driveRef}${roleRef}. After careful review of your assessment score and performance, you did not qualify in this round (${hrDecision}). We appreciate your effort and encourage you to participate in upcoming drives.`;
     } else {
       subject = `Assessment Status Update — ${hrDecision} (${campaignTitle || 'OMNI-CHECK'})`;
       headline = `Assessment Status: ${hrDecision}`;
-      bodyIntro = `Thank you for completing ${driveRef}${roleRef}. Your assessment result is currently marked as ${hrDecision}, and our team will notify you promptly with further updates.`;
+      bodyIntro = `Thank you for completing ${driveRef}${roleRef}. Your assessment result is currently marked as ${hrDecision}, and our team will notify you promptly with any further updates.`;
     }
   } else if (normMode === 'retention') {
-    subject = `Talent Retention & Career Growth Update — ${campaignTitle || 'OMNI-CHECK'}`;
-    headline = `Retention Review Finalized: ${hrDecision}`;
-    bodyIntro = `Thank you for your thoughtful participation in ${driveRef}${roleRef}. HR has finalized your retention and engagement review (${hrDecision}) and will follow up with tailored career support and next steps.`;
+    if (isNegative) {
+      subject = `Important Employment & Retention Status Notice — ${campaignTitle || 'OMNI-CHECK'}`;
+      headline = `Employment Status Notice: Separation / Exit Initiated`;
+      bodyIntro = `Following completion and HR review of ${driveRef}${roleRef}, HR has updated your employment status to: ${hrDecision}. Please review the HR remarks below carefully; People Operations will contact you directly with transition timelines and next steps.`;
+    } else {
+      subject = `Employment & Retention Status Confirmed — ${campaignTitle || 'OMNI-CHECK'}`;
+      headline = `Confirmed: Continuing in Your Role (${hrDecision})`;
+      bodyIntro = `Thank you for completing ${driveRef}${roleRef}. HR has confirmed that you will continue working with the organization under the finalized status: ${hrDecision}. Please review HR's remarks and action plan below.`;
+    }
+  } else if (normMode === 'layoff') {
+    if (isNegative) {
+      subject = `Important Workforce Restructuring Notice — ${campaignTitle || 'OMNI-CHECK'}`;
+      headline = `Workforce Restructuring Notice: Role Impacted`;
+      bodyIntro = `Following the workforce restructuring review under ${driveRef}${roleRef}, we regret to inform you that your role has been impacted (${hrDecision}) and you will not be continuing in this position. HR will reach out directly to guide you through severance, transition support, and offboarding timelines.`;
+    } else if (/reassign|redeploy/i.test(normDecision)) {
+      subject = `Workforce Alignment Update — Continuing via Internal Reassignment (${campaignTitle || 'OMNI-CHECK'})`;
+      headline = `Continuing With Company — Internal Reassignment`;
+      bodyIntro = `Following ${driveRef}${roleRef}, HR has confirmed that you can continue working with the organization via internal reassignment / redeployment (${hrDecision}). HR will schedule a meeting with you shortly to finalize your new team placement.`;
+    } else {
+      subject = `Workforce Alignment Confirmed — Position Retained (${campaignTitle || 'OMNI-CHECK'})`;
+      headline = `Position Retained — Continuing in Your Role`;
+      bodyIntro = `Following completion of ${driveRef}${roleRef}, HR and leadership have confirmed that your position is retained and you will continue working in your role (${hrDecision}). Thank you for your continued dedication and impact.`;
+    }
   }
 
   const remarksClean = String(hrRemarks || '').trim();
+  const workStatusLine = workStatusDecision ? `Employment Continuation Status: ${workStatusDecision}` : null;
 
   const textBody = [
     `Hello ${candidateName || 'Candidate'},`,
@@ -330,15 +356,62 @@ function resolveDecisionEmailCopy({ mode, hrDecision, candidateName, campaignTit
     bodyIntro,
     '',
     `Official HR Decision: ${hrDecision}`,
-    campaignTitle ? `Assessment Drive: ${campaignTitle}` : null,
+    workStatusLine,
+    campaignTitle ? `Completed Drive: ${campaignTitle}` : null,
     role ? `Role: ${role}` : null,
-    remarksClean ? `\nHR Remarks & Next Steps:\n${remarksClean}` : null,
+    promotedHiringTest
+      ? [
+          '',
+          `--- NEXT STAGE: SCHEDULED HIRING DRIVE ---`,
+          `Hiring Drive: ${promotedHiringTest.campaignTitle}`,
+          `Assigned Role: ${promotedHiringTest.role}`,
+          `Personal Hiring Passcode: ${promotedHiringTest.passcode}`,
+          `Direct Launch Link: ${promotedHiringTest.testLink}`,
+          promotedHiringTest.instructions ? `Hiring Instructions: ${promotedHiringTest.instructions}` : null,
+        ]
+          .filter(Boolean)
+          .join('\n')
+      : null,
+    remarksClean ? `\nHR Message & Next Steps:\n${remarksClean}` : null,
     '',
     'Regards,',
     'HR Team • OMNI-CHECK',
   ]
     .filter(Boolean)
     .join('\n');
+
+  const promotedHtmlBlock = promotedHiringTest
+    ? `
+              <div style="margin:22px 0;padding:20px;border-radius:16px;background:#ECFDF5;border:1.5px solid #A7F3D0;">
+                <div style="font-family:Consolas,monospace;font-size:10px;font-weight:700;letter-spacing:0.16em;color:#065F46;text-transform:uppercase;">
+                  NEXT STAGE SCHEDULED • HIRING MODE DRIVE
+                </div>
+                <div style="margin-top:6px;font-size:18px;font-weight:800;color:#141311;">
+                  ${escapeHtml(promotedHiringTest.campaignTitle)}
+                </div>
+                <div style="margin-top:4px;font-size:12px;color:#57534E;">
+                  Assigned Role: <strong style="color:#141311;">${escapeHtml(promotedHiringTest.role)}</strong>
+                </div>
+                <div style="margin:14px 0;padding:12px 16px;border-radius:12px;background:#FFFFFF;border:1px dashed #059669;text-align:center;">
+                  <div style="font-family:Consolas,monospace;font-size:10px;color:#57534E;text-transform:uppercase;letter-spacing:0.14em;">
+                    PERSONAL HIRING PASSCODE
+                  </div>
+                  <div style="margin-top:4px;font-family:Consolas,monospace;font-size:22px;font-weight:800;letter-spacing:0.18em;color:#065F46;">
+                    ${escapeHtml(promotedHiringTest.passcode)}
+                  </div>
+                </div>
+                ${
+                  promotedHiringTest.instructions
+                    ? `<div style="margin:10px 0 14px;font-size:12px;line-height:1.55;color:#292524;"><strong>HR Instructions:</strong> ${escapeHtml(promotedHiringTest.instructions)}</div>`
+                    : ''
+                }
+                <div style="text-align:center;">
+                  <a href="${escapeHtml(promotedHiringTest.testLink)}" style="display:inline-block;padding:12px 24px;border-radius:12px;background:#059669;color:#FFFFFF;font-size:13px;font-weight:700;text-decoration:none;">
+                    Launch My Hiring Assessment →
+                  </a>
+                </div>
+              </div>`
+    : '';
 
   const htmlBody = `
 <!DOCTYPE html>
@@ -372,10 +445,13 @@ function resolveDecisionEmailCopy({ mode, hrDecision, candidateName, campaignTit
                 <div style="margin-top:6px;font-size:20px;font-weight:800;color:${badgeText};">
                   ${escapeHtml(hrDecision)}
                 </div>
+                ${workStatusDecision ? `<div style="margin-top:6px;font-family:Consolas,monospace;font-size:11px;font-weight:700;color:${badgeText};">${escapeHtml(workStatusDecision)}</div>` : ''}
                 ${campaignTitle ? `<div style="margin-top:6px;font-size:12px;color:#57534E;">Drive: <strong>${escapeHtml(campaignTitle)}</strong>${role ? ` • ${escapeHtml(role)}` : ''}</div>` : ''}
               </div>
 
-              ${remarksClean ? `<div style="margin:18px 0 0;padding:14px 16px;border-radius:12px;background:#FAF9F6;border:1px solid #E7E4DC;font-size:13px;line-height:1.6;color:#292524;"><strong>HR Remarks &amp; Next Steps:</strong><br/>${escapeHtml(remarksClean).replace(/\n/g, '<br/>')}</div>` : ''}
+              ${promotedHtmlBlock}
+
+              ${remarksClean ? `<div style="margin:18px 0 0;padding:14px 16px;border-radius:12px;background:#FAF9F6;border:1px solid #E7E4DC;font-size:13px;line-height:1.6;color:#292524;"><strong>HR Message &amp; Next Steps:</strong><br/>${escapeHtml(remarksClean).replace(/\n/g, '<br/>')}</div>` : ''}
 
               <p style="margin:22px 0 0;font-size:13px;color:#57534E;">
                 Best regards,<br/>
@@ -405,15 +481,19 @@ async function sendCandidateResultEmail({
   role = '',
   mode = 'hiring',
   hrDecision,
+  workStatusDecision = '',
   hrRemarks = '',
+  promotedHiringTest = null,
 }) {
   const { subject, textBody, htmlBody } = resolveDecisionEmailCopy({
     mode,
     hrDecision,
+    workStatusDecision,
     candidateName,
     campaignTitle,
     role,
     hrRemarks,
+    promotedHiringTest,
   });
 
   return dispatchRawEmail({

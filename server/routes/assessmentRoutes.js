@@ -11,6 +11,7 @@ const { extractTextFromPDF } = require('../utils/pdfParser');
 const { getSkillsForRole, ALL_ROLES } = require('../data/rolesData');
 const { MODES, DEFAULT_MODE, getModeConfig, ALL_TOPIC_DEFINITIONS, getModeTopicsConfig, saveModeTopicsConfig, resetModeTopicsConfig } = require('../data/modesConfig');
 const { generateAssessmentPDF, formatReportFilename, getReportsList, REPORTS_DIR } = require('../utils/reportGenerator');
+const { computeOverallScore } = require('../utils/scoreCalculator');
 const { resolveDataFile } = require('../utils/runtimePaths');
 const { requireHrAuth, requireCandidateOrHrAuth } = require('../middleware/authMiddleware');
 const { CandidateInvite } = require('../models/schemas');
@@ -2666,6 +2667,18 @@ Output ONLY a valid raw JSON object (strictly no markdown, no code blocks):
     metrics.codingMcqScore = mcqAccuracy;
     metrics.codingMcqDetails = mcqDetails;
 
+    const scoreBreakdown = extractScoreBreakdown(metrics, sessionMode);
+    const { overallScore, aiPassFail } = computeOverallScore({
+      metrics,
+      mode: sessionMode,
+      codingMcqScore: mcqAccuracy,
+      scoreBreakdown,
+      aiDecision: metrics.executiveDecision,
+      qualityAudit,
+    });
+    metrics.overallScore = overallScore;
+    metrics.aiPassFail = aiPassFail;
+
     // Generate PDF named: name_empid_mode_time.pdf
     const reportFilename = formatReportFilename(employee?.name, employee?.id || assessment?.employee_id, sessionMode);
     const pdfResult = await generateAssessmentPDF({
@@ -2685,6 +2698,7 @@ Output ONLY a valid raw JSON object (strictly no markdown, no code blocks):
       await supabase.from('assessments').update({
         transcript,
         metrics,
+        overall_score: overallScore,
         status: 'completed'
       }).eq('id', assessmentId);
     } catch (dbErr) {
@@ -2692,9 +2706,8 @@ Output ONLY a valid raw JSON object (strictly no markdown, no code blocks):
     }
 
     const downloadUrl = `/api/reports/${encodeURIComponent(reportFilename)}`;
-    const scoreBreakdown = extractScoreBreakdown(metrics, sessionMode);
 
-    // Persist complete score analysis & AI verdict onto matching CandidateInvite for HR Review & Result Declaration
+    // Persist complete score analysis, 0-100 overallScore & AI verdict onto matching CandidateInvite for HR Ranking & Full-Cycle Workflow
     try {
       let targetInviteId = req.candidateUser?.inviteId || '';
       if (!targetInviteId && (employee?.id || assessment?.employee_id || employee?.name)) {
@@ -2714,6 +2727,8 @@ Output ONLY a valid raw JSON object (strictly no markdown, no code blocks):
       if (targetInviteId) {
         await CandidateInvite.findByIdAndUpdate(targetInviteId, {
           assessmentId: String(assessmentId || ''),
+          overallScore,
+          aiPassFail,
           aiDecision: metrics.executiveDecision || 'Evaluated',
           scoreSummary: metrics.summary || '',
           codingMcqScore: metrics.codingMcqScore || '',
@@ -2732,6 +2747,8 @@ Output ONLY a valid raw JSON object (strictly no markdown, no code blocks):
 
     res.json({
       message: 'Evaluation completed',
+      overallScore,
+      aiPassFail,
       metrics,
       executiveDecision: metrics.executiveDecision,
       mode: sessionMode,

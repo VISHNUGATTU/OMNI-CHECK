@@ -36,7 +36,7 @@ function formatDateLabel(iso) {
 
 function getResultCardStyle(decision) {
   const d = String(decision || '').toLowerCase();
-  if (/not selected|not qualified|laid off|separat|do not|high attrition/i.test(d)) {
+  if (/\bfail\b|not selected|not qualified|cannot continue|laid off|separat|do not|high attrition|exit/i.test(d)) {
     return {
       bg: 'bg-rose-50/70 border-rose-200',
       badge: 'bg-rose-600 text-white',
@@ -566,22 +566,48 @@ export default function CandidatePortal() {
 
                     {/* Official HR Declared Result Box */}
                     {isDeclared ? (
-                      <div className={`p-4 rounded-2xl border ${resStyle.bg} space-y-2`}>
+                      <div className={`p-4 rounded-2xl border ${resStyle.bg} space-y-2.5`}>
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <div className="flex items-center gap-2">
                             <Award className={`h-4 w-4 ${resStyle.title}`} />
                             <span className={`font-mono text-[10.5px] font-bold uppercase tracking-wider ${resStyle.title}`}>
                               OFFICIAL HR RESULT
                             </span>
+                            {typeof test.overallScore === 'number' && (
+                              <span className="font-mono text-[10.5px] font-extrabold px-2 py-0.5 rounded-full bg-white border border-[#E7E4DC] text-[#141311]">
+                                Score: {test.overallScore}/100
+                              </span>
+                            )}
                           </div>
                           <span className={`px-3 py-1 rounded-full text-xs font-extrabold ${resStyle.badge}`}>
                             {test.hrDecision}
                           </span>
                         </div>
 
+                        {test.workStatusDecision && (
+                          <div className="text-xs font-mono font-bold text-[#141311]">
+                            Employment Status: {test.workStatusDecision}
+                          </div>
+                        )}
+
+                        {test.promotedToCampaignTitle && (
+                          <div className="p-3 rounded-xl bg-white border border-emerald-200 flex flex-wrap items-center justify-between gap-2 text-xs">
+                            <span className="text-emerald-900 font-semibold">
+                              Next Round Scheduled: <strong>{test.promotedToCampaignTitle}</strong> (Hiring Mode)
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => setSearchParams({ tab: 'upcoming' })}
+                              className="btn-primary px-3 py-1.5 text-[11px] cursor-pointer"
+                            >
+                              Go to Upcoming Tests →
+                            </button>
+                          </div>
+                        )}
+
                         {test.hrRemarks && (
                           <p className="text-xs text-stone-700 leading-relaxed bg-white/80 p-3 rounded-xl border border-[#E7E4DC]">
-                            <strong className="text-[#141311]">HR Remarks:</strong> {test.hrRemarks}
+                            <strong className="text-[#141311]">HR Message:</strong> {test.hrRemarks}
                           </p>
                         )}
 

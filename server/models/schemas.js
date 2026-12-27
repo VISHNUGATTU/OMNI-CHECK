@@ -153,6 +153,8 @@ const CandidateInviteSchema = new mongoose.Schema({
   emailSentAt: { type: Date },
   // Post-assessment score analysis & AI decision
   assessmentId: { type: String, default: '' },
+  overallScore: { type: Number, default: null },
+  aiPassFail: { type: String, default: '' },
   aiDecision: { type: String, default: '' },
   scoreSummary: { type: String, default: '' },
   codingMcqScore: { type: String, default: '' },
@@ -170,9 +172,14 @@ const CandidateInviteSchema = new mongoose.Schema({
     riskWeight: Number,
     timestamp: { type: Date, default: Date.now },
   }],
-  // HR Final Result Declaration & Email
+  // HR Final Result Declaration, Full-Cycle Promotion & Email
   hrDecision: { type: String, default: '' },
+  workStatusDecision: { type: String, default: '' },
   hrRemarks: { type: String, default: '' },
+  promotedToCampaignId: { type: String, default: '' },
+  promotedToCampaignTitle: { type: String, default: '' },
+  promotedInviteId: { type: String, default: '' },
+  promotedPasscode: { type: String, default: '' },
   resultDeclaredAt: { type: Date },
   resultEmailSent: { type: Boolean, default: false },
   resultEmailProvider: { type: String, default: '' },

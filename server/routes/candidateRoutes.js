@@ -29,7 +29,10 @@ function sanitizeInviteForCandidate(inv) {
     status: inv.status || 'Scheduled',
     // Strictly hide internal HR AI scores/PDFs; show ONLY official declared HR results + MCQ accuracy
     codingMcqScore: inv.status === 'Completed' || isDeclared ? inv.codingMcqScore || '' : '',
+    overallScore: isDeclared && typeof inv.overallScore === 'number' ? inv.overallScore : null,
     hrDecision: isDeclared ? inv.hrDecision || '' : '',
+    workStatusDecision: isDeclared ? inv.workStatusDecision || '' : '',
+    promotedToCampaignTitle: isDeclared ? inv.promotedToCampaignTitle || '' : '',
     hrRemarks: isDeclared ? inv.hrRemarks || '' : '',
     resultDeclaredAt: isDeclared ? inv.resultDeclaredAt || null : null,
     integrityScore: typeof inv.integrityScore === 'number' ? inv.integrityScore : 100,
