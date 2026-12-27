@@ -1196,7 +1196,7 @@ router.post('/employee/parse-resume', upload.single('resume'), async (req, res) 
     }
 
     console.log(`Processing file upload: ${req.file.originalname} (${req.file.size} bytes)`);
-    const extractedText = await extractTextFromPDF(req.file.buffer);
+    const extractedText = await extractTextFromPDF(req.file.buffer, req.file.originalname);
     res.json({ extractedText });
   } catch (error) {
     console.error('Error in /employee/parse-resume route:', error);
@@ -1634,6 +1634,9 @@ router.post('/assessment/next-question', async (req, res) => {
 
     const { data: assessment, error: assessErr } = await supabase.from('assessments').select('*').eq('id', assessmentId).single();
     if (assessErr) throw assessErr;
+    if (!assessment) {
+      return res.status(404).json({ error: 'Assessment session not found. Please restart your assessment.' });
+    }
 
     const { data: employee, error: empErr } = await supabase.from('employees').select('*').eq('id', assessment.employee_id).single();
     if (empErr) throw empErr;

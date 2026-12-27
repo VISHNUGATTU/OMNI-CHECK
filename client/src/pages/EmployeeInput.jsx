@@ -262,7 +262,8 @@ export default function EmployeeInput({
       triggerResumeQuestionsPrewarm(extracted, role, roleSkills);
     } catch (err) {
       console.error(err);
-      alert('Failed to parse resume text.');
+      const serverErr = err.response?.data?.error || err.response?.data?.message || err.message;
+      alert(`Failed to parse resume PDF: ${serverErr}`);
     } finally {
       setIsParsing(false);
     }
